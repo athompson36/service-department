@@ -1,7 +1,7 @@
-# PROPER Management
+# The Service Department OS
 
 This repository is a **Cursor-ready starter project** for building an AI-assisted field operations system
-for Rod's electrical business, **PROPER Management**.
+for Rod's electrical business, **The Service Department**.
 
 The goal is to consolidate quoting, job tracking, materials, scheduling, invoicing, and compliance into
 a single system with a mobile-first experience (iPhone/Apple Watch) and a web dashboard.

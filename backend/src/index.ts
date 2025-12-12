@@ -14,7 +14,7 @@ app.use(express.json());
 app.get("/", (_req, res) => {
   res.json({
     status: "ok",
-    message: "PROPER Management backend is running.",
+    message: "The Service Department backend is running.",
   });
 });
 
@@ -24,5 +24,5 @@ app.use("/api", billingProfilesRouter); // Mount at /api to handle both /api/bil
 
 const port = process.env.PORT || 4000;
 app.listen(port, () => {
-  console.log(`PROPER Management backend listening on port ${port}`);
+  console.log(`The Service Department backend listening on port ${port}`);
 });
