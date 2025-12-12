@@ -1,0 +1,766 @@
+[
+  {
+    "supplier": "DSG",
+    "supplierItemNumber": "55743",
+    "manufacturerPartNumber": "UNY50NR",
+    "name": "APPL UNY50NR UNION X-PRF MA 1/2\" CONDUIT TO ENCLOSURE",
+    "description": "Appleton UNY50NR Union Explosion-Proof Male 1/2\" Conduit to Enclosure",
+    "category": "Connectors",
+    "defaultUnit": "each",
+    "pricePerUnit": 15.63,
+    "metadata": {
+      "originalSource": "Master Petroleum Materials.xlsx",
+      "supplier": "DSG",
+      "manufacturerPartNumber": "UNY50NR",
+      "type": "Union",
+      "rating": "Explosion-Proof",
+      "size": "1/2\"",
+      "application": "Petroleum/Jet Fuel Storage"
+    }
+  },
+  {
+    "supplier": "DSG",
+    "supplierItemNumber": "55719",
+    "manufacturerPartNumber": "UNF50NR",
+    "name": "APPL UNF50NR UNION X-PRF FEM 1/2\" CONDUIT TO CONDUIT",
+    "description": "Appleton UNF50NR Union Explosion-Proof Female 1/2\" Conduit to Conduit",
+    "category": "Connectors",
+    "defaultUnit": "each",
+    "pricePerUnit": 24.51,
+    "metadata": {
+      "originalSource": "Master Petroleum Materials.xlsx",
+      "supplier": "DSG",
+      "manufacturerPartNumber": "UNF50NR",
+      "type": "Union",
+      "rating": "Explosion-Proof",
+      "size": "1/2\"",
+      "application": "Petroleum/Jet Fuel Storage"
+    }
+  },
+  {
+    "supplier": "DSG",
+    "supplierItemNumber": "5158",
+    "manufacturerPartNumber": "UNAF75",
+    "name": "APPL UNAF75 FLEX SWIVEL ELB X-PRF 3/4\"",
+    "description": "Appleton UNAF75 Flex Swivel Elbow Explosion-Proof 3/4\"",
+    "category": "Fittings",
+    "defaultUnit": "each",
+    "pricePerUnit": 93.20,
+    "metadata": {
+      "originalSource": "Master Petroleum Materials.xlsx",
+      "supplier": "DSG",
+      "manufacturerPartNumber": "UNAF75",
+      "type": "Flex Swivel Elbow",
+      "rating": "Explosion-Proof",
+      "size": "3/4\"",
+      "application": "Petroleum/Jet Fuel Storage"
+    }
+  },
+  {
+    "supplier": "DSG",
+    "supplierItemNumber": "1504",
+    "manufacturerPartNumber": "THHN12STRBLU",
+    "name": "WIRE CU THHN 12 STRD BLU 500 SPOOL",
+    "description": "Copper THHN 12 AWG Stranded Blue Wire 500ft Spool",
+    "category": "Wire & Cable",
+    "defaultUnit": "ft",
+    "pricePerUnit": 0.23,
+    "metadata": {
+      "originalSource": "Master Petroleum Materials.xlsx",
+      "supplier": "DSG",
+      "manufacturerPartNumber": "THHN12STRBLU",
+      "wireGauge": "12 AWG",
+      "stranded": true,
+      "color": "Blue",
+      "spoolSize": "500ft",
+      "application": "Petroleum/Jet Fuel Storage"
+    }
+  },
+  {
+    "supplier": "DSG",
+    "supplierItemNumber": "55676",
+    "manufacturerPartNumber": "RB7550",
+    "name": "APPL RB7550 BSHG RDC 3/4X1/2\" {50",
+    "description": "Appleton RB7550 Reducing Bushing 3/4\" x 1/2\" (Pack of 50)",
+    "category": "Fittings",
+    "defaultUnit": "each",
+    "pricePerUnit": 3.56,
+    "metadata": {
+      "originalSource": "Master Petroleum Materials.xlsx",
+      "supplier": "DSG",
+      "manufacturerPartNumber": "RB7550",
+      "type": "Reducing Bushing",
+      "size": "3/4\" x 1/2\"",
+      "packSize": 50,
+      "application": "Petroleum/Jet Fuel Storage"
+    }
+  },
+  {
+    "supplier": "DSG",
+    "supplierItemNumber": "1368",
+    "manufacturerPartNumber": "THHN12SOLGRN",
+    "name": "WIRE CU THHN 12 SOL GRN 500 SPOOL",
+    "description": "Copper THHN 12 AWG Solid Green Wire 500ft Spool",
+    "category": "Wire & Cable",
+    "defaultUnit": "ft",
+    "pricePerUnit": 0.19,
+    "metadata": {
+      "originalSource": "Master Petroleum Materials.xlsx",
+      "supplier": "DSG",
+      "manufacturerPartNumber": "THHN12SOLGRN",
+      "wireGauge": "12 AWG",
+      "stranded": false,
+      "color": "Green",
+      "spoolSize": "500ft",
+      "application": "Petroleum/Jet Fuel Storage"
+    }
+  },
+  {
+    "supplier": "DSG",
+    "supplierItemNumber": "55565",
+    "manufacturerPartNumber": "RB10075",
+    "name": "APPL RB10075 BSHG RDC 1\"-3/4\" {25",
+    "description": "Appleton RB10075 Reducing Bushing 1\" x 3/4\" (Pack of 25)",
+    "category": "Fittings",
+    "defaultUnit": "each",
+    "pricePerUnit": 5.56,
+    "metadata": {
+      "originalSource": "Master Petroleum Materials.xlsx",
+      "supplier": "DSG",
+      "manufacturerPartNumber": "RB10075",
+      "type": "Reducing Bushing",
+      "size": "1\" x 3/4\"",
+      "packSize": 25,
+      "application": "Petroleum/Jet Fuel Storage"
+    }
+  },
+  {
+    "supplier": "DSG",
+    "supplierItemNumber": "26044",
+    "manufacturerPartNumber": "40725J",
+    "name": "MNRLC 40725J WSHR FENDER 1/4 X 1-1/4 600*",
+    "description": "Monroe 40725J Fender Washer 1/4\" x 1-1/4\" (Pack of 600)",
+    "category": "Hardware",
+    "defaultUnit": "each",
+    "pricePerUnit": 0.14,
+    "metadata": {
+      "originalSource": "Master Petroleum Materials.xlsx",
+      "supplier": "DSG",
+      "manufacturerPartNumber": "40725J",
+      "type": "Fender Washer",
+      "size": "1/4\" x 1-1/4\"",
+      "packSize": 600,
+      "application": "Petroleum/Jet Fuel Storage"
+    }
+  },
+  {
+    "supplier": "DSG",
+    "supplierItemNumber": "5070",
+    "manufacturerPartNumber": "QO220SWN",
+    "name": "SQD QO220SWN BKR PLG ON 20A 2P 120V SWITCHED NEUTRAL W/VISI-TRIP",
+    "description": "Square D QO220SWN Plug-On Breaker 20A 2-Pole 120V Switched Neutral with Visi-Trip",
+    "category": "Breakers & Panels",
+    "defaultUnit": "each",
+    "pricePerUnit": 101.40,
+    "metadata": {
+      "originalSource": "Master Petroleum Materials.xlsx",
+      "supplier": "DSG",
+      "manufacturerPartNumber": "QO220SWN",
+      "type": "Plug-On Breaker",
+      "amperage": "20A",
+      "poles": 2,
+      "voltage": "120V",
+      "features": ["Switched Neutral", "Visi-Trip"],
+      "application": "Petroleum/Jet Fuel Storage"
+    }
+  },
+  {
+    "supplier": "DSG",
+    "supplierItemNumber": "4716",
+    "manufacturerPartNumber": "GRX75",
+    "name": "APPL GRX75 BX X-PRF JCT MALL X 4 3/4\" HUBS",
+    "description": "Appleton GRX75 Explosion-Proof Junction Box Malleable 4 x 3/4\" Hubs",
+    "category": "Boxes",
+    "defaultUnit": "each",
+    "pricePerUnit": 118.47,
+    "metadata": {
+      "originalSource": "Master Petroleum Materials.xlsx",
+      "supplier": "DSG",
+      "manufacturerPartNumber": "GRX75",
+      "type": "Junction Box",
+      "rating": "Explosion-Proof",
+      "material": "Malleable",
+      "hubs": "4 x 3/4\"",
+      "application": "Petroleum/Jet Fuel Storage"
+    }
+  },
+  {
+    "supplier": "DSG",
+    "supplierItemNumber": "55334",
+    "manufacturerPartNumber": "EXGJH212",
+    "name": "APPL EXGJH212 CPLG X-PRF 3/4X12\" FLEXIBLE",
+    "description": "Appleton EXGJH212 Explosion-Proof Coupling 3/4\" x 12\" Flexible",
+    "category": "Connectors",
+    "defaultUnit": "each",
+    "pricePerUnit": 407.53,
+    "metadata": {
+      "originalSource": "Master Petroleum Materials.xlsx",
+      "supplier": "DSG",
+      "manufacturerPartNumber": "EXGJH212",
+      "type": "Coupling",
+      "rating": "Explosion-Proof",
+      "size": "3/4\" x 12\"",
+      "flexible": true,
+      "application": "Petroleum/Jet Fuel Storage"
+    }
+  },
+  {
+    "supplier": "DSG",
+    "supplierItemNumber": "373",
+    "manufacturerPartNumber": "103051",
+    "name": "ATC 103051 COND RGD GALV 1/2\" 10FT",
+    "description": "ATC 103051 Rigid Galvanized Conduit 1/2\" 10ft",
+    "category": "Conduit",
+    "defaultUnit": "ft",
+    "pricePerUnit": 3.57,
+    "metadata": {
+      "originalSource": "Master Petroleum Materials.xlsx",
+      "supplier": "DSG",
+      "manufacturerPartNumber": "103051",
+      "type": "Rigid Galvanized Conduit",
+      "size": "1/2\"",
+      "length": "10ft",
+      "application": "Petroleum/Jet Fuel Storage"
+    }
+  },
+  {
+    "supplier": "DSG",
+    "supplierItemNumber": "55752",
+    "manufacturerPartNumber": "UNY75NR",
+    "name": "APPL UNY75NR UNION X-PRF MA 3/4\" CONDUIT TO ENCLOSURE {10",
+    "description": "Appleton UNY75NR Union Explosion-Proof Male 3/4\" Conduit to Enclosure (Pack of 10)",
+    "category": "Connectors",
+    "defaultUnit": "each",
+    "pricePerUnit": 46.21,
+    "metadata": {
+      "originalSource": "Master Petroleum Materials.xlsx",
+      "supplier": "DSG",
+      "manufacturerPartNumber": "UNY75NR",
+      "type": "Union",
+      "rating": "Explosion-Proof",
+      "size": "3/4\"",
+      "packSize": 10,
+      "application": "Petroleum/Jet Fuel Storage"
+    }
+  },
+  {
+    "supplier": "BSE",
+    "supplierItemNumber": "162381",
+    "manufacturerPartNumber": "12GRC",
+    "name": "Generic Brand Galvanized Rigid Conduit 1/2 in 10 ft",
+    "description": "Generic Brand Galvanized Rigid Conduit 1/2\" 10ft",
+    "category": "Conduit",
+    "defaultUnit": "ft",
+    "pricePerUnit": 3.42,
+    "metadata": {
+      "originalSource": "Master Petroleum Materials.xlsx",
+      "supplier": "BSE",
+      "manufacturerPartNumber": "12GRC",
+      "type": "Rigid Galvanized Conduit",
+      "size": "1/2\"",
+      "length": "10ft",
+      "application": "Petroleum/Jet Fuel Storage"
+    }
+  },
+  {
+    "supplier": "BSE",
+    "supplierItemNumber": "126112",
+    "manufacturerPartNumber": "OELB1",
+    "name": "Eaton Crouse-Hinds OE Type LB Conduit Bodies Malleable Iron 1/2 in Cover Included",
+    "description": "Eaton Crouse-Hinds OE Type LB Conduit Body Malleable Iron 1/2\" with Cover",
+    "category": "Fittings",
+    "defaultUnit": "each",
+    "pricePerUnit": 77.50,
+    "metadata": {
+      "originalSource": "Master Petroleum Materials.xlsx",
+      "supplier": "BSE",
+      "manufacturerPartNumber": "OELB1",
+      "type": "LB Conduit Body",
+      "material": "Malleable Iron",
+      "size": "1/2\"",
+      "includesCover": true,
+      "application": "Petroleum/Jet Fuel Storage"
+    }
+  },
+  {
+    "supplier": "BSE",
+    "supplierItemNumber": "162974",
+    "manufacturerPartNumber": "6H1B",
+    "name": "ABB Thomas & Betts Surface Mount Conduit Hangers 3/4 in EMT 3/4 in Rigid Steel",
+    "description": "ABB Thomas & Betts Surface Mount Conduit Hanger 3/4\" EMT / 3/4\" Rigid Steel",
+    "category": "Hardware",
+    "defaultUnit": "each",
+    "pricePerUnit": 1.71,
+    "metadata": {
+      "originalSource": "Master Petroleum Materials.xlsx",
+      "supplier": "BSE",
+      "manufacturerPartNumber": "6H1B",
+      "type": "Conduit Hanger",
+      "size": "3/4\"",
+      "application": "Petroleum/Jet Fuel Storage"
+    }
+  },
+  {
+    "supplier": "DSG",
+    "supplierItemNumber": "235746",
+    "manufacturerPartNumber": "",
+    "name": "Bridgeport® 1163 Reducing Bushing, 1 to 3/4 in Trade, Steel, Electro-Plated Zinc",
+    "description": "Bridgeport 1163 Reducing Bushing 1\" to 3/4\" Trade, Steel, Electro-Plated Zinc",
+    "category": "Fittings",
+    "defaultUnit": "each",
+    "pricePerUnit": 6.22,
+    "metadata": {
+      "originalSource": "Master Petroleum Materials.xlsx",
+      "supplier": "DSG",
+      "manufacturerPartNumber": "",
+      "type": "Reducing Bushing",
+      "size": "1\" to 3/4\"",
+      "material": "Steel, Electro-Plated Zinc",
+      "application": "Petroleum/Jet Fuel Storage"
+    }
+  },
+  {
+    "supplier": "BSE",
+    "supplierItemNumber": "115734",
+    "manufacturerPartNumber": "B2009ZN34",
+    "name": "Eaton B-Line Rigid / IMC Strut Straps 3/4 in Rigid",
+    "description": "Eaton B-Line Rigid / IMC Strut Strap 3/4\" Rigid",
+    "category": "Hardware",
+    "defaultUnit": "each",
+    "pricePerUnit": 2.56,
+    "metadata": {
+      "originalSource": "Master Petroleum Materials.xlsx",
+      "supplier": "BSE",
+      "manufacturerPartNumber": "B2009ZN34",
+      "type": "Strut Strap",
+      "size": "3/4\"",
+      "application": "Petroleum/Jet Fuel Storage"
+    }
+  },
+  {
+    "supplier": "DSG",
+    "supplierItemNumber": "4794",
+    "manufacturerPartNumber": "APPLB27",
+    "name": "APPL APPLB27 UNILET IRON LB FM7 3/4\"",
+    "description": "Appleton APPLB27 Unilet Iron LB Form 7 3/4\"",
+    "category": "Fittings",
+    "defaultUnit": "each",
+    "pricePerUnit": 25.85,
+    "metadata": {
+      "originalSource": "Master Petroleum Materials.xlsx",
+      "supplier": "DSG",
+      "manufacturerPartNumber": "APPLB27",
+      "type": "LB Conduit Body",
+      "material": "Iron",
+      "form": "FM7",
+      "size": "3/4\"",
+      "application": "Petroleum/Jet Fuel Storage"
+    }
+  },
+  {
+    "supplier": "DSG",
+    "supplierItemNumber": "59089",
+    "manufacturerPartNumber": "APP270IG",
+    "name": "APPL APP270IG CVR W/GSKT UNILET FM7 3/4\" STEEL FOR FM7 & FORM 7 CONDUIT BODIES",
+    "description": "Appleton APP270IG Cover with Gasket Unilet FM7 3/4\" Steel for FM7 & Form 7 Conduit Bodies",
+    "category": "Covers",
+    "defaultUnit": "each",
+    "pricePerUnit": 14.81,
+    "metadata": {
+      "originalSource": "Master Petroleum Materials.xlsx",
+      "supplier": "DSG",
+      "manufacturerPartNumber": "APP270IG",
+      "type": "Cover with Gasket",
+      "form": "FM7",
+      "size": "3/4\"",
+      "material": "Steel",
+      "application": "Petroleum/Jet Fuel Storage"
+    }
+  },
+  {
+    "supplier": "DSG",
+    "supplierItemNumber": "417",
+    "manufacturerPartNumber": "6357",
+    "name": "34R90 ELB 90DEG RGD 3/4\"",
+    "description": "3/4\" Rigid 90 Degree Elbow",
+    "category": "Fittings",
+    "defaultUnit": "each",
+    "pricePerUnit": 11.66,
+    "metadata": {
+      "originalSource": "Master Petroleum Materials.xlsx",
+      "supplier": "DSG",
+      "manufacturerPartNumber": "6357",
+      "type": "90 Degree Elbow",
+      "size": "3/4\"",
+      "application": "Petroleum/Jet Fuel Storage"
+    }
+  },
+  {
+    "supplier": "DSG",
+    "supplierItemNumber": "375",
+    "manufacturerPartNumber": "103069",
+    "name": "ATC 278887 COND RGD GALV 3/4\"",
+    "description": "ATC 278887 Rigid Galvanized Conduit 3/4\"",
+    "category": "Conduit",
+    "defaultUnit": "ft",
+    "pricePerUnit": 3.57,
+    "metadata": {
+      "originalSource": "Master Petroleum Materials.xlsx",
+      "supplier": "DSG",
+      "manufacturerPartNumber": "103069",
+      "type": "Rigid Galvanized Conduit",
+      "size": "3/4\"",
+      "application": "Petroleum/Jet Fuel Storage"
+    }
+  },
+  {
+    "supplier": "DSG",
+    "supplierItemNumber": "55462",
+    "manufacturerPartNumber": "GRT75",
+    "name": "APPL GRT75 BX X-PRF JCT MALL T 3 3/4\" HUBS",
+    "description": "Appleton GRT75 Explosion-Proof Junction Box Malleable T 3 x 3/4\" Hubs",
+    "category": "Boxes",
+    "defaultUnit": "each",
+    "pricePerUnit": 112.58,
+    "metadata": {
+      "originalSource": "Master Petroleum Materials.xlsx",
+      "supplier": "DSG",
+      "manufacturerPartNumber": "GRT75",
+      "type": "Junction Box T",
+      "rating": "Explosion-Proof",
+      "material": "Malleable",
+      "hubs": "3 x 3/4\"",
+      "application": "Petroleum/Jet Fuel Storage"
+    }
+  },
+  {
+    "supplier": "DSG",
+    "supplierItemNumber": "4681",
+    "manufacturerPartNumber": "GRT100",
+    "name": "APPL GRT100 BX X-PRF JCT MALL T 3 1\" HUBS",
+    "description": "Appleton GRT100 Explosion-Proof Junction Box Malleable T 3 x 1\" Hubs",
+    "category": "Boxes",
+    "defaultUnit": "each",
+    "pricePerUnit": 119.18,
+    "metadata": {
+      "originalSource": "Master Petroleum Materials.xlsx",
+      "supplier": "DSG",
+      "manufacturerPartNumber": "GRT100",
+      "type": "Junction Box T",
+      "rating": "Explosion-Proof",
+      "material": "Malleable",
+      "hubs": "3 x 1\"",
+      "application": "Petroleum/Jet Fuel Storage"
+    }
+  },
+  {
+    "supplier": "DSG",
+    "supplierItemNumber": "55356",
+    "manufacturerPartNumber": "EYF75",
+    "name": "APPL EYF75 SEALOFF X-PRF IRON 3/4\" FEMALE VERT/HORIZ",
+    "description": "Appleton EYF75 Seal-Off Explosion-Proof Iron 3/4\" Female Vertical/Horizontal",
+    "category": "Fittings",
+    "defaultUnit": "each",
+    "pricePerUnit": 22.95,
+    "metadata": {
+      "originalSource": "Master Petroleum Materials.xlsx",
+      "supplier": "DSG",
+      "manufacturerPartNumber": "EYF75",
+      "type": "Seal-Off",
+      "rating": "Explosion-Proof",
+      "material": "Iron",
+      "size": "3/4\"",
+      "orientation": "Vertical/Horizontal",
+      "application": "Petroleum/Jet Fuel Storage"
+    }
+  },
+  {
+    "supplier": "DSG",
+    "supplierItemNumber": "3882",
+    "manufacturerPartNumber": "PS-200-EH-10-PG",
+    "name": "ATC PS-200-EH-10-PG STRUT 1-5/8\"D GALV SLOT 12GA 10''",
+    "description": "ATC PS-200-EH-10-PG Strut 1-5/8\" Deep Galvanized Slot 12GA 10ft",
+    "category": "Hardware",
+    "defaultUnit": "ft",
+    "pricePerUnit": 4.64,
+    "metadata": {
+      "originalSource": "Master Petroleum Materials.xlsx",
+      "supplier": "DSG",
+      "manufacturerPartNumber": "PS-200-EH-10-PG",
+      "type": "Strut Channel",
+      "size": "1-5/8\" Deep",
+      "gauge": "12GA",
+      "length": "10ft",
+      "application": "Petroleum/Jet Fuel Storage"
+    }
+  },
+  {
+    "supplier": "DSG",
+    "supplierItemNumber": "3778",
+    "manufacturerPartNumber": "782121",
+    "name": "ATC PS-1100-AS-3/4-EG STRAP RGD 3/4\" ELECTRO-GALV FOR POWERSTRUT CHANNEL",
+    "description": "ATC PS-1100-AS-3/4-EG Strap Rigid 3/4\" Electro-Galvanized for PowerStrut Channel",
+    "category": "Hardware",
+    "defaultUnit": "each",
+    "pricePerUnit": 1.45,
+    "metadata": {
+      "originalSource": "Master Petroleum Materials.xlsx",
+      "supplier": "DSG",
+      "manufacturerPartNumber": "782121",
+      "type": "Strut Strap",
+      "size": "3/4\"",
+      "application": "Petroleum/Jet Fuel Storage"
+    }
+  },
+  {
+    "supplier": "DSG",
+    "supplierItemNumber": "25614",
+    "manufacturerPartNumber": "59020J",
+    "name": "MNRLC 59020J ANCH 1/4 X 1-1/4 MTL HAMMER JAR OF 100 CULLY",
+    "description": "Monroe 59020J Anchor 1/4\" x 1-1/4\" Metal Hammer (Jar of 100)",
+    "category": "Hardware",
+    "defaultUnit": "each",
+    "pricePerUnit": 0.38,
+    "metadata": {
+      "originalSource": "Master Petroleum Materials.xlsx",
+      "supplier": "DSG",
+      "manufacturerPartNumber": "59020J",
+      "type": "Anchor",
+      "size": "1/4\" x 1-1/4\"",
+      "packSize": 100,
+      "application": "Petroleum/Jet Fuel Storage"
+    }
+  },
+  {
+    "supplier": "DSG",
+    "supplierItemNumber": "379470",
+    "manufacturerPartNumber": "UNY75NR-A",
+    "name": "Appleton UNILETS UNY75NR-A Dust-Ignitionproof Explosionproof Conduit Union 3/4 in Copper Free Aluminum Natural",
+    "description": "Appleton UNILETS UNY75NR-A Dust-Ignitionproof Explosionproof Conduit Union 3/4\" Copper Free Aluminum Natural",
+    "category": "Connectors",
+    "defaultUnit": "each",
+    "pricePerUnit": 43.80,
+    "metadata": {
+      "originalSource": "Master Petroleum Materials.xlsx",
+      "supplier": "DSG",
+      "manufacturerPartNumber": "UNY75NR-A",
+      "type": "Conduit Union",
+      "rating": "Dust-Ignitionproof Explosionproof",
+      "size": "3/4\"",
+      "material": "Copper Free Aluminum",
+      "application": "Petroleum/Jet Fuel Storage"
+    }
+  },
+  {
+    "supplier": "DSG",
+    "supplierItemNumber": "34729",
+    "manufacturerPartNumber": "HUB75DN",
+    "name": "APPL HUB75DN HUB COND WTRTHT 3/4\" {25",
+    "description": "Appleton HUB75DN Hub Conduit Watertight 3/4\" (Pack of 25)",
+    "category": "Fittings",
+    "defaultUnit": "each",
+    "pricePerUnit": 10.74,
+    "metadata": {
+      "originalSource": "Master Petroleum Materials.xlsx",
+      "supplier": "DSG",
+      "manufacturerPartNumber": "HUB75DN",
+      "type": "Hub",
+      "rating": "Watertight",
+      "size": "3/4\"",
+      "packSize": 25,
+      "application": "Petroleum/Jet Fuel Storage"
+    }
+  },
+  {
+    "supplier": "DSG",
+    "supplierItemNumber": "55299",
+    "manufacturerPartNumber": "ELBY75",
+    "name": "APPL ELBY75 ELB X-PRF CAPPED 3/4\"",
+    "description": "Appleton ELBY75 Elbow Explosion-Proof Capped 3/4\"",
+    "category": "Fittings",
+    "defaultUnit": "each",
+    "pricePerUnit": 35.68,
+    "metadata": {
+      "originalSource": "Master Petroleum Materials.xlsx",
+      "supplier": "DSG",
+      "manufacturerPartNumber": "ELBY75",
+      "type": "Elbow",
+      "rating": "Explosion-Proof",
+      "size": "3/4\"",
+      "capped": true,
+      "application": "Petroleum/Jet Fuel Storage"
+    }
+  },
+  {
+    "supplier": "DSG",
+    "supplierItemNumber": "50289",
+    "manufacturerPartNumber": "RW2",
+    "name": "ARL RW2 WSHR RDC 1X1/2\"",
+    "description": "Arlington RW2 Reducing Washer 1\" x 1/2\"",
+    "category": "Hardware",
+    "defaultUnit": "each",
+    "pricePerUnit": 0.56,
+    "metadata": {
+      "originalSource": "Master Petroleum Materials.xlsx",
+      "supplier": "DSG",
+      "manufacturerPartNumber": "RW2",
+      "type": "Reducing Washer",
+      "size": "1\" x 1/2\"",
+      "application": "Petroleum/Jet Fuel Storage"
+    }
+  },
+  {
+    "supplier": "DSG",
+    "supplierItemNumber": "245755",
+    "manufacturerPartNumber": "RE21S",
+    "name": "Killark® RE21S RE Series Reducing Bushing, 3/4 x 1/2 in Trade, Steel, Electro-Plated Zinc",
+    "description": "Killark RE21S RE Series Reducing Bushing 3/4\" x 1/2\" Trade, Steel, Electro-Plated Zinc",
+    "category": "Fittings",
+    "defaultUnit": "each",
+    "pricePerUnit": 5.44,
+    "metadata": {
+      "originalSource": "Master Petroleum Materials.xlsx",
+      "supplier": "DSG",
+      "manufacturerPartNumber": "RE21S",
+      "type": "Reducing Bushing",
+      "size": "3/4\" x 1/2\"",
+      "material": "Steel, Electro-Plated Zinc",
+      "application": "Petroleum/Jet Fuel Storage"
+    }
+  },
+  {
+    "supplier": "DSG",
+    "supplierItemNumber": "444253",
+    "manufacturerPartNumber": "OELB50",
+    "name": "O-Z/Gedney OELB50 Type OELB Conduit Outlet Body, 1/2 in Hub, 4.8 cu-in Capacity, Grayloy Iron, Aluminum Enamel/Zinc Electroplated",
+    "description": "O-Z/Gedney OELB50 Type OELB Conduit Outlet Body 1/2\" Hub, 4.8 cu-in Capacity, Grayloy Iron, Aluminum Enamel/Zinc Electroplated",
+    "category": "Fittings",
+    "defaultUnit": "each",
+    "pricePerUnit": 82.80,
+    "metadata": {
+      "originalSource": "Master Petroleum Materials.xlsx",
+      "supplier": "DSG",
+      "manufacturerPartNumber": "OELB50",
+      "type": "Conduit Outlet Body",
+      "size": "1/2\"",
+      "capacity": "4.8 cu-in",
+      "material": "Grayloy Iron, Aluminum Enamel/Zinc Electroplated",
+      "application": "Petroleum/Jet Fuel Storage"
+    }
+  },
+  {
+    "supplier": "DSG",
+    "supplierItemNumber": "5022",
+    "manufacturerPartNumber": "QO2020",
+    "name": "SQD QO2020 BKR PLG ON TANDEM 2 20A 1P 120/240V W/VISI-TRIP",
+    "description": "Square D QO2020 Plug-On Breaker Tandem 2 x 20A 1-Pole 120/240V with Visi-Trip",
+    "category": "Breakers & Panels",
+    "defaultUnit": "each",
+    "pricePerUnit": 74.93,
+    "metadata": {
+      "originalSource": "Master Petroleum Materials.xlsx",
+      "supplier": "DSG",
+      "manufacturerPartNumber": "QO2020",
+      "type": "Plug-On Breaker",
+      "amperage": "20A",
+      "poles": 1,
+      "voltage": "120/240V",
+      "tandem": true,
+      "features": ["Visi-Trip"],
+      "application": "Petroleum/Jet Fuel Storage"
+    }
+  },
+  {
+    "supplier": "DSG",
+    "supplierItemNumber": "38235",
+    "manufacturerPartNumber": "1804000",
+    "name": "Ward Mfg 1804000 Pipe Nipple, 1/2 in x Close L, Steel, Black, SCH 80/XH, Seamless, Domestic",
+    "description": "Ward Mfg 1804000 Pipe Nipple 1/2\" x Close Length, Steel, Black, SCH 80/XH, Seamless, Domestic",
+    "category": "Fittings",
+    "defaultUnit": "each",
+    "pricePerUnit": 10.39,
+    "metadata": {
+      "originalSource": "Master Petroleum Materials.xlsx",
+      "supplier": "DSG",
+      "manufacturerPartNumber": "1804000",
+      "type": "Pipe Nipple",
+      "size": "1/2\"",
+      "length": "Close",
+      "schedule": "SCH 80/XH",
+      "material": "Steel, Black, Seamless",
+      "application": "Petroleum/Jet Fuel Storage"
+    }
+  },
+  {
+    "supplier": "DSG",
+    "supplierItemNumber": "55676",
+    "manufacturerPartNumber": "RB7550",
+    "name": "Appleton® RB75-50 Reducing Bushing, 3/4 x 1/2 in Trade, Steel, Zinc Electroplated",
+    "description": "Appleton RB75-50 Reducing Bushing 3/4\" x 1/2\" Trade, Steel, Zinc Electroplated",
+    "category": "Fittings",
+    "defaultUnit": "each",
+    "pricePerUnit": 4.45,
+    "metadata": {
+      "originalSource": "Master Petroleum Materials.xlsx",
+      "supplier": "DSG",
+      "manufacturerPartNumber": "RB7550",
+      "type": "Reducing Bushing",
+      "size": "3/4\" x 1/2\"",
+      "material": "Steel, Zinc Electroplated",
+      "application": "Petroleum/Jet Fuel Storage"
+    }
+  },
+  {
+    "supplier": "DSG",
+    "supplierItemNumber": "55341",
+    "manufacturerPartNumber": "EXGJH218",
+    "name": "APPL EXGJH218 CPLG X-PRF 3/4X18\" FLEXIBLE",
+    "description": "Appleton EXGJH218 Explosion-Proof Coupling 3/4\" x 18\" Flexible",
+    "category": "Connectors",
+    "defaultUnit": "each",
+    "pricePerUnit": 529.74,
+    "metadata": {
+      "originalSource": "Master Petroleum Materials.xlsx",
+      "supplier": "DSG",
+      "manufacturerPartNumber": "EXGJH218",
+      "type": "Coupling",
+      "rating": "Explosion-Proof",
+      "size": "3/4\" x 18\"",
+      "flexible": true,
+      "application": "Petroleum/Jet Fuel Storage"
+    }
+  },
+  {
+    "supplier": "DSG",
+    "supplierItemNumber": "5015",
+    "manufacturerPartNumber": "QO1515",
+    "name": "SQD QO1515 BKR PLG ON TANDEM 2 15A 1P 120/240V W/VISA-TRIP",
+    "description": "Square D QO1515 Plug-On Breaker Tandem 2 x 15A 1-Pole 120/240V with Visi-Trip",
+    "category": "Breakers & Panels",
+    "defaultUnit": "each",
+    "pricePerUnit": 75.71,
+    "metadata": {
+      "originalSource": "Master Petroleum Materials.xlsx",
+      "supplier": "DSG",
+      "manufacturerPartNumber": "QO1515",
+      "type": "Plug-On Breaker",
+      "amperage": "15A",
+      "poles": 1,
+      "voltage": "120/240V",
+      "tandem": true,
+      "features": ["Visi-Trip"],
+      "application": "Petroleum/Jet Fuel Storage"
+    }
+  }
+]
+

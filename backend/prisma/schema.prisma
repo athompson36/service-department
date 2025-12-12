@@ -1,0 +1,265 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ============================================
+// Core Entities
+// ============================================
+
+model Customer {
+  id           String   @id @default(cuid())
+  name         String
+  phone        String?
+  primaryEmail String?  @map("primary_email")
+  notes        String?
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  billingProfiles BillingProfile[]
+  jobs            Job[]
+
+  @@map("customers")
+}
+
+model BillingProfile {
+  id                  String   @id @default(cuid())
+  customerId          String   @map("customer_id")
+  label               String?  // "Main Office", "Accounting", etc.
+  billingName         String   @map("billing_name")
+  billingAddressLine1 String   @map("billing_address_line1")
+  billingAddressLine2 String?  @map("billing_address_line2")
+  city                String
+  state               String
+  postalCode           String   @map("postal_code")
+  country             String   @default("USA")
+  billingEmail        String?  @map("billing_email")
+  billingPhone        String?  @map("billing_phone")
+  businessCardImageUrl String? @map("business_card_image_url") @db.Text
+  ocrJson             Json?    @map("ocr_json")
+  isDefault           Boolean  @default(false) @map("is_default")
+  createdAt           DateTime @default(now()) @map("created_at")
+  updatedAt           DateTime @updatedAt @map("updated_at")
+
+  customer Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  jobs     Job[]
+  invoices Invoice[]
+
+  @@map("billing_profiles")
+}
+
+model Job {
+  id                  String   @id @default(cuid())
+  jobNumber           String?  @unique @map("job_number") // e.g. "24-066"
+  customerId          String   @map("customer_id")
+  billingProfileId    String?  @map("billing_profile_id")
+  contactName         String?  @map("contact_name")
+  contactPhone        String?  @map("contact_phone")
+  contactEmail        String?  @map("contact_email")
+  jobSiteAddressLine1 String   @map("job_site_address_line1")
+  jobSiteAddressLine2 String?  @map("job_site_address_line2")
+  city                String
+  state               String
+  postalCode          String   @map("postal_code")
+  country             String   @default("USA")
+  status              String   @default("lead") // lead, estimating, scheduled, working, complete, invoiced, paid, cancelled
+  tsdRepUserId       String?  @map("tsd_rep_user_id")
+  scheduledFor       DateTime? @map("scheduled_for")
+  notes               String?  @db.Text
+  createdAt           DateTime @default(now()) @map("created_at")
+  updatedAt           DateTime @updatedAt @map("updated_at")
+
+  customer       Customer        @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  billingProfile BillingProfile? @relation(fields: [billingProfileId], references: [id], onDelete: SetNull)
+  materials      JobMaterial[]
+  invoices       Invoice[]
+  purchaseOrders PurchaseOrder[]
+
+  @@map("jobs")
+}
+
+// ============================================
+// Materials & Parts
+// ============================================
+
+model Part {
+  id          String   @id @default(cuid())
+  name        String
+  partNumber  String?  @unique @map("part_number") // Original part number from source system
+  category    String
+  description String?   @db.Text
+  defaultUnit String   @default("each") @map("default_unit") // "each", "ft", "lb", "roll"
+  isCommon    Boolean  @default(false) @map("is_common")
+  isTruckStock Boolean @default(false) @map("is_truck_stock")
+  metadataJson Json?   @map("metadata_json")
+  importSource String? @map("import_source") // e.g. "material_list_database.pdf", "manual", "supplier_api"
+  importedAt   DateTime? @map("imported_at")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  supplierParts SupplierPart[]
+  jobMaterials  JobMaterial[]
+
+  @@map("parts")
+}
+
+model Supplier {
+  id           String   @id @default(cuid())
+  name         String
+  contactEmail String?  @map("contact_email")
+  contactPhone String?  @map("contact_phone")
+  apiConfigJson Json?   @map("api_config_json")
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  supplierParts    SupplierPart[]
+  purchaseOrders   PurchaseOrder[]
+  supplierInvoices SupplierInvoice[]
+
+  @@map("suppliers")
+}
+
+model SupplierPart {
+  id                  String   @id @default(cuid())
+  partId              String   @map("part_id")
+  supplierId          String   @map("supplier_id")
+  supplierSku         String   @map("supplier_sku") // Supplier's part number/SKU
+  supplierDescription String?  @map("supplier_description") @db.Text
+  lastCost            Decimal? @map("last_cost") @db.Decimal(10, 2)
+  lastCostUpdatedAt   DateTime? @map("last_cost_updated_at")
+  pricingJson         Json?    @map("pricing_json")
+  isActive            Boolean  @default(true) @map("is_active")
+  importSource        String?  @map("import_source")
+  createdAt           DateTime @default(now()) @map("created_at")
+  updatedAt           DateTime @updatedAt @map("updated_at")
+
+  part     Part     @relation(fields: [partId], references: [id], onDelete: Cascade)
+  supplier Supplier @relation(fields: [supplierId], references: [id], onDelete: Cascade)
+
+  @@unique([partId, supplierId])
+  @@map("supplier_parts")
+}
+
+model JobMaterial {
+  id              String   @id @default(cuid())
+  jobId            String   @map("job_id")
+  partId           String   @map("part_id")
+  quantity         Decimal  @db.Decimal(10, 2)
+  unitCost         Decimal? @map("unit_cost") @db.Decimal(10, 2)
+  unitPrice        Decimal? @map("unit_price") @db.Decimal(10, 2)
+  sourceType       String   @default("truck_stock") @map("source_type") // "truck_stock", "po", "mixed"
+  sourceDetailsJson Json?   @map("source_details_json")
+  createdAt        DateTime @default(now()) @map("created_at")
+  updatedAt        DateTime @updatedAt @map("updated_at")
+
+  job  Job  @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  part Part @relation(fields: [partId], references: [id], onDelete: Restrict)
+
+  @@map("job_materials")
+}
+
+// ============================================
+// Financial Entities
+// ============================================
+
+model PurchaseOrder {
+  id          String    @id @default(cuid())
+  poNumber    String    @unique @map("po_number")
+  supplierId  String    @map("supplier_id")
+  jobId       String?   @map("job_id")
+  status      String    @default("draft") // draft, issued, received, cancelled
+  issuedAt    DateTime? @map("issued_at")
+  expectedAt  DateTime? @map("expected_at")
+  receivedAt  DateTime? @map("received_at")
+  totalCost   Decimal?  @map("total_cost") @db.Decimal(10, 2)
+  createdAt   DateTime  @default(now()) @map("created_at")
+  updatedAt   DateTime  @updatedAt @map("updated_at")
+
+  supplier         Supplier         @relation(fields: [supplierId], references: [id], onDelete: Restrict)
+  job              Job?             @relation(fields: [jobId], references: [id], onDelete: SetNull)
+  supplierInvoices SupplierInvoice[]
+
+  @@map("purchase_orders")
+}
+
+model SupplierInvoice {
+  id                    String    @id @default(cuid())
+  supplierId            String    @map("supplier_id")
+  poId                  String?   @map("po_id")
+  invoiceNumber         String    @map("invoice_number")
+  amount                Decimal   @db.Decimal(10, 2)
+  dueDate               DateTime  @map("due_date")
+  status                String    @default("unpaid") // "unpaid", "scheduled", "paid"
+  linkToBankTransactionId String? @map("link_to_bank_transaction_id")
+  createdAt             DateTime  @default(now()) @map("created_at")
+  updatedAt             DateTime  @updatedAt @map("updated_at")
+
+  supplier Supplier      @relation(fields: [supplierId], references: [id], onDelete: Restrict)
+  po       PurchaseOrder? @relation(fields: [poId], references: [id], onDelete: SetNull)
+
+  @@map("supplier_invoices")
+}
+
+model Invoice {
+  id              String    @id @default(cuid())
+  jobId           String    @map("job_id")
+  billingProfileId String   @map("billing_profile_id")
+  invoiceNumber   String    @unique @map("invoice_number")
+  status          String    @default("draft") // "draft", "sent", "paid", "void"
+  issuedAt        DateTime? @map("issued_at")
+  dueDate         DateTime? @map("due_date")
+  paidAt          DateTime? @map("paid_at")
+  subtotal        Decimal   @db.Decimal(10, 2)
+  tax             Decimal   @default(0) @db.Decimal(10, 2)
+  total           Decimal   @db.Decimal(10, 2)
+  lineItemsJson   Json      @map("line_items_json")
+  paymentLinksJson Json?    @map("payment_links_json")
+  createdAt       DateTime  @default(now()) @map("created_at")
+  updatedAt       DateTime  @updatedAt @map("updated_at")
+
+  job          Job           @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  billingProfile BillingProfile @relation(fields: [billingProfileId], references: [id], onDelete: Restrict)
+
+  @@map("invoices")
+}
+
+model BankTransaction {
+  id                      String    @id @default(cuid())
+  externalId              String?   @unique @map("external_id") // From Plaid/bank API
+  accountId               String    @map("account_id")
+  amount                  Decimal   @db.Decimal(10, 2)
+  type                    String    // "credit", "debit"
+  postedAt                DateTime  @map("posted_at")
+  description             String?   @db.Text
+  matchedInvoiceId        String?   @map("matched_invoice_id")
+  matchedSupplierInvoiceId String?  @map("matched_supplier_invoice_id")
+  createdAt               DateTime  @default(now()) @map("created_at")
+  updatedAt               DateTime  @updatedAt @map("updated_at")
+
+  @@map("bank_transactions")
+}
+
+// ============================================
+// Compliance
+// ============================================
+
+model ComplianceItem {
+  id                String    @id @default(cuid())
+  type              String    // "master_license", "vehicle_registration", etc.
+  entityName        String    @map("entity_name") // Who/what it belongs to
+  identifier        String    // License number, VIN, etc.
+  expiresOn         DateTime  @map("expires_on")
+  reminderDaysBefore Json     @map("reminder_days_before") // Array or config
+  attachmentsJson   Json?     @map("attachments_json")
+  notes             String?    @db.Text
+  createdAt         DateTime  @default(now()) @map("created_at")
+  updatedAt         DateTime  @updatedAt @map("updated_at")
+
+  @@map("compliance_items")
+}

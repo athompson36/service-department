@@ -1,0 +1,97 @@
+Item #,Name,Description,Category,Default Unit,Size,Type,Material,Notes
+1181,3/4" PVC 40 Conduit,3/4" PVC 40 Conduit,Conduit,ft,3/4",PVC 40,,
+2415,1-Gang Bell Box,1-Gang Bell Box,Boxes,each,,Bell Box,,1 gang
+2420,2-Gang Bell Box,2-Gang Bell Box,Boxes,each,,Bell Box,,2 gang
+2500,Metal 1-Gang (Gangable) Cut-in Box,Metal 1-Gang (Gangable) Cut-in Box,Boxes,each,,Cut-in Box,Metal,Gangable
+2501,Hold-It Box Support,Hold-It Box Support,Boxes,each,,Box Support,,
+2402,4" Sq 1/2" DP Box Dom KO,4" Square 1/2" Deep Box with Domed Knockout,Boxes,each,4" Square,Deep Box,,Domed KO
+2405,4" Sq 1/2" DP Box w/Bracket,4" Square 1/2" Deep Box with Bracket,Boxes,each,4" Square,Deep Box,,w/Bracket
+2408,4-11/16" Sq 1/2" DP Box Nema 3R,4-11/16" Square 1/2" Deep Box Nema 3R Rated,Boxes,each,4-11/16" Square,Deep Box,,Nema 3R
+2413,4-11/16" Sq 1/2" DP Box Comb KO,4-11/16" Square 1/2" Deep Box with Combination Knockout,Boxes,each,4-11/16" Square,Deep Box,,Comb KO
+2415,4-11/16" Sq 1/2" DP Box w/Bracket,4-11/16" Square 1/2" Deep Box with Bracket,Boxes,each,4-11/16" Square,Deep Box,,w/Bracket
+2503,4 Octagon Box DP,4" Octagon Deep Box,Boxes,each,4",Deep Box,,Octagon
+2504,4 Octagon Box w/Nails,4" Octagon Box with Nails,Boxes,each,4",,Octagon,w/Nails
+2491,3-Gang NM Cut-in Box w/Nails,3-Gang NM Cut-in Box with Nails,Boxes,each,,NM Cut-in Box,,3 gang w/Nails
+2493,2-Gang NM Cut-in Box w/Nails,2-Gang NM Cut-in Box with Nails,Boxes,each,,NM Cut-in Box,,2 gang w/Nails
+2497,1-Gang NM Cut-in Box w/Nails,1-Gang NM Cut-in Box with Nails,Boxes,each,,NM Cut-in Box,,1 gang w/Nails
+2530,3-Gang 2-1/2" DP Box,3-Gang 2-1/2" Deep Box,Boxes,each,,Deep Box,,3 gang 2-1/2"
+2540,4-11/16" Sq 1/2" DP Box,4-11/16" Square 1/2" Deep Box,Boxes,each,4-11/16" Square,Deep Box,,
+2511,Round Ceiling Box w/ 24" Hanger,Round Ceiling Box with 24" Hanger,Boxes,each,,Ceiling Box,,Round w/24" Hanger
+2570,1-Gang NM Cut-in Box w/Ears,1-Gang NM Cut-in Box with Ears,Boxes,each,,NM Cut-in Box,,1 gang w/Ears
+2571,Bar Hanger w/Stud,Bar Hanger with Stud,Boxes,each,,Bar Hanger,,w/Stud
+2755,1/2" EMT Set Screw Conn,1/2" EMT Set Screw Connector,Connectors,each,1/2",EMT,Steel,Set Screw
+2756,3/4" EMT Set Screw Conn,3/4" EMT Set Screw Connector,Connectors,each,3/4",EMT,Steel,Set Screw
+2757,1" EMT Set Screw Conn,1" EMT Set Screw Connector,Connectors,each,1",EMT,Steel,Set Screw
+2758,1-1/4" EMT Set Screw Conn,1-1/4" EMT Set Screw Connector,Connectors,each,1-1/4",EMT,Steel,Set Screw
+2759,1-1/2" EMT Set Screw Conn,1-1/2" EMT Set Screw Connector,Connectors,each,1-1/2",EMT,Steel,Set Screw
+2760,2" EMT Set Screw Conn,2" EMT Set Screw Connector,Connectors,each,2",EMT,Steel,Set Screw
+1512,1/2" Steel Comp Conn,1/2" Steel Compression Connector,Connectors,each,1/2",,Steel,Compression
+1513,3/4" Steel Comp Conn,3/4" Steel Compression Connector,Connectors,each,3/4",,Steel,Compression
+1514,1" Steel Comp Conn,1" Steel Compression Connector,Connectors,each,1",,Steel,Compression
+1515,1-1/4" Steel Comp Conn,1-1/4" Steel Compression Connector,Connectors,each,1-1/4",,Steel,Compression
+1516,1-1/2" Steel Comp Conn,1-1/2" Steel Compression Connector,Connectors,each,1-1/2",,Steel,Compression
+1517,2" Steel Comp Conn,2" Steel Compression Connector,Connectors,each,2",,Steel,Compression
+2521,4" Sq Blank Cover,4" Square Blank Cover,Covers,each,4" Square,Blank Cover,,
+2525,4-11/16" Sq Blank Cover,4-11/16" Square Blank Cover,Covers,each,4-11/16" Square,Blank Cover,,
+2528,4" Sq 1-Gang Plaster Ring,4" Square 1-Gang Plaster Ring,Covers,each,4" Square,Plaster Ring,,1 gang
+2531,4" Sq Extsn Ring,4" Square Extension Ring,Covers,each,4" Square,Extension Ring,,
+2535,4" Sq 2-Gang Plaster Ring,4" Square 2-Gang Plaster Ring,Covers,each,4" Square,Plaster Ring,,2 gang
+2541,4" Octagon Blank Cover,4" Octagon Blank Cover,Covers,each,4",Blank Cover,,Octagon
+1000,1/2" EMT Conduit,1/2" EMT Conduit,Conduit,ft,1/2",EMT,,
+1001,3/4" EMT Conduit,3/4" EMT Conduit,Conduit,ft,3/4",EMT,,
+1002,1" EMT Conduit,1" EMT Conduit,Conduit,ft,1",EMT,,
+1003,1-1/4" EMT Conduit,1-1/4" EMT Conduit,Conduit,ft,1-1/4",EMT,,
+1004,1-1/2" EMT Conduit,1-1/2" EMT Conduit,Conduit,ft,1-1/2",EMT,,
+1005,2" EMT Conduit,2" EMT Conduit,Conduit,ft,2",EMT,,
+1050,1/2" GRC Conduit,1/2" GRC Conduit,Conduit,ft,1/2",GRC,,
+1051,3/4" GRC Conduit,3/4" GRC Conduit,Conduit,ft,3/4",GRC,,
+1052,1" GRC Conduit,1" GRC Conduit,Conduit,ft,1",GRC,,
+1053,1-1/4" GRC Conduit,1-1/4" GRC Conduit,Conduit,ft,1-1/4",GRC,,
+1054,1-1/2" GRC Conduit,1-1/2" GRC Conduit,Conduit,ft,1-1/2",GRC,,
+1055,2" GRC Conduit,2" GRC Conduit,Conduit,ft,2",GRC,,
+1121,1/2" Flex Sl Conduit,1/2" Flexible Steel Liquidtight Conduit,Conduit,ft,1/2",Flex SL,,
+1122,3/4" Flex Sl Conduit,3/4" Flexible Steel Liquidtight Conduit,Conduit,ft,3/4",Flex SL,,
+1123,1" Flex Sl Conduit,1" Flexible Steel Liquidtight Conduit,Conduit,ft,1",Flex SL,,
+1124,1-1/4" Flex Sl Conduit,1-1/4" Flexible Steel Liquidtight Conduit,Conduit,ft,1-1/4",Flex SL,,
+1125,1-1/2" Flex Sl Conduit,1-1/2" Flexible Steel Liquidtight Conduit,Conduit,ft,1-1/2",Flex SL,,
+1126,2" Flex Sl Conduit,2" Flexible Steel Liquidtight Conduit,Conduit,ft,2",Flex SL,,
+1140,1/2" Sealight Conduit,1/2" Sealight Conduit,Conduit,ft,1/2",Sealight,,
+1141,3/4" Sealight Conduit,3/4" Sealight Conduit,Conduit,ft,3/4",Sealight,,
+1142,1" Sealight Conduit,1" Sealight Conduit,Conduit,ft,1",Sealight,,
+1145,1-1/4" Sealight Conduit,1-1/4" Sealight Conduit,Conduit,ft,1-1/4",Sealight,,
+1146,1-1/2" Sealight Conduit,1-1/2" Sealight Conduit,Conduit,ft,1-1/2",Sealight,,
+1147,2" Sealight Conduit,2" Sealight Conduit,Conduit,ft,2",Sealight,,
+1180,1/2" PVC 40 Nipple,1/2" PVC 40 Nipple,Fittings,each,1/2",PVC 40 Nipple,,
+1813,3/8" Steel Sq 90 Flex Conn,3/8" Steel Square 90 Degree Flex Connector,Connectors,each,3/8",Square 90 Flex Connector,Steel,
+1814,1/2" Steel Sq 90 Flex Conn,1/2" Steel Square 90 Degree Flex Connector,Connectors,each,1/2",Square 90 Flex Connector,Steel,
+1815,3/4" Steel Sq 90 Flex Conn,3/4" Steel Square 90 Degree Flex Connector,Connectors,each,3/4",Square 90 Flex Connector,Steel,
+1816,1" Steel Sq 90 Flex Conn,1" Steel Square 90 Degree Flex Connector,Connectors,each,1",Square 90 Flex Connector,Steel,
+1817,1-1/4" Steel Sq 90 Flex Conn,1-1/4" Steel Square 90 Degree Flex Connector,Connectors,each,1-1/4",Square 90 Flex Connector,Steel,
+1818,1-1/2" Steel Sq 90 Flex Conn,1-1/2" Steel Square 90 Degree Flex Connector,Connectors,each,1-1/2",Square 90 Flex Connector,Steel,
+1819,2" Steel Sq 90 Flex Conn,2" Steel Square 90 Degree Flex Connector,Connectors,each,2",Square 90 Flex Connector,Steel,
+1833,3/8" Straight Sealight Conn,3/8" Straight Sealight Connector,Connectors,each,3/8",Straight Sealight Connector,,
+1834,1/2" Straight Sealight Conn,1/2" Straight Sealight Connector,Connectors,each,1/2",Straight Sealight Connector,,
+1835,3/4" Straight Sealight Conn,3/4" Straight Sealight Connector,Connectors,each,3/4",Straight Sealight Connector,,
+1836,1" Straight Sealight Conn,1" Straight Sealight Connector,Connectors,each,1",Straight Sealight Connector,,
+1837,1-1/4" Straight Sealight Conn,1-1/4" Straight Sealight Connector,Connectors,each,1-1/4",Straight Sealight Connector,,
+1838,1-1/2" Straight Sealight Conn,1-1/2" Straight Sealight Connector,Connectors,each,1-1/2",Straight Sealight Connector,,
+1839,2" Straight Sealight Conn,2" Straight Sealight Connector,Connectors,each,2",Straight Sealight Connector,,
+1703,1/2" Chase Nipple,1/2" Chase Nipple,Fittings,each,1/2",Chase Nipple,,
+1704,3/4" Chase Nipple,3/4" Chase Nipple,Fittings,each,3/4",Chase Nipple,,
+1705,1" Chase Nipple,1" Chase Nipple,Fittings,each,1",Chase Nipple,,
+1706,1-1/4" Chase Nipple,1-1/4" Chase Nipple,Fittings,each,1-1/4",Chase Nipple,,
+1707,1-1/2" Chase Nipple,1-1/2" Chase Nipple,Fittings,each,1-1/2",Chase Nipple,,
+1708,2" Chase Nipple,2" Chase Nipple,Fittings,each,2",Chase Nipple,,
+1773,1/2" GRC Coup,1/2" GRC Coupling,Fittings,each,1/2",GRC Coupling,,
+1774,3/4" GRC Coup,3/4" GRC Coupling,Fittings,each,3/4",GRC Coupling,,
+1775,1" GRC Coup,1" GRC Coupling,Fittings,each,1",GRC Coupling,,
+1776,1-1/4" GRC Coup,1-1/4" GRC Coupling,Fittings,each,1-1/4",GRC Coupling,,
+1777,1-1/2" GRC Coup,1-1/2" GRC Coupling,Fittings,each,1-1/2",GRC Coupling,,
+1778,2" GRC Coup,2" GRC Coupling,Fittings,each,2",GRC Coupling,,
+2769,1/2" Romex Box Conn,1/2" Romex Box Connector,Connectors,each,1/2",Romex Box Connector,,
+2770,3/4" Romex Box Conn,3/4" Romex Box Connector,Connectors,each,3/4",Romex Box Connector,,
+2771,1" Romex Box Conn,1" Romex Box Connector,Connectors,each,1",Romex Box Connector,,
+2772,1-1/4" Romex Box Conn,1-1/4" Romex Box Connector,Connectors,each,1-1/4",Romex Box Connector,,
+2773,1-1/2" Romex Box Conn,1-1/2" Romex Box Connector,Connectors,each,1-1/2",Romex Box Connector,,
+2774,2" Romex Box Conn,2" Romex Box Connector,Connectors,each,2",Romex Box Connector,,
+
