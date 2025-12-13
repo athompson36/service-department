@@ -20,6 +20,7 @@ import { quickbooksRouter } from "./routes/quickbooks";
 import { emailsRouter } from "./routes/emails";
 import { transcriptionRouter } from "./routes/transcription";
 import { apiKeysRouter } from "./routes/api-keys";
+import { usersRouter } from "./routes/users";
 import { defaultRateLimiter, strictRateLimiter, uploadRateLimiter } from "./middleware/rateLimit";
 import { optionalAuthenticateApiKey } from "./middleware/auth";
 import { mobileOptimization, optimizeResponse } from "./middleware/mobileOptimization";
@@ -90,6 +91,7 @@ v1Router.use("/quickbooks", quickbooksRouter);
 v1Router.use("/emails", emailsRouter);
 v1Router.use("/transcription", transcriptionRouter);
 v1Router.use("/api-keys", apiKeysRouter);
+v1Router.use("/users", usersRouter);
 
 // Mount v1 router at /api/v1
 app.use("/api/v1", v1Router);
@@ -114,6 +116,7 @@ app.use("/api/quickbooks", quickbooksRouter);
 app.use("/api/emails", emailsRouter);
 app.use("/api/transcription", transcriptionRouter);
 app.use("/api/api-keys", apiKeysRouter);
+app.use("/api/users", usersRouter);
 
 // Note: Rate limiting for specific endpoints should be applied in the route files
 // Global rate limiting is already applied above

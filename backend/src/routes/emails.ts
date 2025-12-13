@@ -1,5 +1,7 @@
 import { Router, Request, Response } from "express";
 import prisma from "../lib/prisma";
+import { requireAdmin } from "../middleware/authorization";
+import { AuthenticatedRequest } from "../middleware/auth";
 import {
   initializeEmailService,
   isEmailServiceConfigured,
@@ -352,8 +354,9 @@ emailsRouter.post("/draft/ai", async (req: Request, res: Response) => {
 /**
  * POST /api/emails/:id/approve
  * Approve email for sending
+ * Requires admin role
  */
-emailsRouter.post("/:id/approve", async (req: Request, res: Response) => {
+emailsRouter.post("/:id/approve", requireAdmin, async (req: AuthenticatedRequest, res: Response) => {
   try {
     const { id } = req.params;
     const { approvedBy } = req.body;

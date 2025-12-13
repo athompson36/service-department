@@ -15,7 +15,7 @@ import { useAuth } from '../context/AuthContext';
 export default function HomeScreen({ navigation }: any) {
   const { user, isAdmin } = useAuth();
 
-  const menuItems = [
+  const menuItems: Array<{ title: string; icon: string; screen: string; color: string; tab: boolean }> = [
     { title: 'Jobs', icon: '📋', screen: 'Jobs', color: '#007AFF', tab: true },
     { title: 'Customers', icon: '👥', screen: 'Customers', color: '#34C759', tab: true },
     { title: 'Quotes', icon: '💰', screen: 'Quotes', color: '#FF9500', tab: false },

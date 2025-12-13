@@ -17,6 +17,12 @@ export interface AuthenticatedRequest extends Request {
     permissions?: any;
     rateLimit?: number | null;
   };
+  user?: {
+    id: string;
+    email: string;
+    name: string;
+    role: 'admin' | 'staff';
+  };
 }
 
 /**
@@ -137,6 +143,29 @@ export async function authenticateApiKey(
       permissions: matchedKey.permissions as any,
       rateLimit: matchedKey.rateLimit,
     };
+
+    // If API key is linked to a user, attach user info
+    if (matchedKey.userId) {
+      const user = await prisma.user.findUnique({
+        where: { id: matchedKey.userId },
+        select: {
+          id: true,
+          email: true,
+          name: true,
+          role: true,
+          isActive: true,
+        },
+      });
+
+      if (user && user.isActive) {
+        req.user = {
+          id: user.id,
+          email: user.email,
+          name: user.name,
+          role: user.role as 'admin' | 'staff',
+        };
+      }
+    }
 
     next();
   } catch (error: any) {

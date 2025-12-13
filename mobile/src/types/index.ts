@@ -43,6 +43,7 @@ export interface Job {
   estimatedTravelTime?: number;
   calendarEventId?: string;
   calendarSyncStatus?: 'pending' | 'synced' | 'error' | null;
+  materials?: any[]; // JobMaterial[]
   createdAt: string;
   updatedAt: string;
   customer?: Customer;

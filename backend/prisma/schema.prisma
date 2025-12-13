@@ -386,5 +386,29 @@ model ApiKey {
   createdAt   DateTime @default(now()) @map("created_at")
   updatedAt   DateTime @updatedAt @map("updated_at")
 
+  user        User?    // Relation to User
+
   @@map("api_keys")
+}
+
+// ============================================
+// User Management & Roles
+// ============================================
+
+model User {
+  id          String   @id @default(cuid())
+  email       String   @unique
+  name        String
+  phone       String?
+  role        String   @default("staff") // "admin" or "staff"
+  passwordHash String? @map("password_hash") // For future password auth
+  apiKeyId    String?  @unique @map("api_key_id") // Link to API key
+  isActive    Boolean  @default(true) @map("is_active")
+  lastLoginAt DateTime? @map("last_login_at")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  apiKey      ApiKey?  @relation(fields: [apiKeyId], references: [id])
+
+  @@map("users")
 }
