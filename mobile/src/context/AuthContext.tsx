@@ -32,9 +32,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const apiKey = await AsyncStorage.getItem('apiKey');
       if (apiKey) {
         await refreshUser();
+      } else {
+        // Clear any stale user data
+        await AsyncStorage.removeItem('user');
+        setUser(null);
       }
     } catch (error) {
       console.error('Auth check error:', error);
+      setUser(null);
     } finally {
       setIsLoading(false);
     }
@@ -64,8 +69,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     try {
       const response = await apiClient.get('/users/me');
       const userData = response.data.data;
-      setUser(userData);
-      await AsyncStorage.setItem('user', JSON.stringify(userData));
+      // Ensure user data is properly formatted
+      if (userData) {
+        setUser({
+          ...userData,
+          // Ensure any boolean fields are actual booleans, not strings
+          isActive: userData.isActive === true || userData.isActive === 'true',
+        });
+        await AsyncStorage.setItem('user', JSON.stringify(userData));
+      }
     } catch (error: any) {
       if (error.response?.status === 401) {
         await logout();
