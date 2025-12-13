@@ -78,9 +78,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     <AuthContext.Provider
       value={{
         user,
-        isLoading,
-        isAuthenticated: !!user,
-        isAdmin: user?.role === 'admin',
+        isLoading: Boolean(isLoading),
+        isAuthenticated: Boolean(user),
+        isAdmin: Boolean(user?.role === 'admin'),
         login,
         logout,
         refreshUser,
