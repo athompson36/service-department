@@ -1,0 +1,220 @@
+/**
+ * Main App Component
+ */
+
+import React from 'react';
+import { NavigationContainer } from '@react-navigation/native';
+import { createNativeStackNavigator } from '@react-navigation/native-stack';
+import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
+import { AuthProvider, useAuth } from './src/context/AuthContext';
+import LoginScreen from './src/screens/LoginScreen';
+import HomeScreen from './src/screens/HomeScreen';
+import JobsScreen from './src/screens/JobsScreen';
+import JobDetailScreen from './src/screens/JobDetailScreen';
+import CreateJobScreen from './src/screens/CreateJobScreen';
+import CustomersScreen from './src/screens/CustomersScreen';
+import CustomerDetailScreen from './src/screens/CustomerDetailScreen';
+import CreateCustomerScreen from './src/screens/CreateCustomerScreen';
+import QuotesScreen from './src/screens/QuotesScreen';
+import QuoteDetailScreen from './src/screens/QuoteDetailScreen';
+import GenerateQuoteScreen from './src/screens/GenerateQuoteScreen';
+import InvoicesScreen from './src/screens/InvoicesScreen';
+import InvoiceDetailScreen from './src/screens/InvoiceDetailScreen';
+import ApprovalsScreen from './src/screens/ApprovalsScreen';
+import PartsScreen from './src/screens/PartsScreen';
+import PartDetailScreen from './src/screens/PartDetailScreen';
+import SuppliersScreen from './src/screens/SuppliersScreen';
+import SupplierDetailScreen from './src/screens/SupplierDetailScreen';
+import JobMaterialsScreen from './src/screens/JobMaterialsScreen';
+import AddMaterialScreen from './src/screens/AddMaterialScreen';
+import ScheduleScreen from './src/screens/ScheduleScreen';
+import ScheduleJobScreen from './src/screens/ScheduleJobScreen';
+import IntakeFormScreen from './src/screens/IntakeFormScreen';
+import GenerateIntakeLinkScreen from './src/screens/GenerateIntakeLinkScreen';
+import { ActivityIndicator, View, StyleSheet } from 'react-native';
+
+const Stack = createNativeStackNavigator();
+const Tab = createBottomTabNavigator();
+
+function MainTabs() {
+  return (
+    <Tab.Navigator>
+      <Tab.Screen 
+        name="Home" 
+        component={HomeScreen}
+        options={{ title: 'Home', headerShown: false }}
+      />
+      <Tab.Screen 
+        name="Jobs" 
+        component={JobsScreen}
+        options={{ title: 'Jobs' }}
+      />
+      <Tab.Screen 
+        name="Customers" 
+        component={CustomersScreen}
+        options={{ title: 'Customers' }}
+      />
+    </Tab.Navigator>
+  );
+}
+
+function AppNavigator() {
+  const { isAuthenticated, isLoading } = useAuth();
+
+  if (isLoading) {
+    return (
+      <View style={styles.loading}>
+        <ActivityIndicator size="large" color="#007AFF" />
+      </View>
+    );
+  }
+
+  return (
+    <NavigationContainer>
+      <Stack.Navigator screenOptions={{ headerShown: true }}>
+        {isAuthenticated ? (
+          <>
+            <Stack.Screen 
+              name="Main" 
+              component={MainTabs}
+              options={{ headerShown: false }}
+            />
+            <Stack.Screen 
+              name="JobDetail" 
+              component={JobDetailScreen}
+              options={{ title: 'Job Details' }}
+            />
+            <Stack.Screen 
+              name="CreateJob" 
+              component={CreateJobScreen}
+              options={{ title: 'Create Job' }}
+            />
+            <Stack.Screen 
+              name="EditJob" 
+              component={CreateJobScreen} // Reuse create screen for edit
+              options={{ title: 'Edit Job' }}
+            />
+            <Stack.Screen 
+              name="CustomerDetail" 
+              component={CustomerDetailScreen}
+              options={{ title: 'Customer Details' }}
+            />
+            <Stack.Screen 
+              name="CreateCustomer" 
+              component={CreateCustomerScreen}
+              options={{ title: 'Create Customer' }}
+            />
+            <Stack.Screen 
+              name="EditCustomer" 
+              component={CreateCustomerScreen} // Reuse create screen for edit
+              options={{ title: 'Edit Customer' }}
+            />
+            <Stack.Screen 
+              name="Quotes" 
+              component={QuotesScreen}
+              options={{ title: 'Quotes' }}
+            />
+            <Stack.Screen 
+              name="QuoteDetail" 
+              component={QuoteDetailScreen}
+              options={{ title: 'Quote Details' }}
+            />
+            <Stack.Screen 
+              name="GenerateQuote" 
+              component={GenerateQuoteScreen}
+              options={{ title: 'Generate Quote' }}
+            />
+            <Stack.Screen 
+              name="Invoices" 
+              component={InvoicesScreen}
+              options={{ title: 'Invoices' }}
+            />
+            <Stack.Screen 
+              name="InvoiceDetail" 
+              component={InvoiceDetailScreen}
+              options={{ title: 'Invoice Details' }}
+            />
+            <Stack.Screen 
+              name="Approvals" 
+              component={ApprovalsScreen}
+              options={{ title: 'Pending Approvals' }}
+            />
+            <Stack.Screen 
+              name="Parts" 
+              component={PartsScreen}
+              options={{ title: 'Parts' }}
+            />
+            <Stack.Screen 
+              name="PartDetail" 
+              component={PartDetailScreen}
+              options={{ title: 'Part Details' }}
+            />
+            <Stack.Screen 
+              name="Suppliers" 
+              component={SuppliersScreen}
+              options={{ title: 'Suppliers' }}
+            />
+            <Stack.Screen 
+              name="SupplierDetail" 
+              component={SupplierDetailScreen}
+              options={{ title: 'Supplier Details' }}
+            />
+            <Stack.Screen 
+              name="JobMaterials" 
+              component={JobMaterialsScreen}
+              options={{ title: 'Job Materials' }}
+            />
+            <Stack.Screen 
+              name="AddMaterial" 
+              component={AddMaterialScreen}
+              options={{ title: 'Add Material' }}
+            />
+            <Stack.Screen 
+              name="Schedule" 
+              component={ScheduleScreen}
+              options={{ title: 'Schedule' }}
+            />
+            <Stack.Screen 
+              name="ScheduleJob" 
+              component={ScheduleJobScreen}
+              options={{ title: 'Schedule Job' }}
+            />
+            <Stack.Screen 
+              name="IntakeForm" 
+              component={IntakeFormScreen}
+              options={{ title: 'Customer Intake' }}
+            />
+            <Stack.Screen 
+              name="GenerateIntakeLink" 
+              component={GenerateIntakeLinkScreen}
+              options={{ title: 'Generate Intake Link' }}
+            />
+          </>
+        ) : (
+          <Stack.Screen 
+            name="Login" 
+            component={LoginScreen}
+            options={{ headerShown: false }}
+          />
+        )}
+      </Stack.Navigator>
+    </NavigationContainer>
+  );
+}
+
+export default function App() {
+  return (
+    <AuthProvider>
+      <AppNavigator />
+    </AuthProvider>
+  );
+}
+
+const styles = StyleSheet.create({
+  loading: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    backgroundColor: '#f5f5f5',
+  },
+});
