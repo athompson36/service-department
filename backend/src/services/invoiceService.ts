@@ -177,6 +177,7 @@ export async function generateInvoice(
   dueDate.setDate(dueDate.getDate() + dueDateDays);
 
   // Create invoice record
+  // Default to single-line pricing (showLineItems: false) per Rod's vision
   const invoice = await prisma.invoice.create({
     data: {
       jobId,
@@ -187,6 +188,7 @@ export async function generateInvoice(
       tax: calculation.taxAmount,
       total: calculation.total,
       lineItemsJson: calculation.lineItems as any,
+      showLineItems: false, // Default to single-line pricing (Rod's vision)
       dueDate,
     },
     include: {

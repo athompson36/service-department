@@ -414,6 +414,7 @@ quotesRouter.put("/:id", async (req: Request, res: Response) => {
     if (updateData.notes !== undefined) data.notes = updateData.notes;
     if (updateData.expiresAt !== undefined) data.expiresAt = updateData.expiresAt ? new Date(updateData.expiresAt) : null;
     if (updateData.status !== undefined) data.status = updateData.status;
+    if (updateData.showLineItems !== undefined) data.showLineItems = Boolean(updateData.showLineItems);
 
     const updated = await prisma.quote.update({
       where: { id },

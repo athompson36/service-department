@@ -304,71 +304,92 @@ export function generateQuoteHTML(data: QuoteDocumentData): string {
     </div>
 
     <div class="section">
-      <table class="line-items">
-        <thead>
-          <tr>
-            <th>Description</th>
-            <th class="quantity">Qty</th>
-            <th class="unit-price">Unit Price</th>
-            <th class="total">Total</th>
-          </tr>
-        </thead>
-        <tbody>
-          ${lineItems.map((item: any) => `
+      ${quote.showLineItems ? `
+        <!-- Detailed line items view (for internal/admin use) -->
+        <table class="line-items">
+          <thead>
             <tr>
-              <td class="description">${item.description || 'N/A'}</td>
-              <td class="quantity">${item.quantity || 0} ${item.unit || ''}</td>
-              <td class="unit-price">${formatCurrency(item.unitPrice || 0)}</td>
-              <td class="total">${formatCurrency(item.total || 0)}</td>
+              <th>Description</th>
+              <th class="quantity">Qty</th>
+              <th class="unit-price">Unit Price</th>
+              <th class="total">Total</th>
             </tr>
-          `).join('')}
-          ${quote.materialMarkup && quote.materialMarkup > 0 ? `
-            <tr style="background: #f8f9fa;">
-              <td colspan="3" style="text-align: right; padding-right: 12px; font-weight: 500;">
-                Material Markup (${quote.materialMarkup}%)
-              </td>
-              <td class="total">${formatCurrency(parseFloat(quote.subtotal.toString()) * (quote.materialMarkup / 100))}</td>
-            </tr>
-          ` : ''}
-          ${quote.laborTotal && parseFloat(quote.laborTotal.toString()) > 0 ? `
-            <tr>
-              <td class="description">Labor</td>
-              <td class="quantity">${quote.laborHours || 0} hrs</td>
-              <td class="unit-price">${formatCurrency(parseFloat(quote.laborRate?.toString() || '0'))}</td>
-              <td class="total">${formatCurrency(parseFloat(quote.laborTotal.toString()))}</td>
-            </tr>
-          ` : ''}
-          ${quote.serviceFee && parseFloat(quote.serviceFee.toString()) > 0 ? `
-            <tr>
-              <td class="description" colspan="3">Service Fee</td>
-              <td class="total">${formatCurrency(parseFloat(quote.serviceFee.toString()))}</td>
-            </tr>
-          ` : ''}
-          ${quote.minimumCharge && parseFloat(quote.minimumCharge.toString()) > 0 ? `
-            <tr>
-              <td class="description" colspan="3">Minimum Charge</td>
-              <td class="total">${formatCurrency(parseFloat(quote.minimumCharge.toString()))}</td>
-            </tr>
-          ` : ''}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            ${lineItems.map((item: any) => `
+              <tr>
+                <td class="description">${item.description || 'N/A'}</td>
+                <td class="quantity">${item.quantity || 0} ${item.unit || ''}</td>
+                <td class="unit-price">${formatCurrency(item.unitPrice || 0)}</td>
+                <td class="total">${formatCurrency(item.total || 0)}</td>
+              </tr>
+            `).join('')}
+            ${quote.materialMarkup && quote.materialMarkup > 0 ? `
+              <tr style="background: #f8f9fa;">
+                <td colspan="3" style="text-align: right; padding-right: 12px; font-weight: 500;">
+                  Material Markup (${quote.materialMarkup}%)
+                </td>
+                <td class="total">${formatCurrency(parseFloat(quote.subtotal.toString()) * (quote.materialMarkup / 100))}</td>
+              </tr>
+            ` : ''}
+            ${quote.laborTotal && parseFloat(quote.laborTotal.toString()) > 0 ? `
+              <tr>
+                <td class="description">Labor</td>
+                <td class="quantity">${quote.laborHours || 0} hrs</td>
+                <td class="unit-price">${formatCurrency(parseFloat(quote.laborRate?.toString() || '0'))}</td>
+                <td class="total">${formatCurrency(parseFloat(quote.laborTotal.toString()))}</td>
+              </tr>
+            ` : ''}
+            ${quote.serviceFee && parseFloat(quote.serviceFee.toString()) > 0 ? `
+              <tr>
+                <td class="description" colspan="3">Service Fee</td>
+                <td class="total">${formatCurrency(parseFloat(quote.serviceFee.toString()))}</td>
+              </tr>
+            ` : ''}
+            ${quote.minimumCharge && parseFloat(quote.minimumCharge.toString()) > 0 ? `
+              <tr>
+                <td class="description" colspan="3">Minimum Charge</td>
+                <td class="total">${formatCurrency(parseFloat(quote.minimumCharge.toString()))}</td>
+              </tr>
+            ` : ''}
+          </tbody>
+        </table>
 
-      <div class="totals">
-        <div class="total-row">
-          <span class="total-label">Subtotal</span>
-          <span>${formatCurrency(parseFloat(quote.subtotal.toString()))}</span>
-        </div>
-        ${quote.tax && parseFloat(quote.tax.toString()) > 0 ? `
+        <div class="totals">
           <div class="total-row">
-            <span class="total-label">Tax</span>
-            <span>${formatCurrency(parseFloat(quote.tax.toString()))}</span>
+            <span class="total-label">Subtotal</span>
+            <span>${formatCurrency(parseFloat(quote.subtotal.toString()))}</span>
           </div>
-        ` : ''}
-        <div class="total-row total-final">
-          <span class="total-label">Total</span>
-          <span>${formatCurrency(parseFloat(quote.total.toString()))}</span>
+          ${quote.tax && parseFloat(quote.tax.toString()) > 0 ? `
+            <div class="total-row">
+              <span class="total-label">Tax</span>
+              <span>${formatCurrency(parseFloat(quote.tax.toString()))}</span>
+            </div>
+          ` : ''}
+          <div class="total-row total-final">
+            <span class="total-label">Total</span>
+            <span>${formatCurrency(parseFloat(quote.total.toString()))}</span>
+          </div>
         </div>
-      </div>
+      ` : `
+        <!-- Single-line pricing view (Rod's vision - customer-facing) -->
+        <div style="text-align: center; padding: 40px 20px; background: #f8f9fa; border-radius: 8px; margin-bottom: 20px;">
+          <div style="font-size: 14px; color: #666; margin-bottom: 8px; text-transform: uppercase; letter-spacing: 0.5px;">
+            Completed Project Cost
+          </div>
+          <div style="font-size: 48px; font-weight: bold; color: #1a1a1a;">
+            ${formatCurrency(parseFloat(quote.total.toString()))}
+          </div>
+          ${quote.tax && parseFloat(quote.tax.toString()) > 0 ? `
+            <div style="font-size: 12px; color: #999; margin-top: 8px;">
+              Includes tax
+            </div>
+          ` : ''}
+        </div>
+        <div style="text-align: center; font-size: 12px; color: #666; font-style: italic;">
+          Detailed breakdown available upon request
+        </div>
+      `}
     </div>
 
     ${quote.notes || quote.aiInterpretationJson ? `
@@ -752,43 +773,64 @@ export function generateInvoiceHTML(data: { invoice: any; company: QuoteDocument
     </div>
 
     <div class="section">
-      <table class="line-items">
-        <thead>
-          <tr>
-            <th>Description</th>
-            <th class="quantity">Qty</th>
-            <th class="unit-price">Unit Price</th>
-            <th class="total">Total</th>
-          </tr>
-        </thead>
-        <tbody>
-          ${lineItems.map((item: any) => `
+      ${invoice.showLineItems ? `
+        <!-- Detailed line items view (for internal/admin use) -->
+        <table class="line-items">
+          <thead>
             <tr>
-              <td class="description">${item.description || 'N/A'}</td>
-              <td class="quantity">${item.quantity || 0} ${item.unit || ''}</td>
-              <td class="unit-price">${formatCurrency(item.unitPrice || 0)}</td>
-              <td class="total">${formatCurrency(item.total || 0)}</td>
+              <th>Description</th>
+              <th class="quantity">Qty</th>
+              <th class="unit-price">Unit Price</th>
+              <th class="total">Total</th>
             </tr>
-          `).join('')}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            ${lineItems.map((item: any) => `
+              <tr>
+                <td class="description">${item.description || 'N/A'}</td>
+                <td class="quantity">${item.quantity || 0} ${item.unit || ''}</td>
+                <td class="unit-price">${formatCurrency(item.unitPrice || 0)}</td>
+                <td class="total">${formatCurrency(item.total || 0)}</td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
 
-      <div class="totals">
-        <div class="total-row">
-          <span class="total-label">Subtotal</span>
-          <span>${formatCurrency(parseFloat(invoice.subtotal.toString()))}</span>
-        </div>
-        ${invoice.tax && parseFloat(invoice.tax.toString()) > 0 ? `
+        <div class="totals">
           <div class="total-row">
-            <span class="total-label">Tax</span>
-            <span>${formatCurrency(parseFloat(invoice.tax.toString()))}</span>
+            <span class="total-label">Subtotal</span>
+            <span>${formatCurrency(parseFloat(invoice.subtotal.toString()))}</span>
           </div>
-        ` : ''}
-        <div class="total-row total-final">
-          <span class="total-label">Total</span>
-          <span>${formatCurrency(parseFloat(invoice.total.toString()))}</span>
+          ${invoice.tax && parseFloat(invoice.tax.toString()) > 0 ? `
+            <div class="total-row">
+              <span class="total-label">Tax</span>
+              <span>${formatCurrency(parseFloat(invoice.tax.toString()))}</span>
+            </div>
+          ` : ''}
+          <div class="total-row total-final">
+            <span class="total-label">Total</span>
+            <span>${formatCurrency(parseFloat(invoice.total.toString()))}</span>
+          </div>
         </div>
-      </div>
+      ` : `
+        <!-- Single-line pricing view (Rod's vision - customer-facing) -->
+        <div style="text-align: center; padding: 40px 20px; background: #f8f9fa; border-radius: 8px; margin-bottom: 20px;">
+          <div style="font-size: 14px; color: #666; margin-bottom: 8px; text-transform: uppercase; letter-spacing: 0.5px;">
+            Completed Project Cost
+          </div>
+          <div style="font-size: 48px; font-weight: bold; color: #1a1a1a;">
+            ${formatCurrency(parseFloat(invoice.total.toString()))}
+          </div>
+          ${invoice.tax && parseFloat(invoice.tax.toString()) > 0 ? `
+            <div style="font-size: 12px; color: #999; margin-top: 8px;">
+              Includes tax
+            </div>
+          ` : ''}
+        </div>
+        <div style="text-align: center; font-size: 12px; color: #666; font-style: italic;">
+          Detailed breakdown available upon request
+        </div>
+      `}
     </div>
 
     <div class="footer">

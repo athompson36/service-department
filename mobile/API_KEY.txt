@@ -1,0 +1,10 @@
+API Key for Rod (Admin):
+19efe84895c5e79f9d052d29923843f248ac6ead852279eb4a3169ba74c49956
+
+Use this key to login to the mobile app.
+
+User Details:
+- Name: Rod
+- Email: rod@servicedepartment.com
+- Role: admin
+

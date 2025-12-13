@@ -241,6 +241,7 @@ export async function generateQuoteWithAI(
   const quoteNumber = await generateQuoteNumber(jobId);
 
   // Create quote record
+  // Default to single-line pricing (showLineItems: false) per Rod's vision
   const quote = await prisma.quote.create({
     data: {
       jobId,
@@ -251,6 +252,7 @@ export async function generateQuoteWithAI(
       tax: calculation.taxAmount,
       total: calculation.total,
       lineItemsJson: calculation.lineItems as any,
+      showLineItems: false, // Default to single-line pricing (Rod's vision)
       materialMarkup: calculation.materialMarkup,
       laborTotal: calculation.laborTotal,
       serviceFee: calculation.serviceFee,
