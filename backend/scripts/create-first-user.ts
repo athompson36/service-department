@@ -2,13 +2,30 @@
  * Script to create the first admin user
  * Run this directly to bootstrap the system
  * 
- * Usage: npx ts-node scripts/create-first-user.ts
+ * Usage: 
+ *   - On server: npx ts-node scripts/create-first-user.ts
+ *   - Or via Docker: docker exec -it service-department-backend-1 npx ts-node scripts/create-first-user.ts
+ * 
+ * Note: This requires DATABASE_URL to be set and database to be accessible
  */
 
 import { PrismaClient } from '@prisma/client';
+import { Pool } from 'pg';
+import { PrismaPg } from '@prisma/adapter-pg';
 import { generateApiKey, hashApiKey } from '../src/middleware/auth';
+import dotenv from 'dotenv';
 
-const prisma = new PrismaClient();
+dotenv.config();
+
+// Initialize Prisma with adapter (same as in lib/prisma.ts)
+const connectionString = process.env.DATABASE_URL;
+if (!connectionString) {
+  throw new Error('DATABASE_URL environment variable is required');
+}
+
+const pool = new Pool({ connectionString });
+const adapter = new PrismaPg(pool);
+const prisma = new PrismaClient({ adapter });
 
 async function createFirstUser() {
   try {
