@@ -107,10 +107,10 @@ export default function ScheduleJobScreen() {
     try {
       const scheduleData: ScheduleJobData = {
         scheduledFor: scheduledDate.toISOString(),
-        duration,
-        estimatedTravelTime: travelTime,
-        syncToCalendar,
-        checkConflicts: checkConflicts && !checkConflictsFirst,
+        duration: Number(duration),
+        estimatedTravelTime: Number(travelTime),
+        syncToCalendar: Boolean(syncToCalendar),
+        checkConflicts: Boolean(checkConflicts && !checkConflictsFirst),
       };
 
       const result = await schedulingService.scheduleJob(jobId, scheduleData);
