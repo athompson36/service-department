@@ -373,6 +373,7 @@ invoicesRouter.put("/:id", async (req: Request, res: Response) => {
     if (updateData.dueDate !== undefined) data.dueDate = updateData.dueDate ? new Date(updateData.dueDate) : null;
     if (updateData.notes !== undefined) data.notes = updateData.notes;
     if (updateData.paymentLinksJson !== undefined) data.paymentLinksJson = updateData.paymentLinksJson;
+    if (updateData.showLineItems !== undefined) data.showLineItems = Boolean(updateData.showLineItems);
 
     const updated = await prisma.invoice.update({
       where: { id },
