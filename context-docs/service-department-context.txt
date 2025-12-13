@@ -1,0 +1,311 @@
+🧠 PROJECT CONTEXT — THE SERVICE DEPARTMENT OS
+
+1. Who I Am (Primary User)
+
+My name is Rod Wagner.
+I am a master electrician and the owner of an electrical contracting business called The Service Department.
+
+My business characteristics:
+	•	Small shop
+	•	I personally run most jobs
+	•	I have 2 journeymen working under me
+	•	I currently rely on office staff and multiple disconnected apps to handle admin
+	•	My goal is to reduce or eliminate office overhead by replacing manual admin work with automation and AI
+
+I want to spend my time:
+	•	Doing electrical work
+	•	Quoting jobs accurately
+	•	Making decisions
+	•	NOT doing repetitive paperwork
+
+⸻
+
+2. What We Are Building (High-Level)
+
+We are designing a single, unified app that allows me to run my entire business from:
+	•	My iPhone
+	•	My Apple Watch
+	•	A web dashboard when needed
+
+The app should act like:
+	•	A smart office manager
+	•	A quoting assistant
+	•	A scheduling assistant
+	•	An accounting assistant
+	•	A compliance reminder system
+
+The AI should do the work, but nothing is sent, billed, or paid without my approval.
+
+⸻
+
+3. Core Philosophy (Very Important)
+	•	AI proposes → I approve
+	•	The system must never guess silently
+	•	Everything must be:
+	•	Auditable
+	•	Editable
+	•	Reviewable
+
+The app should feel like:
+
+“It already knows what I need, and just asks me to confirm.”
+
+⸻
+
+4. How Jobs Enter the System (Intake)
+
+Customer Intake Must Start FIRST
+
+Every job must begin by collecting:
+	1.	Contact info
+	•	Name
+	•	Phone
+	•	Email
+	2.	Job Site Address
+	•	Physical location where work is performed
+	3.	Billing Information
+	•	Billing name
+	•	Billing address (may be different from job site)
+	•	Billing email (this is critical for invoicing)
+	4.	Optional Uploads
+	•	Photo of business card
+	•	Plans / drawings
+	•	Photos of panel or problem area
+
+Preferred Intake Method
+	•	The system sends a text message with a secure intake link
+	•	The customer fills in the info themselves
+	•	If they don’t:
+	•	I can snap a photo of a business card
+	•	The system uses OCR to extract billing info
+
+The system must prevent missing billing info before quotes or invoices are sent.
+
+⸻
+
+5. Job Walkthrough & Scope Capture
+
+When I arrive at a job site, I want to:
+	•	Open the job on my phone or watch
+	•	Walk the site
+	•	Talk out loud
+	•	Take photos
+
+Examples of what I say:
+
+“Need new 20 amp circuit for kitchen island, about 40 feet of 12/2, add GFCI, panel is in garage.”
+
+The system should:
+	•	Transcribe my voice notes
+	•	Summarize the scope
+	•	Suggest:
+	•	Materials
+	•	Labor time
+	•	Job type (service call, remodel, bid, emergency)
+
+⸻
+
+6. Materials Management (Critical)
+
+Standard Parts Database
+
+The system must have a standard parts database that includes:
+	•	Common electrical parts
+	•	Categories (breakers, wire, devices, fittings, lighting, etc.)
+	•	Supplier part numbers
+	•	Cost and pricing rules
+
+This database is built from:
+	•	Supply house price sheets (CSV)
+	•	Supplier APIs (later)
+	•	Items we manually add over time
+
+⸻
+
+“Materials Used” Tab (Per Job)
+
+Each job must have a Materials Used tab that is:
+	•	Fast
+	•	Field-friendly
+	•	Designed for one-handed use on a phone
+
+Features:
+	•	Most Used Items pinned at the top (20A breakers, 12/2, GFCIs, etc.)
+	•	Searchable full parts list
+	•	Quantity entry
+	•	Source selection per item:
+	•	Truck stock
+	•	Purchase Order / supplier invoice
+	•	Mixed (some from truck, some from PO)
+
+Materials are not always all truck stock or all purchased — often it’s a mix.
+
+This tab drives:
+	•	Customer invoicing
+	•	Supplier payments
+	•	Inventory tracking
+
+⸻
+
+7. Quoting
+
+The system generates quotes using:
+	•	Materials from the standard parts database
+	•	My labor rates and rules
+	•	My markup rules
+	•	Minimum charges and service call fees
+
+AI can help:
+	•	Clean up wording
+	•	Summarize scope
+	•	Propose line items
+
+But:
+	•	Pricing rules are deterministic
+	•	I must approve every quote
+
+Quotes are sent by:
+	•	Email
+	•	Text link
+
+⸻
+
+8. Scheduling
+
+Scheduling must:
+	•	Sync with my business calendar
+	•	Sync with my personal calendar
+	•	Prevent double booking
+	•	Flag conflicts
+
+When a quote is approved:
+	•	The system proposes time slots
+	•	I select or adjust
+	•	Calendar events are created automatically
+
+⸻
+
+9. Invoicing
+
+When a job is complete:
+	•	The system creates a draft invoice
+	•	It pulls:
+	•	Materials used
+	•	Labor time
+	•	Fees (mileage, permits, etc.)
+	•	It uses the billing address and billing email, not the job site address
+
+I must approve invoices before sending.
+
+⸻
+
+10. Supplier Payments (Very Important)
+
+Supplier payments must be tied to customer payments.
+
+Workflow:
+	1.	Materials are linked to:
+	•	A specific job
+	•	A specific PO or supplier invoice
+	2.	Customer pays their invoice
+	3.	The system:
+	•	Confirms payment cleared
+	•	Identifies which supplier invoices are associated
+	•	Schedules supplier payments accordingly
+
+Goal:
+	•	Improve cash flow
+	•	Avoid paying suppliers long before customers pay
+
+⸻
+
+11. Accounting & Bank Integration
+
+QuickBooks:
+	•	Can be integrated
+	•	Is optional
+	•	May be used primarily for CPA access
+
+The system itself should be capable of:
+	•	Invoicing
+	•	AR/AP tracking
+	•	Payment matching
+	•	Cash flow visibility
+
+Bank integration:
+	•	Used to confirm cleared payments
+	•	Used to schedule supplier payments
+	•	Never auto-pays without approval
+
+⸻
+
+12. Email & Communication
+
+The AI can:
+	•	Draft emails to customers, suppliers, inspectors
+	•	Summarize long email threads
+	•	Suggest replies
+
+But:
+	•	Nothing is sent without my approval
+
+⸻
+
+13. Compliance & Reminders
+
+The system must track:
+	•	Electrical licenses (mine and my crew’s)
+	•	Vehicle registrations and inspections
+	•	Business filings
+	•	Insurance renewals
+
+It must:
+	•	Remind me well in advance
+	•	Store documents
+	•	Help me avoid missing deadlines
+
+⸻
+
+14. What the AI Should Optimize For
+
+When helping design or suggest features, the AI should prioritize:
+	1.	Reducing mental load
+	2.	Reducing repetitive data entry
+	3.	Reducing office labor
+	4.	Preventing expensive mistakes
+	5.	Speed in the field
+	6.	Accuracy in billing
+
+If a feature:
+	•	Saves me 30 seconds per job → it matters
+	•	Prevents one missed invoice → it matters a lot
+	•	Eliminates one office task → it matters enormously
+
+⸻
+
+15. How the AI Should Respond
+
+When I ask for design ideas or feedback, I want:
+	•	Practical, trade-aware suggestions
+	•	Clear workflows
+	•	Simple language
+	•	No startup fluff
+	•	No generic SaaS buzzwords
+
+Think like:
+
+“How would this actually work if I’m standing in a basement with gloves on?”
+
+⸻
+
+16. Ultimate Goal
+
+The end goal is a system where:
+	•	I don’t have to remember everything
+	•	I don’t chase paperwork
+	•	I don’t re-enter the same info five times
+	•	I don’t need multiple office staff just to stay organized
+
+The app becomes:
+
+The operational brain of The Service Department.

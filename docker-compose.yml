@@ -4,7 +4,7 @@ services:
   # PostgreSQL Database
   postgres:
     image: postgres:16-alpine
-    container_name: proper-management-db
+    container_name: service-department-db
     environment:
       POSTGRES_USER: service_department
       POSTGRES_PASSWORD: ${DB_PASSWORD:-changeme}
@@ -20,7 +20,7 @@ services:
       timeout: 5s
       retries: 5
     networks:
-      - proper-management-network
+      - service-department-network
     restart: unless-stopped
 
   # Backend API
@@ -28,7 +28,7 @@ services:
     build:
       context: ./backend
       dockerfile: Dockerfile
-    container_name: proper-management-backend
+    container_name: service-department-backend
     environment:
       DATABASE_URL: postgresql://service_department:${DB_PASSWORD:-changeme}@postgres:5432/service_department?schema=public
       NODE_ENV: development
@@ -42,7 +42,7 @@ services:
       postgres:
         condition: service_healthy
     networks:
-      - proper-management-network
+      - service-department-network
     restart: unless-stopped
     command: npm run dev
 
@@ -51,6 +51,6 @@ volumes:
     driver: local
 
 networks:
-  proper-management-network:
+  service-department-network:
     driver: bridge
 

@@ -1,9 +1,22 @@
-# Development Dockerfile for PROPER Management Backend
+# Development Dockerfile for The Service Department Backend
 
 FROM node:20-alpine
 
 # Install Prisma CLI globally for migrations
 RUN npm install -g prisma
+
+# Install Puppeteer dependencies for PDF generation
+RUN apk add --no-cache \
+    chromium \
+    nss \
+    freetype \
+    harfbuzz \
+    ca-certificates \
+    ttf-freefont
+
+# Set Puppeteer to use system Chromium
+ENV PUPPETEER_SKIP_CHROMIUM_DOWNLOAD=true
+ENV PUPPETEER_EXECUTABLE_PATH=/usr/bin/chromium-browser
 
 # Set working directory
 WORKDIR /app

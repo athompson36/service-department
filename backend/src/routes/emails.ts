@@ -1,0 +1,666 @@
+import { Router, Request, Response } from "express";
+import prisma from "../lib/prisma";
+import {
+  initializeEmailService,
+  isEmailServiceConfigured,
+  createEmailDraft,
+  approveEmail,
+  sendEmail,
+} from "../services/emailService";
+import {
+  generateQuoteEmail,
+  generateInvoiceEmail,
+  generateGeneralEmail,
+} from "../services/emailTemplateService";
+import {
+  draftEmailWithAI,
+  improveEmailWithAI,
+} from "../services/emailAIService";
+
+export const emailsRouter = Router();
+
+/**
+ * POST /api/emails/configure
+ * Configure email service
+ */
+emailsRouter.post("/configure", async (req: Request, res: Response) => {
+  try {
+    const { provider, config } = req.body;
+
+    if (!provider || !config) {
+      return res.status(400).json({
+        error: {
+          code: "VALIDATION_ERROR",
+          message: "provider and config are required",
+        },
+      });
+    }
+
+    if (!['sendgrid', 'ses', 'smtp'].includes(provider)) {
+      return res.status(400).json({
+        error: {
+          code: "VALIDATION_ERROR",
+          message: "provider must be 'sendgrid', 'ses', or 'smtp'",
+        },
+      });
+    }
+
+    initializeEmailService(provider, config);
+
+    res.json({
+      message: "Email service configured successfully",
+      configured: true,
+    });
+  } catch (error: any) {
+    console.error("Error configuring email service:", error);
+    res.status(500).json({
+      error: {
+        code: "INTERNAL_ERROR",
+        message: error.message || "Failed to configure email service",
+      },
+    });
+  }
+});
+
+/**
+ * GET /api/emails/status
+ * Check email service status
+ */
+emailsRouter.get("/status", async (req: Request, res: Response) => {
+  try {
+    res.json({
+      data: {
+        configured: isEmailServiceConfigured(),
+      },
+    });
+  } catch (error: any) {
+    console.error("Error checking email status:", error);
+    res.status(500).json({
+      error: {
+        code: "INTERNAL_ERROR",
+        message: "Failed to check email status",
+      },
+    });
+  }
+});
+
+/**
+ * POST /api/emails/draft
+ * Create an email draft
+ */
+emailsRouter.post("/draft", async (req: Request, res: Response) => {
+  try {
+    const {
+      to,
+      toName,
+      from,
+      fromName,
+      subject,
+      bodyHtml,
+      bodyText,
+      templateType,
+      templateDataJson,
+      requiresApproval,
+      relatedQuoteId,
+      relatedInvoiceId,
+      relatedJobId,
+    } = req.body;
+
+    if (!to || !from || !subject) {
+      return res.status(400).json({
+        error: {
+          code: "VALIDATION_ERROR",
+          message: "to, from, and subject are required",
+        },
+      });
+    }
+
+    const email = await createEmailDraft({
+      to,
+      toName,
+      from,
+      fromName,
+      subject,
+      bodyHtml,
+      bodyText,
+      templateType,
+      templateDataJson,
+      requiresApproval,
+      relatedQuoteId,
+      relatedInvoiceId,
+      relatedJobId,
+    });
+
+    res.status(201).json({
+      data: email,
+      message: "Email draft created",
+    });
+  } catch (error: any) {
+    console.error("Error creating email draft:", error);
+    res.status(500).json({
+      error: {
+        code: "INTERNAL_ERROR",
+        message: "Failed to create email draft",
+      },
+    });
+  }
+});
+
+/**
+ * POST /api/emails/draft/quote/:quoteId
+ * Create email draft for a quote
+ */
+emailsRouter.post("/draft/quote/:quoteId", async (req: Request, res: Response) => {
+  try {
+    const { quoteId } = req.params;
+    const {
+      to,
+      toName,
+      from,
+      fromName,
+      includeDocument,
+      documentFormat,
+      companyInfo,
+    } = req.body;
+
+    const template = await generateQuoteEmail(quoteId, {
+      includeDocument: includeDocument !== false,
+      documentFormat: documentFormat || 'pdf',
+      companyInfo,
+    });
+
+    // Convert attachments to JSON format for storage
+    const attachmentsJson = template.attachments
+      ? template.attachments.map(att => ({
+          filename: att.filename,
+          contentType: att.contentType,
+          // Note: In production, store attachments separately and reference them
+        }))
+      : null;
+
+    const email = await createEmailDraft({
+      to: to || (await prisma.quote.findUnique({ where: { id: quoteId }, include: { job: { include: { customer: true } }, billingProfile: true } }))?.job.customer.primaryEmail || '',
+      toName: toName || undefined,
+      from: from || 'info@servicedepartment.com',
+      fromName: fromName || 'The Service Department',
+      subject: template.subject,
+      bodyHtml: template.bodyHtml,
+      bodyText: template.bodyText,
+      templateType: 'quote',
+      templateDataJson: { quoteId },
+      requiresApproval: true,
+      relatedQuoteId: quoteId,
+      attachmentsJson,
+    });
+
+    res.status(201).json({
+      data: email,
+      message: "Quote email draft created",
+    });
+  } catch (error: any) {
+    console.error("Error creating quote email draft:", error);
+    res.status(500).json({
+      error: {
+        code: "INTERNAL_ERROR",
+        message: error.message || "Failed to create quote email draft",
+      },
+    });
+  }
+});
+
+/**
+ * POST /api/emails/draft/invoice/:invoiceId
+ * Create email draft for an invoice
+ */
+emailsRouter.post("/draft/invoice/:invoiceId", async (req: Request, res: Response) => {
+  try {
+    const { invoiceId } = req.params;
+    const {
+      to,
+      toName,
+      from,
+      fromName,
+      includeDocument,
+      documentFormat,
+      companyInfo,
+    } = req.body;
+
+    const template = await generateInvoiceEmail(invoiceId, {
+      includeDocument: includeDocument !== false,
+      documentFormat: documentFormat || 'pdf',
+      companyInfo,
+    });
+
+    const attachmentsJson = template.attachments
+      ? template.attachments.map(att => ({
+          filename: att.filename,
+          contentType: att.contentType,
+        }))
+      : null;
+
+    const invoice = await prisma.invoice.findUnique({
+      where: { id: invoiceId },
+      include: {
+        job: {
+          include: {
+            customer: true,
+          },
+        },
+        billingProfile: true,
+      },
+    });
+
+    const email = await createEmailDraft({
+      to: to || invoice?.billingProfile?.billingEmail || invoice?.job.customer.primaryEmail || '',
+      toName: toName || invoice?.billingProfile?.billingName || undefined,
+      from: from || 'info@servicedepartment.com',
+      fromName: fromName || 'The Service Department',
+      subject: template.subject,
+      bodyHtml: template.bodyHtml,
+      bodyText: template.bodyText,
+      templateType: 'invoice',
+      templateDataJson: { invoiceId },
+      requiresApproval: true,
+      relatedInvoiceId: invoiceId,
+      relatedJobId: invoice?.jobId,
+      attachmentsJson,
+    });
+
+    res.status(201).json({
+      data: email,
+      message: "Invoice email draft created",
+    });
+  } catch (error: any) {
+    console.error("Error creating invoice email draft:", error);
+    res.status(500).json({
+      error: {
+        code: "INTERNAL_ERROR",
+        message: error.message || "Failed to create invoice email draft",
+      },
+    });
+  }
+});
+
+/**
+ * POST /api/emails/draft/ai
+ * Create email draft using AI
+ */
+emailsRouter.post("/draft/ai", async (req: Request, res: Response) => {
+  try {
+    const {
+      type,
+      recipientName,
+      jobNumber,
+      quoteNumber,
+      invoiceNumber,
+      notes,
+      to,
+      from,
+      fromName,
+    } = req.body;
+
+    if (!type || !to || !from) {
+      return res.status(400).json({
+        error: {
+          code: "VALIDATION_ERROR",
+          message: "type, to, and from are required",
+        },
+      });
+    }
+
+    const aiDraft = await draftEmailWithAI({
+      type,
+      recipientName,
+      jobNumber,
+      quoteNumber,
+      invoiceNumber,
+      notes,
+    });
+
+    const email = await createEmailDraft({
+      to,
+      toName: recipientName,
+      from,
+      fromName: fromName || 'The Service Department',
+      subject: aiDraft.subject,
+      bodyHtml: aiDraft.body,
+      bodyText: aiDraft.body,
+      templateType: type,
+      requiresApproval: true,
+    });
+
+    res.status(201).json({
+      data: {
+        email,
+        aiSuggestions: {
+          tone: aiDraft.suggestedTone,
+        },
+      },
+      message: "AI email draft created",
+    });
+  } catch (error: any) {
+    console.error("Error creating AI email draft:", error);
+    res.status(500).json({
+      error: {
+        code: "INTERNAL_ERROR",
+        message: error.message || "Failed to create AI email draft",
+      },
+    });
+  }
+});
+
+/**
+ * POST /api/emails/:id/approve
+ * Approve email for sending
+ */
+emailsRouter.post("/:id/approve", async (req: Request, res: Response) => {
+  try {
+    const { id } = req.params;
+    const { approvedBy } = req.body;
+
+    if (!approvedBy) {
+      return res.status(400).json({
+        error: {
+          code: "VALIDATION_ERROR",
+          message: "approvedBy is required",
+        },
+      });
+    }
+
+    const email = await approveEmail(id, approvedBy);
+
+    res.json({
+      data: email,
+      message: "Email approved",
+    });
+  } catch (error: any) {
+    console.error("Error approving email:", error);
+    res.status(500).json({
+      error: {
+        code: "INTERNAL_ERROR",
+        message: error.message || "Failed to approve email",
+      },
+    });
+  }
+});
+
+/**
+ * POST /api/emails/:id/send
+ * Send email
+ */
+emailsRouter.post("/:id/send", async (req: Request, res: Response) => {
+  try {
+    if (!isEmailServiceConfigured()) {
+      return res.status(400).json({
+        error: {
+          code: "NOT_CONFIGURED",
+          message: "Email service is not configured. Please configure it first.",
+        },
+      });
+    }
+
+    const { id } = req.params;
+    const { skipApproval } = req.body;
+
+    const result = await sendEmail(id, { skipApproval });
+
+    if (result.success) {
+      res.json({
+        data: result,
+        message: "Email sent successfully",
+      });
+    } else {
+      res.status(500).json({
+        error: {
+          code: "SEND_FAILED",
+          message: result.error || "Failed to send email",
+        },
+      });
+    }
+  } catch (error: any) {
+    console.error("Error sending email:", error);
+    res.status(500).json({
+      error: {
+        code: "INTERNAL_ERROR",
+        message: error.message || "Failed to send email",
+      },
+    });
+  }
+});
+
+/**
+ * GET /api/emails
+ * List all emails
+ */
+emailsRouter.get("/", async (req: Request, res: Response) => {
+  try {
+    const { status, templateType, relatedJobId, relatedQuoteId, relatedInvoiceId } = req.query;
+
+    const where: any = {};
+    if (status) where.status = status;
+    if (templateType) where.templateType = templateType;
+    if (relatedJobId) where.relatedJobId = relatedJobId;
+    if (relatedQuoteId) where.relatedQuoteId = relatedQuoteId;
+    if (relatedInvoiceId) where.relatedInvoiceId = relatedInvoiceId;
+
+    const emails = await prisma.email.findMany({
+      where,
+      orderBy: {
+        createdAt: 'desc',
+      },
+    });
+
+    res.json({ data: emails });
+  } catch (error: any) {
+    console.error("Error fetching emails:", error);
+    res.status(500).json({
+      error: {
+        code: "INTERNAL_ERROR",
+        message: "Failed to fetch emails",
+      },
+    });
+  }
+});
+
+/**
+ * GET /api/emails/:id
+ * Get a specific email
+ */
+emailsRouter.get("/:id", async (req: Request, res: Response) => {
+  try {
+    const { id } = req.params;
+    const email = await prisma.email.findUnique({
+      where: { id },
+    });
+
+    if (!email) {
+      return res.status(404).json({
+        error: {
+          code: "NOT_FOUND",
+          message: "Email not found",
+        },
+      });
+    }
+
+    res.json({ data: email });
+  } catch (error: any) {
+    console.error("Error fetching email:", error);
+    res.status(500).json({
+      error: {
+        code: "INTERNAL_ERROR",
+        message: "Failed to fetch email",
+      },
+    });
+  }
+});
+
+/**
+ * PUT /api/emails/:id
+ * Update email draft
+ */
+emailsRouter.put("/:id", async (req: Request, res: Response) => {
+  try {
+    const { id } = req.params;
+    const {
+      to,
+      toName,
+      from,
+      fromName,
+      subject,
+      bodyHtml,
+      bodyText,
+    } = req.body;
+
+    const email = await prisma.email.findUnique({
+      where: { id },
+    });
+
+    if (!email) {
+      return res.status(404).json({
+        error: {
+          code: "NOT_FOUND",
+          message: "Email not found",
+        },
+      });
+    }
+
+    if (email.status === 'sent') {
+      return res.status(400).json({
+        error: {
+          code: "INVALID_STATUS",
+          message: "Cannot update email that has already been sent",
+        },
+      });
+    }
+
+    const updateData: any = {};
+    if (to !== undefined) updateData.to = to;
+    if (toName !== undefined) updateData.toName = toName;
+    if (from !== undefined) updateData.from = from;
+    if (fromName !== undefined) updateData.fromName = fromName;
+    if (subject !== undefined) updateData.subject = subject;
+    if (bodyHtml !== undefined) updateData.bodyHtml = bodyHtml;
+    if (bodyText !== undefined) updateData.bodyText = bodyText;
+
+    const updated = await prisma.email.update({
+      where: { id },
+      data: updateData,
+    });
+
+    res.json({ data: updated });
+  } catch (error: any) {
+    console.error("Error updating email:", error);
+    res.status(500).json({
+      error: {
+        code: "INTERNAL_ERROR",
+        message: "Failed to update email",
+      },
+    });
+  }
+});
+
+/**
+ * DELETE /api/emails/:id
+ * Delete email draft
+ */
+emailsRouter.delete("/:id", async (req: Request, res: Response) => {
+  try {
+    const { id } = req.params;
+
+    const email = await prisma.email.findUnique({
+      where: { id },
+    });
+
+    if (!email) {
+      return res.status(404).json({
+        error: {
+          code: "NOT_FOUND",
+          message: "Email not found",
+        },
+      });
+    }
+
+    if (email.status === 'sent') {
+      return res.status(400).json({
+        error: {
+          code: "INVALID_STATUS",
+          message: "Cannot delete email that has already been sent",
+        },
+      });
+    }
+
+    await prisma.email.delete({
+      where: { id },
+    });
+
+    res.status(204).send();
+  } catch (error: any) {
+    console.error("Error deleting email:", error);
+    res.status(500).json({
+      error: {
+        code: "INTERNAL_ERROR",
+        message: "Failed to delete email",
+      },
+    });
+  }
+});
+
+/**
+ * POST /api/emails/:id/improve
+ * Improve email content with AI
+ */
+emailsRouter.post("/:id/improve", async (req: Request, res: Response) => {
+  try {
+    const { id } = req.params;
+    const { instructions } = req.body;
+
+    const email = await prisma.email.findUnique({
+      where: { id },
+    });
+
+    if (!email) {
+      return res.status(404).json({
+        error: {
+          code: "NOT_FOUND",
+          message: "Email not found",
+        },
+      });
+    }
+
+    if (email.status === 'sent') {
+      return res.status(400).json({
+        error: {
+          code: "INVALID_STATUS",
+          message: "Cannot improve email that has already been sent",
+        },
+      });
+    }
+
+    const improvedBody = await improveEmailWithAI(
+      email.bodyHtml || email.bodyText || '',
+      instructions
+    );
+
+    const updated = await prisma.email.update({
+      where: { id },
+      data: {
+        bodyHtml: improvedBody,
+        bodyText: improvedBody, // In production, generate text version separately
+      },
+    });
+
+    res.json({
+      data: updated,
+      message: "Email content improved",
+    });
+  } catch (error: any) {
+    console.error("Error improving email:", error);
+    res.status(500).json({
+      error: {
+        code: "INTERNAL_ERROR",
+        message: error.message || "Failed to improve email",
+      },
+    });
+  }
+});
+

@@ -1,6 +1,6 @@
 #!/bin/bash
 
-# Docker Setup Script for PROPER Management on fs-dev Server
+# Docker Setup Script for The Service Department on fs-dev Server
 # Run this script on the Ubuntu server (andrew@192.168.4.100)
 
 set -e

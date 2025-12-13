@@ -115,7 +115,7 @@ async function main() {
   const filePath =
     fileIndex >= 0 && args[fileIndex + 1]
       ? args[fileIndex + 1]
-      : path.join(__dirname, '../../service-dep-docs/material_list_parsed.json');
+      : path.join(__dirname, '../service-dep-docs/material_list_parsed.json');
 
   if (dryRun) {
     console.log('⚠️  DRY RUN MODE - No changes will be made to the database\n');
@@ -154,4 +154,5 @@ if (require.main === module) {
 }
 
 export { importMaterials };
+
 

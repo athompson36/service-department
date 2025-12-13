@@ -1,6 +1,6 @@
 #!/bin/bash
 
-# Deployment script for PROPER Management
+# Deployment script for The Service Department
 # Deploys to fs-dev server (192.168.4.100)
 
 set -e
