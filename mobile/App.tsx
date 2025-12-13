@@ -42,7 +42,7 @@ function MainTabs() {
       <Tab.Screen 
         name="Home" 
         component={HomeScreen}
-        options={{ title: 'Home', headerShown: false }}
+        options={{ title: 'Home', headerShown: Boolean(false) }}
       />
       <Tab.Screen 
         name="Jobs" 
@@ -61,7 +61,7 @@ function MainTabs() {
 function AppNavigator() {
   const { isAuthenticated, isLoading } = useAuth();
 
-  if (isLoading) {
+  if (Boolean(isLoading)) {
     return (
       <View style={styles.loading}>
         <ActivityIndicator size="large" color="#007AFF" />
@@ -71,13 +71,13 @@ function AppNavigator() {
 
   return (
     <NavigationContainer>
-      <Stack.Navigator screenOptions={{ headerShown: true }}>
-        {isAuthenticated ? (
+      <Stack.Navigator screenOptions={{ headerShown: Boolean(true) }}>
+        {Boolean(isAuthenticated) ? (
           <>
             <Stack.Screen 
               name="Main" 
               component={MainTabs}
-              options={{ headerShown: false }}
+              options={{ headerShown: Boolean(false) }}
             />
             <Stack.Screen 
               name="JobDetail" 
@@ -194,7 +194,7 @@ function AppNavigator() {
           <Stack.Screen 
             name="Login" 
             component={LoginScreen}
-            options={{ headerShown: false }}
+            options={{ headerShown: Boolean(false) }}
           />
         )}
       </Stack.Navigator>
