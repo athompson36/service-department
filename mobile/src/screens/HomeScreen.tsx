@@ -28,7 +28,7 @@ export default function HomeScreen({ navigation }: any) {
 
   if (isAdmin) {
     menuItems.push(
-      { title: 'Approvals', icon: '✅', screen: 'Approvals', color: '#FF3B30' }
+      { title: 'Approvals', icon: '✅', screen: 'Approvals', color: '#FF3B30', tab: false }
     );
   }
 

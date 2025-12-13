@@ -19,7 +19,11 @@ import { useRoute, useNavigation } from '@react-navigation/native';
 import { schedulingService, ScheduleJobData, ConflictCheck } from '../services/schedulingService';
 import { jobService } from '../services/jobService';
 import { Job } from '../types';
-import DateTimePicker from '@react-native-community/datetimepicker';
+// Note: DateTimePicker requires @react-native-community/datetimepicker package
+// Install with: npm install @react-native-community/datetimepicker
+// For now, using placeholder modals instead of native pickers
+// @ts-ignore - Optional dependency
+// import DateTimePicker from '@react-native-community/datetimepicker';
 
 export default function ScheduleJobScreen() {
   const route = useRoute();
