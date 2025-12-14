@@ -14,16 +14,13 @@ import {
   ActivityIndicator,
   Switch,
   TextInput,
+  Platform,
 } from 'react-native';
 import { useRoute, useNavigation } from '@react-navigation/native';
+import DateTimePicker from '@react-native-community/datetimepicker';
 import { schedulingService, ScheduleJobData, ConflictCheck } from '../services/schedulingService';
 import { jobService } from '../services/jobService';
 import { Job } from '../types';
-// Note: DateTimePicker requires @react-native-community/datetimepicker package
-// Install with: npm install @react-native-community/datetimepicker
-// For now, using placeholder modals instead of native pickers
-// @ts-ignore - Optional dependency
-// import DateTimePicker from '@react-native-community/datetimepicker';
 
 export default function ScheduleJobScreen() {
   const route = useRoute();
@@ -89,6 +86,8 @@ export default function ScheduleJobScreen() {
             },
           ]
         );
+      } else {
+        Alert.alert('No Conflicts', 'This time slot is available');
       }
     } catch (error: any) {
       Alert.alert('Error', 'Failed to check conflicts');
@@ -164,6 +163,53 @@ export default function ScheduleJobScreen() {
     });
   };
 
+  const onDateChange = (event: any, selectedDate?: Date) => {
+    if (Platform.OS === 'android') {
+      setShowDatePicker(false);
+    }
+    if (selectedDate) {
+      // Preserve the time when changing date
+      const newDate = new Date(selectedDate);
+      newDate.setHours(scheduledDate.getHours());
+      newDate.setMinutes(scheduledDate.getMinutes());
+      setScheduledDate(newDate);
+    }
+    if (Platform.OS === 'ios') {
+      // On iOS, keep picker open for continuous selection
+    }
+  };
+
+  const onTimeChange = (event: any, selectedTime?: Date) => {
+    if (Platform.OS === 'android') {
+      setShowTimePicker(false);
+    }
+    if (selectedTime) {
+      // Preserve the date when changing time
+      const newDate = new Date(scheduledDate);
+      newDate.setHours(selectedTime.getHours());
+      newDate.setMinutes(selectedTime.getMinutes());
+      setScheduledDate(newDate);
+    }
+    if (Platform.OS === 'ios') {
+      // On iOS, keep picker open for continuous selection
+    }
+  };
+
+  const quickScheduleOptions = [
+    { label: 'Today', hours: 0 },
+    { label: 'Tomorrow', hours: 24 },
+    { label: 'Next Week', hours: 168 },
+  ];
+
+  const quickTimeOptions = [
+    { label: '8:00 AM', hours: 8, minutes: 0 },
+    { label: '9:00 AM', hours: 9, minutes: 0 },
+    { label: '10:00 AM', hours: 10, minutes: 0 },
+    { label: '1:00 PM', hours: 13, minutes: 0 },
+    { label: '2:00 PM', hours: 14, minutes: 0 },
+    { label: '3:00 PM', hours: 15, minutes: 0 },
+  ];
+
   return (
     <ScrollView style={styles.container}>
       {job && (
@@ -180,6 +226,29 @@ export default function ScheduleJobScreen() {
       <View style={styles.section}>
         <Text style={styles.sectionTitle}>Schedule Date & Time</Text>
         
+        {/* Quick Date Options */}
+        <View style={styles.quickOptions}>
+          <Text style={styles.quickOptionsLabel}>Quick Date:</Text>
+          <View style={styles.quickOptionsRow}>
+            {quickScheduleOptions.map((option) => (
+              <TouchableOpacity
+                key={option.label}
+                style={styles.quickOption}
+                onPress={() => {
+                  const newDate = new Date();
+                  newDate.setDate(newDate.getDate() + option.hours / 24);
+                  newDate.setHours(scheduledDate.getHours());
+                  newDate.setMinutes(scheduledDate.getMinutes());
+                  setScheduledDate(newDate);
+                }}
+              >
+                <Text style={styles.quickOptionText}>{option.label}</Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+        </View>
+
+        {/* Date Picker */}
         <TouchableOpacity
           style={styles.picker}
           onPress={() => setShowDatePicker(true)}
@@ -189,19 +258,47 @@ export default function ScheduleJobScreen() {
         </TouchableOpacity>
 
         {showDatePicker && (
-          <View style={styles.pickerModal}>
-            <Text style={styles.pickerModalText}>
-              Date picker will appear here. Install @react-native-community/datetimepicker for native picker.
-            </Text>
-            <TouchableOpacity
-              style={styles.pickerModalButton}
-              onPress={() => setShowDatePicker(false)}
-            >
-              <Text style={styles.pickerModalButtonText}>Close</Text>
-            </TouchableOpacity>
+          <View style={styles.pickerContainer}>
+            <DateTimePicker
+              value={scheduledDate}
+              mode="date"
+              display={Platform.OS === 'ios' ? 'spinner' : 'default'}
+              onChange={onDateChange}
+              minimumDate={new Date()}
+            />
+            {Platform.OS === 'ios' && (
+              <TouchableOpacity
+                style={styles.pickerDoneButton}
+                onPress={() => setShowDatePicker(false)}
+              >
+                <Text style={styles.pickerDoneButtonText}>Done</Text>
+              </TouchableOpacity>
+            )}
           </View>
         )}
 
+        {/* Quick Time Options */}
+        <View style={styles.quickOptions}>
+          <Text style={styles.quickOptionsLabel}>Quick Time:</Text>
+          <View style={styles.quickOptionsRow}>
+            {quickTimeOptions.map((option) => (
+              <TouchableOpacity
+                key={option.label}
+                style={styles.quickOption}
+                onPress={() => {
+                  const newDate = new Date(scheduledDate);
+                  newDate.setHours(option.hours);
+                  newDate.setMinutes(option.minutes);
+                  setScheduledDate(newDate);
+                }}
+              >
+                <Text style={styles.quickOptionText}>{option.label}</Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+        </View>
+
+        {/* Time Picker */}
         <TouchableOpacity
           style={styles.picker}
           onPress={() => setShowTimePicker(true)}
@@ -211,18 +308,31 @@ export default function ScheduleJobScreen() {
         </TouchableOpacity>
 
         {showTimePicker && (
-          <View style={styles.pickerModal}>
-            <Text style={styles.pickerModalText}>
-              Time picker will appear here. Install @react-native-community/datetimepicker for native picker.
-            </Text>
-            <TouchableOpacity
-              style={styles.pickerModalButton}
-              onPress={() => setShowTimePicker(false)}
-            >
-              <Text style={styles.pickerModalButtonText}>Close</Text>
-            </TouchableOpacity>
+          <View style={styles.pickerContainer}>
+            <DateTimePicker
+              value={scheduledDate}
+              mode="time"
+              display={Platform.OS === 'ios' ? 'spinner' : 'default'}
+              onChange={onTimeChange}
+              is24Hour={false}
+            />
+            {Platform.OS === 'ios' && (
+              <TouchableOpacity
+                style={styles.pickerDoneButton}
+                onPress={() => setShowTimePicker(false)}
+              >
+                <Text style={styles.pickerDoneButtonText}>Done</Text>
+              </TouchableOpacity>
+            )}
           </View>
         )}
+
+        {/* Selected Date/Time Summary */}
+        <View style={styles.summaryBox}>
+          <Text style={styles.summaryText}>
+            📅 {formatDate(scheduledDate)} at {formatTime(scheduledDate)}
+          </Text>
+        </View>
       </View>
 
       <View style={styles.section}>
@@ -238,6 +348,23 @@ export default function ScheduleJobScreen() {
           />
         </View>
 
+        <View style={styles.durationPresets}>
+          <Text style={styles.presetLabel}>Quick Presets:</Text>
+          <View style={styles.presetRow}>
+            {[30, 60, 120, 180, 240].map((mins) => (
+              <TouchableOpacity
+                key={mins}
+                style={[styles.presetButton, duration === mins && styles.presetButtonActive]}
+                onPress={() => setDuration(mins)}
+              >
+                <Text style={[styles.presetButtonText, duration === mins && styles.presetButtonTextActive]}>
+                  {Math.floor(mins / 60)}h {mins % 60 > 0 ? `${mins % 60}m` : ''}
+                </Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+        </View>
+
         <View style={styles.inputRow}>
           <Text style={styles.label}>Travel Time (minutes)</Text>
           <TextInput
@@ -246,6 +373,23 @@ export default function ScheduleJobScreen() {
             onChangeText={(text) => setTravelTime(parseInt(text) || 0)}
             keyboardType="numeric"
           />
+        </View>
+
+        <View style={styles.travelPresets}>
+          <Text style={styles.presetLabel}>Quick Presets:</Text>
+          <View style={styles.presetRow}>
+            {[0, 15, 30, 45, 60].map((mins) => (
+              <TouchableOpacity
+                key={mins}
+                style={[styles.presetButton, travelTime === mins && styles.presetButtonActive]}
+                onPress={() => setTravelTime(mins)}
+              >
+                <Text style={[styles.presetButtonText, travelTime === mins && styles.presetButtonTextActive]}>
+                  {mins}m
+                </Text>
+              </TouchableOpacity>
+            ))}
+          </View>
         </View>
       </View>
 
@@ -279,6 +423,15 @@ export default function ScheduleJobScreen() {
           {conflicts.conflicts.map((conflict, index) => (
             <View key={index} style={styles.conflictItem}>
               <Text style={styles.conflictText}>{conflict.message}</Text>
+              <TouchableOpacity
+                style={styles.viewJobButton}
+                onPress={() => {
+                  // Navigate to conflicting job
+                  navigation.navigate('JobDetail', { jobId: conflict.jobId });
+                }}
+              >
+                <Text style={styles.viewJobButtonText}>View Job</Text>
+              </TouchableOpacity>
             </View>
           ))}
         </View>
@@ -339,6 +492,30 @@ const styles = StyleSheet.create({
     color: '#666',
     marginBottom: 8,
   },
+  quickOptions: {
+    marginBottom: 16,
+  },
+  quickOptionsLabel: {
+    fontSize: 14,
+    color: '#666',
+    marginBottom: 8,
+  },
+  quickOptionsRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  quickOption: {
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 8,
+    backgroundColor: '#f0f0f0',
+  },
+  quickOptionText: {
+    fontSize: 14,
+    color: '#333',
+    fontWeight: '500',
+  },
   picker: {
     backgroundColor: '#f5f5f5',
     borderRadius: 8,
@@ -354,6 +531,37 @@ const styles = StyleSheet.create({
     fontSize: 16,
     color: '#333',
     fontWeight: '500',
+  },
+  pickerContainer: {
+    backgroundColor: '#fff',
+    borderRadius: 8,
+    padding: 16,
+    marginBottom: 12,
+    alignItems: 'center',
+  },
+  pickerDoneButton: {
+    marginTop: 12,
+    paddingHorizontal: 24,
+    paddingVertical: 12,
+    borderRadius: 8,
+    backgroundColor: '#007AFF',
+  },
+  pickerDoneButtonText: {
+    color: '#fff',
+    fontSize: 16,
+    fontWeight: '600',
+  },
+  summaryBox: {
+    backgroundColor: '#E3F2FD',
+    padding: 16,
+    borderRadius: 8,
+    marginTop: 8,
+  },
+  summaryText: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#1976D2',
+    textAlign: 'center',
   },
   inputRow: {
     flexDirection: 'row',
@@ -375,6 +583,39 @@ const styles = StyleSheet.create({
     width: 100,
     fontSize: 16,
     textAlign: 'center',
+  },
+  durationPresets: {
+    marginBottom: 16,
+  },
+  travelPresets: {
+    marginBottom: 8,
+  },
+  presetLabel: {
+    fontSize: 14,
+    color: '#666',
+    marginBottom: 8,
+  },
+  presetRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  presetButton: {
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 8,
+    backgroundColor: '#f0f0f0',
+  },
+  presetButtonActive: {
+    backgroundColor: '#007AFF',
+  },
+  presetButtonText: {
+    fontSize: 14,
+    color: '#333',
+    fontWeight: '500',
+  },
+  presetButtonTextActive: {
+    color: '#fff',
   },
   switchRow: {
     flexDirection: 'row',
@@ -413,11 +654,27 @@ const styles = StyleSheet.create({
     marginBottom: 12,
   },
   conflictItem: {
-    marginBottom: 8,
+    marginBottom: 12,
+    paddingBottom: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: '#ffc107',
   },
   conflictText: {
     fontSize: 14,
     color: '#856404',
+    marginBottom: 8,
+  },
+  viewJobButton: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 6,
+    backgroundColor: '#856404',
+    alignSelf: 'flex-start',
+  },
+  viewJobButtonText: {
+    color: '#fff',
+    fontSize: 12,
+    fontWeight: '600',
   },
   actions: {
     padding: 20,
@@ -442,27 +699,4 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: '600',
   },
-  pickerModal: {
-    backgroundColor: '#fff',
-    padding: 20,
-    borderRadius: 8,
-    marginTop: 8,
-  },
-  pickerModalText: {
-    fontSize: 14,
-    color: '#666',
-    marginBottom: 12,
-  },
-  pickerModalButton: {
-    backgroundColor: '#007AFF',
-    padding: 12,
-    borderRadius: 8,
-    alignItems: 'center',
-  },
-  pickerModalButtonText: {
-    color: '#fff',
-    fontSize: 14,
-    fontWeight: '600',
-  },
 });
-

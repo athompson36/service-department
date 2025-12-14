@@ -22,8 +22,8 @@ export interface ConflictCheck {
     jobId: string;
     jobNumber?: string;
     scheduledFor: string;
-    scheduledDuration: number;
-    conflictType: 'overlap' | 'travel_time';
+    scheduledDuration?: number;
+    conflictType: 'overlap' | 'travel_time' | 'too_close';
     message: string;
   }>;
 }
@@ -86,8 +86,16 @@ export const schedulingService = {
     startDate?: string;
     endDate?: string;
     limit?: number;
+    days?: number;
   }): Promise<Job[]> {
-    const response = await apiClient.get<ApiResponse<Job[]>>('/scheduling/upcoming', { params });
+    const queryParams: any = {};
+    if (params?.days) {
+      queryParams.days = params.days;
+    }
+    if (params?.limit) {
+      queryParams.limit = params.limit;
+    }
+    const response = await apiClient.get<ApiResponse<Job[]>>('/scheduling/upcoming', { params: queryParams });
     return response.data.data;
   },
 
