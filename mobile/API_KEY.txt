@@ -1,5 +1,12 @@
 API Key for Rod (Admin):
-19efe84895c5e79f9d052d29923843f248ac6ead852279eb4a3169ba74c49956
+
+⚠️  IMPORTANT: Try BOTH formats below:
+
+1. Without prefix (original):
+   19efe84895c5e79f9d052d29923843f248ac6ead852279eb4a3169ba74c49956
+
+2. With prefix (if above doesn't work):
+   tsd_19efe84895c5e79f9d052d29923843f248ac6ead852279eb4a3169ba74c49956
 
 Use this key to login to the mobile app.
 
@@ -7,5 +14,9 @@ User Details:
 - Name: Rod
 - Email: rod@servicedepartment.com
 - Role: admin
+
+🔧 TROUBLESHOOTING:
+If you get a 404 error, the API key format might be wrong.
+The generateApiKey() function adds 'tsd_' prefix, so try format #2 first.
 
 
