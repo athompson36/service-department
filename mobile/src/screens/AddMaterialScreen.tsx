@@ -65,14 +65,19 @@ export default function AddMaterialScreen() {
     loadCategories();
   }, []);
 
+  // Debounce search to avoid too many API calls
   useEffect(() => {
-    loadParts();
+    const timeoutId = setTimeout(() => {
+      loadParts();
+    }, 300); // 300ms debounce
+
+    return () => clearTimeout(timeoutId);
   }, [searchQuery, selectedCategory, showCommonOnly, showTruckStockOnly]);
 
   const loadParts = async () => {
     try {
       const data = await partsService.getParts({
-        search: searchQuery || undefined,
+        search: searchQuery.trim() || undefined,
         category: selectedCategory,
         isCommon: showCommonOnly || undefined,
         isTruckStock: showTruckStockOnly || undefined,
@@ -80,6 +85,7 @@ export default function AddMaterialScreen() {
       setParts(data);
     } catch (error: any) {
       console.error('Failed to load parts:', error);
+      Alert.alert('Error', 'Failed to load parts. Please try again.');
     }
   };
 
@@ -241,12 +247,23 @@ export default function AddMaterialScreen() {
           <View style={styles.searchContainer}>
             <TextInput
               style={styles.searchInput}
-              placeholder="Search parts..."
+              placeholder="Search parts by name, part number, or description..."
               value={searchQuery}
-              onChangeText={setSearchQuery}
+              onChangeText={(text) => {
+                setSearchQuery(text);
+              }}
               autoCapitalize="none"
               autoCorrect={false}
+              returnKeyType="search"
             />
+            {searchQuery.length > 0 && (
+              <TouchableOpacity
+                style={styles.clearButton}
+                onPress={() => setSearchQuery('')}
+              >
+                <Text style={styles.clearButtonText}>✕</Text>
+              </TouchableOpacity>
+            )}
           </View>
 
           {/* Filters */}
@@ -631,14 +648,27 @@ const styles = StyleSheet.create({
     backgroundColor: '#f5f5f5',
     borderBottomWidth: 1,
     borderBottomColor: '#e0e0e0',
+    flexDirection: 'row',
+    alignItems: 'center',
   },
   searchInput: {
+    flex: 1,
     backgroundColor: '#fff',
     borderRadius: 8,
     padding: 12,
     fontSize: 16,
     borderWidth: 1,
     borderColor: '#ddd',
+    paddingRight: 40,
+  },
+  clearButton: {
+    position: 'absolute',
+    right: 24,
+    padding: 8,
+  },
+  clearButtonText: {
+    fontSize: 18,
+    color: '#999',
   },
   filtersContainer: {
     backgroundColor: '#fff',
