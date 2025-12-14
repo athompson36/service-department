@@ -7,12 +7,9 @@ import { generateApiKey, hashApiKey } from "../middleware/auth";
 
 export const usersRouter = Router();
 
-// All user management routes require authentication
-usersRouter.use(authenticateApiKey);
-
 // /me endpoint should be accessible to any authenticated user (staff or admin)
-// Other routes require admin role
-usersRouter.get("/me", async (req: AuthenticatedRequest, res: Response) => {
+// Define it BEFORE the authenticateApiKey middleware so it can be reached
+usersRouter.get("/me", authenticateApiKey, async (req: AuthenticatedRequest, res: Response) => {
   console.log('[DEBUG] /me route handler called');
   console.log('[DEBUG] req.user:', req.user);
   console.log('[DEBUG] req.apiKey:', req.apiKey);
@@ -64,7 +61,8 @@ usersRouter.get("/me", async (req: AuthenticatedRequest, res: Response) => {
   }
 });
 
-// All other routes require admin role
+// All other routes require authentication and admin role
+usersRouter.use(authenticateApiKey);
 usersRouter.use(requireAdmin);
 
 /**
