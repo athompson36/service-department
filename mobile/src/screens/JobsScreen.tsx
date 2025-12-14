@@ -14,8 +14,12 @@ import {
   Alert,
 } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
+import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { jobService } from '../services/jobService';
 import { Job } from '../types';
+import { RootStackParamList } from '../types/navigation';
+
+type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
 
 const STATUS_COLORS: Record<string, string> = {
   lead: '#FF9500',
@@ -40,7 +44,7 @@ const STATUS_LABELS: Record<string, string> = {
 };
 
 export default function JobsScreen() {
-  const navigation = useNavigation();
+  const navigation = useNavigation<NavigationProp>();
   const [jobs, setJobs] = useState<Job[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -70,7 +74,7 @@ export default function JobsScreen() {
   const renderJobItem = ({ item }: { item: Job }) => (
     <TouchableOpacity
       style={styles.jobCard}
-      onPress={() => navigation.navigate('JobDetail' as never, { jobId: item.id } as never)}
+      onPress={() => navigation.navigate('JobDetail', { jobId: item.id })}
     >
       <View style={styles.jobHeader}>
         <View style={styles.jobNumberContainer}>
@@ -161,7 +165,7 @@ export default function JobsScreen() {
             <Text style={styles.emptyText}>No jobs found</Text>
             <TouchableOpacity
               style={styles.createButton}
-              onPress={() => navigation.navigate('CreateJob' as never)}
+              onPress={() => navigation.navigate('CreateJob')}
             >
               <Text style={styles.createButtonText}>Create First Job</Text>
             </TouchableOpacity>
@@ -337,4 +341,5 @@ const styles = StyleSheet.create({
     lineHeight: 32,
   },
 });
+
 

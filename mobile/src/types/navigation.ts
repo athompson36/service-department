@@ -1,0 +1,45 @@
+/**
+ * Navigation types for React Navigation
+ */
+
+import { NavigatorScreenParams } from '@react-navigation/native';
+
+export type RootStackParamList = {
+  Main: NavigatorScreenParams<MainTabParamList>;
+  Login: undefined;
+  JobDetail: { jobId: string };
+  CreateJob: { jobId?: string } | undefined;
+  EditJob: { jobId: string };
+  CustomerDetail: { customerId: string };
+  CreateCustomer: { customerId?: string } | undefined;
+  EditCustomer: { customerId: string };
+  Quotes: undefined;
+  QuoteDetail: { quoteId: string };
+  GenerateQuote: { jobId: string };
+  Invoices: undefined;
+  InvoiceDetail: { invoiceId: string };
+  Approvals: undefined;
+  Parts: undefined;
+  PartDetail: { partId: string };
+  Suppliers: undefined;
+  SupplierDetail: { supplierId: string };
+  JobMaterials: { jobId: string };
+  AddMaterial: { jobId: string; materialId?: string };
+  Schedule: undefined;
+  ScheduleJob: { jobId: string };
+  IntakeForm: { intakeId?: string } | undefined;
+  GenerateIntakeLink: undefined;
+};
+
+export type MainTabParamList = {
+  Home: undefined;
+  Jobs: undefined;
+  Customers: undefined;
+};
+
+declare global {
+  namespace ReactNavigation {
+    interface RootParamList extends RootStackParamList {}
+  }
+}
+

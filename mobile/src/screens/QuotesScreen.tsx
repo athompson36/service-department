@@ -14,6 +14,10 @@ import {
   Alert,
 } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
+import { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { RootStackParamList } from '../types/navigation';
+
+type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
 import { quoteService } from '../services/quoteService';
 import { Quote } from '../types';
 
@@ -38,7 +42,7 @@ const STATUS_LABELS: Record<string, string> = {
 };
 
 export default function QuotesScreen() {
-  const navigation = useNavigation();
+  const navigation = useNavigation<NavigationProp>();
   const [quotes, setQuotes] = useState<Quote[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -68,7 +72,7 @@ export default function QuotesScreen() {
   const renderQuoteItem = ({ item }: { item: Quote }) => (
     <TouchableOpacity
       style={styles.quoteCard}
-      onPress={() => navigation.navigate('QuoteDetail' as never, { quoteId: item.id } as never)}
+      onPress={() => navigation.navigate('QuoteDetail', { quoteId: item.id })}
     >
       <View style={styles.quoteHeader}>
         <View>
@@ -268,4 +272,5 @@ const styles = StyleSheet.create({
     color: '#999',
   },
 });
+
 

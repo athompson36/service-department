@@ -19,7 +19,7 @@ import { Customer } from '../types';
 
 export default function CreateCustomerScreen() {
   const route = useRoute();
-  const navigation = useNavigation();
+  const navigation = useNavigation<NavigationProp>();
   const { customerId } = (route.params as { customerId?: string }) || {};
   const isEdit = !!customerId;
 
@@ -78,7 +78,7 @@ export default function CreateCustomerScreen() {
         Alert.alert('Success', 'Customer created successfully', [
           {
             text: 'OK',
-            onPress: () => navigation.navigate('CustomerDetail' as never, { customerId: customer.id } as never),
+            onPress: () => navigation.navigate('CustomerDetail', { customerId: customer.id }),
           },
         ]);
       }
@@ -222,4 +222,5 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
 });
+
 

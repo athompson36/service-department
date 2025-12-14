@@ -15,6 +15,10 @@ import {
   Alert,
 } from 'react-native';
 import { useRoute, useNavigation } from '@react-navigation/native';
+import { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { RootStackParamList } from '../types/navigation';
+
+type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
 import { jobMaterialsService } from '../services/jobMaterialsService';
 import { JobMaterial } from '../types';
 
@@ -32,7 +36,7 @@ const SOURCE_LABELS: Record<string, string> = {
 
 export default function JobMaterialsScreen() {
   const route = useRoute();
-  const navigation = useNavigation();
+  const navigation = useNavigation<NavigationProp>();
   const { jobId } = route.params as { jobId: string };
 
   const [materials, setMaterials] = useState<JobMaterial[]>([]);
@@ -119,7 +123,7 @@ export default function JobMaterialsScreen() {
           <Text style={styles.sectionTitle}>Materials ({materials.length})</Text>
           <TouchableOpacity
             style={styles.addButton}
-            onPress={() => navigation.navigate('AddMaterial' as never, { jobId } as never)}
+            onPress={() => navigation.navigate('AddMaterial', { jobId })}
           >
             <Text style={styles.addButtonText}>+ Add</Text>
           </TouchableOpacity>
@@ -130,7 +134,7 @@ export default function JobMaterialsScreen() {
             <Text style={styles.emptyText}>No materials added yet</Text>
             <TouchableOpacity
               style={styles.emptyButton}
-              onPress={() => navigation.navigate('AddMaterial' as never, { jobId } as never)}
+              onPress={() => navigation.navigate('AddMaterial', { jobId })}
             >
               <Text style={styles.emptyButtonText}>Add First Material</Text>
             </TouchableOpacity>
@@ -327,4 +331,5 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
 });
+
 

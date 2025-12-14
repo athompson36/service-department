@@ -15,11 +15,15 @@ import {
   Alert,
 } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
+import { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { RootStackParamList } from '../types/navigation';
+
+type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
 import { schedulingService } from '../services/schedulingService';
 import { Job } from '../types';
 
 export default function ScheduleScreen() {
-  const navigation = useNavigation();
+  const navigation = useNavigation<NavigationProp>();
   const [jobs, setJobs] = useState<Job[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -131,7 +135,7 @@ export default function ScheduleScreen() {
               <TouchableOpacity
                 key={job.id}
                 style={styles.jobCard}
-                onPress={() => navigation.navigate('JobDetail' as never, { jobId: job.id } as never)}
+                onPress={() => navigation.navigate('JobDetail', { jobId: job.id })}
               >
                 <View style={styles.jobHeader}>
                   <View style={styles.jobInfo}>
@@ -307,4 +311,5 @@ const styles = StyleSheet.create({
     color: '#666',
   },
 });
+
 

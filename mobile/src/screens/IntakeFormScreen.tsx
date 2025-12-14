@@ -15,12 +15,16 @@ import {
   ActivityIndicator,
 } from 'react-native';
 import { useNavigation, useRoute } from '@react-navigation/native';
+import { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { RootStackParamList } from '../types/navigation';
+
+type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
 import { intakeService, IntakeFormData } from '../services/intakeService';
 import { customerService } from '../services/customerService';
 import { Customer } from '../types';
 
 export default function IntakeFormScreen() {
-  const navigation = useNavigation();
+  const navigation = useNavigation<NavigationProp>();
   const route = useRoute();
   const { customerId: preSelectedCustomerId } = (route.params as { customerId?: string }) || {};
 
@@ -124,7 +128,7 @@ export default function IntakeFormScreen() {
         [
           {
             text: 'OK',
-            onPress: () => navigation.navigate('JobDetail' as never, { jobId: result.job.id } as never),
+            onPress: () => navigation.navigate('JobDetail', { jobId: result.job.id }),
           },
         ]
       );
@@ -532,4 +536,5 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
 });
+
 

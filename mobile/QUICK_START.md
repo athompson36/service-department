@@ -125,3 +125,4 @@ npm install @react-native-clipboard/clipboard
 4. Fix any bugs found
 5. Prepare for deployment
 
+

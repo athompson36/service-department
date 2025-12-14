@@ -13,13 +13,17 @@ import {
   Alert,
 } from 'react-native';
 import { useRoute, useNavigation } from '@react-navigation/native';
+import { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { RootStackParamList } from '../types/navigation';
+
+type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
 import { invoiceService } from '../services/invoiceService';
 import { Invoice } from '../types';
 import { useAuth } from '../context/AuthContext';
 
 export default function InvoiceDetailScreen() {
   const route = useRoute();
-  const navigation = useNavigation();
+  const navigation = useNavigation<NavigationProp>();
   const { invoiceId } = route.params as { invoiceId: string };
   const { isAdmin } = useAuth();
 
@@ -197,7 +201,7 @@ export default function InvoiceDetailScreen() {
 
         <TouchableOpacity
           style={[styles.actionButton, styles.viewJobButton]}
-          onPress={() => navigation.navigate('JobDetail' as never, { jobId: invoice.jobId } as never)}
+          onPress={() => navigation.navigate('JobDetail', { jobId: invoice.jobId })}
         >
           <Text style={[styles.actionButtonText, styles.viewJobButtonText]}>View Job</Text>
         </TouchableOpacity>
@@ -348,4 +352,5 @@ const styles = StyleSheet.create({
     color: '#FF3B30',
   },
 });
+
 

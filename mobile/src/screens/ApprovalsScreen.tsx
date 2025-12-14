@@ -15,13 +15,17 @@ import {
   Alert,
 } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
+import { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { RootStackParamList } from '../types/navigation';
+
+type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
 import { useAuth } from '../context/AuthContext';
 import { quoteService } from '../services/quoteService';
 import { invoiceService } from '../services/invoiceService';
 import { Quote, Invoice } from '../types';
 
 export default function ApprovalsScreen() {
-  const navigation = useNavigation();
+  const navigation = useNavigation<NavigationProp>();
   const { isAdmin } = useAuth();
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -117,7 +121,7 @@ export default function ApprovalsScreen() {
             <TouchableOpacity
               key={quote.id}
               style={styles.approvalItem}
-              onPress={() => navigation.navigate('QuoteDetail' as never, { quoteId: quote.id } as never)}
+              onPress={() => navigation.navigate('QuoteDetail', { quoteId: quote.id })}
             >
               <View style={styles.approvalItemHeader}>
                 <View>
@@ -137,7 +141,7 @@ export default function ApprovalsScreen() {
                 </TouchableOpacity>
                 <TouchableOpacity
                   style={styles.viewButton}
-                  onPress={() => navigation.navigate('QuoteDetail' as never, { quoteId: quote.id } as never)}
+                  onPress={() => navigation.navigate('QuoteDetail', { quoteId: quote.id })}
                 >
                   <Text style={styles.viewButtonText}>View</Text>
                 </TouchableOpacity>
@@ -154,7 +158,7 @@ export default function ApprovalsScreen() {
             <TouchableOpacity
               key={invoice.id}
               style={styles.approvalItem}
-              onPress={() => navigation.navigate('InvoiceDetail' as never, { invoiceId: invoice.id } as never)}
+              onPress={() => navigation.navigate('InvoiceDetail', { invoiceId: invoice.id })}
             >
               <View style={styles.approvalItemHeader}>
                 <View>
@@ -174,7 +178,7 @@ export default function ApprovalsScreen() {
                 </TouchableOpacity>
                 <TouchableOpacity
                   style={styles.viewButton}
-                  onPress={() => navigation.navigate('InvoiceDetail' as never, { invoiceId: invoice.id } as never)}
+                  onPress={() => navigation.navigate('InvoiceDetail', { invoiceId: invoice.id })}
                 >
                   <Text style={styles.viewButtonText}>View</Text>
                 </TouchableOpacity>
@@ -318,4 +322,5 @@ const styles = StyleSheet.create({
     color: '#666',
   },
 });
+
 

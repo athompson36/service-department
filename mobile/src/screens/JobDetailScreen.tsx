@@ -14,6 +14,10 @@ import {
   Modal,
 } from 'react-native';
 import { useRoute, useNavigation } from '@react-navigation/native';
+import { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { RootStackParamList } from '../types/navigation';
+
+type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
 import { jobService } from '../services/jobService';
 import { Job } from '../types';
 import { useAuth } from '../context/AuthContext';
@@ -31,7 +35,7 @@ const STATUS_OPTIONS = [
 
 export default function JobDetailScreen() {
   const route = useRoute();
-  const navigation = useNavigation();
+  const navigation = useNavigation<NavigationProp>();
   const { jobId } = route.params as { jobId: string };
   const { isAdmin } = useAuth();
 
@@ -167,7 +171,7 @@ export default function JobDetailScreen() {
 
       <TouchableOpacity
         style={styles.materialsButton}
-        onPress={() => navigation.navigate('JobMaterials' as never, { jobId: job.id } as never)}
+        onPress={() => navigation.navigate('JobMaterials', { jobId: job.id })}
       >
         <Text style={styles.materialsButtonText}>
           📦 View Materials ({job.materials?.length || 0})
@@ -217,7 +221,7 @@ export default function JobDetailScreen() {
       ) : (
         <TouchableOpacity
           style={[styles.actionButton, styles.scheduleButton]}
-          onPress={() => navigation.navigate('ScheduleJob' as never, { jobId: job.id } as never)}
+          onPress={() => navigation.navigate('ScheduleJob', { jobId: job.id })}
         >
           <Text style={styles.actionButtonText}>📅 Schedule Job</Text>
         </TouchableOpacity>
@@ -233,7 +237,7 @@ export default function JobDetailScreen() {
 
         <TouchableOpacity
           style={[styles.actionButton, styles.generateQuoteButton]}
-          onPress={() => navigation.navigate('GenerateQuote' as never, { jobId: job.id } as never)}
+          onPress={() => navigation.navigate('GenerateQuote', { jobId: job.id })}
         >
           <Text style={styles.actionButtonText}>Generate Quote</Text>
         </TouchableOpacity>
@@ -248,7 +252,7 @@ export default function JobDetailScreen() {
                 Alert.alert('Success', 'Invoice generated', [
                   {
                     text: 'OK',
-                    onPress: () => navigation.navigate('InvoiceDetail' as never, { invoiceId: invoice.id } as never),
+                    onPress: () => navigation.navigate('InvoiceDetail', { invoiceId: invoice.id }),
                   },
                 ]);
               } catch (error: any) {
@@ -262,7 +266,7 @@ export default function JobDetailScreen() {
 
         <TouchableOpacity
           style={[styles.actionButton, styles.editButton]}
-          onPress={() => navigation.navigate('EditJob' as never, { jobId: job.id } as never)}
+          onPress={() => navigation.navigate('EditJob', { jobId: job.id })}
         >
           <Text style={[styles.actionButtonText, styles.editButtonText]}>Edit Job</Text>
         </TouchableOpacity>

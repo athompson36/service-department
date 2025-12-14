@@ -14,6 +14,10 @@ import {
   Alert,
 } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
+import { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { RootStackParamList } from '../types/navigation';
+
+type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
 import { invoiceService } from '../services/invoiceService';
 import { Invoice } from '../types';
 
@@ -34,7 +38,7 @@ const STATUS_LABELS: Record<string, string> = {
 };
 
 export default function InvoicesScreen() {
-  const navigation = useNavigation();
+  const navigation = useNavigation<NavigationProp>();
   const [invoices, setInvoices] = useState<Invoice[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -64,7 +68,7 @@ export default function InvoicesScreen() {
   const renderInvoiceItem = ({ item }: { item: Invoice }) => (
     <TouchableOpacity
       style={styles.invoiceCard}
-      onPress={() => navigation.navigate('InvoiceDetail' as never, { invoiceId: item.id } as never)}
+      onPress={() => navigation.navigate('InvoiceDetail', { invoiceId: item.id })}
     >
       <View style={styles.invoiceHeader}>
         <View>
@@ -264,4 +268,5 @@ const styles = StyleSheet.create({
     color: '#999',
   },
 });
+
 

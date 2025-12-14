@@ -13,13 +13,17 @@ import {
   Alert,
 } from 'react-native';
 import { useRoute, useNavigation } from '@react-navigation/native';
+import { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { RootStackParamList } from '../types/navigation';
+
+type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
 import { quoteService } from '../services/quoteService';
 import { Quote } from '../types';
 import { useAuth } from '../context/AuthContext';
 
 export default function QuoteDetailScreen() {
   const route = useRoute();
-  const navigation = useNavigation();
+  const navigation = useNavigation<NavigationProp>();
   const { quoteId } = route.params as { quoteId: string };
   const { isAdmin } = useAuth();
 
@@ -225,7 +229,7 @@ export default function QuoteDetailScreen() {
 
         <TouchableOpacity
           style={[styles.actionButton, styles.viewJobButton]}
-          onPress={() => navigation.navigate('JobDetail' as never, { jobId: quote.jobId } as never)}
+          onPress={() => navigation.navigate('JobDetail', { jobId: quote.jobId })}
         >
           <Text style={[styles.actionButtonText, styles.viewJobButtonText]}>View Job</Text>
         </TouchableOpacity>
@@ -383,4 +387,5 @@ const styles = StyleSheet.create({
     color: '#FF3B30',
   },
 });
+
 

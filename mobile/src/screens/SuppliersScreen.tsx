@@ -15,11 +15,15 @@ import {
   TextInput,
 } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
+import { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { RootStackParamList } from '../types/navigation';
+
+type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
 import { suppliersService } from '../services/suppliersService';
 import { Supplier } from '../types';
 
 export default function SuppliersScreen() {
-  const navigation = useNavigation();
+  const navigation = useNavigation<NavigationProp>();
   const [suppliers, setSuppliers] = useState<Supplier[]>([]);
   const [filteredSuppliers, setFilteredSuppliers] = useState<Supplier[]>([]);
   const [loading, setLoading] = useState(true);
@@ -66,7 +70,7 @@ export default function SuppliersScreen() {
   const renderSupplierItem = ({ item }: { item: Supplier }) => (
     <TouchableOpacity
       style={styles.supplierCard}
-      onPress={() => navigation.navigate('SupplierDetail' as never, { supplierId: item.id } as never)}
+      onPress={() => navigation.navigate('SupplierDetail', { supplierId: item.id })}
     >
       <View style={styles.supplierHeader}>
         <View style={styles.avatar}>
@@ -212,4 +216,5 @@ const styles = StyleSheet.create({
     color: '#999',
   },
 });
+
 

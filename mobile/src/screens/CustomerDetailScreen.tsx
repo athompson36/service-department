@@ -21,7 +21,7 @@ import { Job } from '../types';
 
 export default function CustomerDetailScreen() {
   const route = useRoute();
-  const navigation = useNavigation();
+  const navigation = useNavigation<NavigationProp>();
   const { customerId } = route.params as { customerId: string };
 
   const [customer, setCustomer] = useState<Customer | null>(null);
@@ -163,7 +163,7 @@ export default function CustomerDetailScreen() {
             <TouchableOpacity
               key={job.id}
               style={styles.jobItem}
-              onPress={() => navigation.navigate('JobDetail' as never, { jobId: job.id } as never)}
+              onPress={() => navigation.navigate('JobDetail', { jobId: job.id })}
             >
               <View style={styles.jobItemHeader}>
                 <Text style={styles.jobNumber}>{job.jobNumber || 'New'}</Text>
@@ -186,14 +186,14 @@ export default function CustomerDetailScreen() {
       <View style={styles.actions}>
         <TouchableOpacity
           style={[styles.actionButton, styles.editButton]}
-          onPress={() => navigation.navigate('EditCustomer' as never, { customerId: customer.id } as never)}
+          onPress={() => navigation.navigate('EditCustomer', { customerId: customer.id })}
         >
           <Text style={[styles.actionButtonText, styles.editButtonText]}>Edit Customer</Text>
         </TouchableOpacity>
 
         <TouchableOpacity
           style={[styles.actionButton, styles.createJobButton]}
-          onPress={() => navigation.navigate('CreateJob' as never, { customerId: customer.id } as never)}
+          onPress={() => navigation.navigate('CreateJob', { customerId: customer.id })}
         >
           <Text style={styles.actionButtonText}>Create Job</Text>
         </TouchableOpacity>
@@ -362,4 +362,5 @@ const styles = StyleSheet.create({
     color: '#FF3B30',
   },
 });
+
 

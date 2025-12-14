@@ -16,11 +16,15 @@ import {
   ScrollView,
 } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
+import { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { RootStackParamList } from '../types/navigation';
+
+type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
 import { partsService } from '../services/partsService';
 import { Part } from '../types';
 
 export default function PartsScreen() {
-  const navigation = useNavigation();
+  const navigation = useNavigation<NavigationProp>();
   const [parts, setParts] = useState<Part[]>([]);
   const [filteredParts, setFilteredParts] = useState<Part[]>([]);
   const [categories, setCategories] = useState<string[]>([]);
@@ -65,7 +69,7 @@ export default function PartsScreen() {
   const renderPartItem = ({ item }: { item: Part }) => (
     <TouchableOpacity
       style={styles.partCard}
-      onPress={() => navigation.navigate('PartDetail' as never, { partId: item.id } as never)}
+      onPress={() => navigation.navigate('PartDetail', { partId: item.id })}
     >
       <View style={styles.partHeader}>
         <View style={styles.partInfo}>

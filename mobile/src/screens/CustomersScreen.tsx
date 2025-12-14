@@ -15,11 +15,15 @@ import {
   TextInput,
 } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
+import { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { RootStackParamList } from '../types/navigation';
+
+type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
 import { customerService } from '../services/customerService';
 import { Customer } from '../types';
 
 export default function CustomersScreen() {
-  const navigation = useNavigation();
+  const navigation = useNavigation<NavigationProp>();
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [filteredCustomers, setFilteredCustomers] = useState<Customer[]>([]);
   const [loading, setLoading] = useState(true);
@@ -66,7 +70,7 @@ export default function CustomersScreen() {
   const renderCustomerItem = ({ item }: { item: Customer }) => (
     <TouchableOpacity
       style={styles.customerCard}
-      onPress={() => navigation.navigate('CustomerDetail' as never, { customerId: item.id } as never)}
+      onPress={() => navigation.navigate('CustomerDetail', { customerId: item.id })}
     >
       <View style={styles.customerHeader}>
         <View style={styles.avatar}>
@@ -129,7 +133,7 @@ export default function CustomersScreen() {
             {!searchQuery && (
               <TouchableOpacity
                 style={styles.createButton}
-                onPress={() => navigation.navigate('CreateCustomer' as never)}
+                onPress={() => navigation.navigate('CreateCustomer')}
               >
                 <Text style={styles.createButtonText}>Create First Customer</Text>
               </TouchableOpacity>
@@ -140,7 +144,7 @@ export default function CustomersScreen() {
 
       <TouchableOpacity
         style={styles.fab}
-        onPress={() => navigation.navigate('CreateCustomer' as never)}
+        onPress={() => navigation.navigate('CreateCustomer')}
       >
         <Text style={styles.fabText}>+</Text>
       </TouchableOpacity>
@@ -269,4 +273,5 @@ const styles = StyleSheet.create({
     lineHeight: 32,
   },
 });
+
 

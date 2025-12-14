@@ -20,7 +20,7 @@ import { Job } from '../types';
 
 export default function GenerateQuoteScreen() {
   const route = useRoute();
-  const navigation = useNavigation();
+  const navigation = useNavigation<NavigationProp>();
   const { jobId } = route.params as { jobId: string };
 
   const [loading, setLoading] = useState(false);
@@ -56,7 +56,7 @@ export default function GenerateQuoteScreen() {
       Alert.alert('Success', 'Quote generated successfully', [
         {
           text: 'OK',
-          onPress: () => navigation.navigate('QuoteDetail' as never, { quoteId: quote.id } as never),
+          onPress: () => navigation.navigate('QuoteDetail', { quoteId: quote.id }),
         },
       ]);
     } catch (error: any) {
@@ -200,4 +200,5 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
 });
+
 

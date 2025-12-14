@@ -20,7 +20,7 @@ import { Customer } from '../types';
 
 export default function CreateJobScreen() {
   const route = useRoute();
-  const navigation = useNavigation();
+  const navigation = useNavigation<NavigationProp>();
   const { customerId: preSelectedCustomerId } = (route.params as { customerId?: string }) || {};
   
   const [loading, setLoading] = useState(false);
@@ -82,7 +82,7 @@ export default function CreateJobScreen() {
       Alert.alert('Success', 'Job created successfully', [
         {
           text: 'OK',
-          onPress: () => navigation.navigate('JobDetail' as never, { jobId: job.id } as never),
+          onPress: () => navigation.navigate('JobDetail', { jobId: job.id }),
         },
       ]);
     } catch (error: any) {

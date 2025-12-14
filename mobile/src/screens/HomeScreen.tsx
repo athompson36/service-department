@@ -10,9 +10,15 @@ import {
   ScrollView,
   TouchableOpacity,
 } from 'react-native';
+import { useNavigation } from '@react-navigation/native';
+import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useAuth } from '../context/AuthContext';
+import { RootStackParamList } from '../types/navigation';
 
-export default function HomeScreen({ navigation }: any) {
+type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
+
+export default function HomeScreen() {
+  const navigation = useNavigation<NavigationProp>();
   const { user, isAdmin } = useAuth();
 
   const menuItems: Array<{ title: string; icon: string; screen: string; color: string; tab: boolean }> = [
@@ -47,10 +53,10 @@ export default function HomeScreen({ navigation }: any) {
             onPress={() => {
               if (item.tab) {
                 // Navigate to tab
-                navigation.navigate('Main' as never, { screen: item.screen } as never);
+                navigation.navigate('Main', { screen: item.screen as keyof import('../types/navigation').MainTabParamList });
               } else {
                 // Navigate to screen
-                navigation.navigate(item.screen as never);
+                navigation.navigate(item.screen as keyof RootStackParamList);
               }
             }}
           >
