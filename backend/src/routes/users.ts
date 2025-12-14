@@ -8,7 +8,7 @@ import { generateApiKey, hashApiKey } from "../middleware/auth";
 export const usersRouter = Router();
 
 // /me endpoint should be accessible to any authenticated user (staff or admin)
-// Define it BEFORE the authenticateApiKey middleware so it can be reached
+// Use authenticateApiKey as middleware
 usersRouter.get("/me", authenticateApiKey, async (req: AuthenticatedRequest, res: Response) => {
   console.log('[DEBUG] /me route handler called');
   console.log('[DEBUG] req.user:', req.user);
