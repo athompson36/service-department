@@ -8,7 +8,7 @@ export type RootStackParamList = {
   Main: NavigatorScreenParams<MainTabParamList>;
   Login: undefined;
   JobDetail: { jobId: string };
-  CreateJob: { jobId?: string } | undefined;
+  CreateJob: { jobId?: string; customerId?: string } | undefined;
   EditJob: { jobId: string };
   CustomerDetail: { customerId: string };
   CreateCustomer: { customerId?: string } | undefined;
