@@ -1,12 +1,9 @@
 API Key for Rod (Admin):
 
-⚠️  IMPORTANT: Try BOTH formats below:
-
-1. Without prefix (original):
+✅ CONFIRMED: Use this key (WITHOUT prefix):
    19efe84895c5e79f9d052d29923843f248ac6ead852279eb4a3169ba74c49956
 
-2. With prefix (if above doesn't work):
-   tsd_19efe84895c5e79f9d052d29923843f248ac6ead852279eb4a3169ba74c49956
+⚠️  DO NOT use the 'tsd_' prefix - the key is stored without it.
 
 Use this key to login to the mobile app.
 
@@ -16,7 +13,9 @@ User Details:
 - Role: admin
 
 🔧 TROUBLESHOOTING:
-If you get a 404 error, the API key format might be wrong.
-The generateApiKey() function adds 'tsd_' prefix, so try format #2 first.
+If you still get a 404 error after using the correct key above:
+1. The backend may need to be restarted
+2. Check that the route is properly registered
+3. Verify the API base URL in the app matches the server
 
 
