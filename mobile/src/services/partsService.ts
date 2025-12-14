@@ -45,6 +45,22 @@ export const partsService = {
     });
     return response.data.data;
   },
+
+  /**
+   * Create a new part
+   */
+  async createPart(data: {
+    name: string;
+    category: string;
+    partNumber?: string;
+    description?: string;
+    defaultUnit?: string;
+    isCommon?: boolean;
+    isTruckStock?: boolean;
+  }): Promise<Part> {
+    const response = await apiClient.post<ApiResponse<Part>>('/parts', data);
+    return response.data.data;
+  },
 };
 
 
