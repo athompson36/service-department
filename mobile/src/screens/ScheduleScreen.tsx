@@ -37,10 +37,17 @@ export default function ScheduleScreen() {
   const loadUpcomingJobs = useCallback(async () => {
     try {
       const data = await schedulingService.getUpcomingJobs({
-        startDate: selectedDate.toISOString(),
-        endDate: new Date(selectedDate.getTime() + daysToShow * 24 * 60 * 60 * 1000).toISOString(),
+        days: daysToShow,
       });
-      setJobs(data);
+      // Filter jobs to only show those on or after selected date
+      const filtered = data.filter((job) => {
+        if (!job.scheduledFor) return false;
+        const jobDate = new Date(job.scheduledFor);
+        const selected = new Date(selectedDate);
+        selected.setHours(0, 0, 0, 0);
+        return jobDate >= selected;
+      });
+      setJobs(filtered);
     } catch (error: any) {
       Alert.alert('Error', error.response?.data?.error?.message || 'Failed to load schedule');
     } finally {
