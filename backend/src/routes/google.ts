@@ -51,7 +51,7 @@ googleRouter.get('/callback', async (req: Request, res: Response) => {
 
     // Initialize with credentials from env or hardcoded
     const clientId = env.googleClientId || '300572115166-qgoubkrecrlmgd38c84a9alcmqnip139.apps.googleusercontent.com';
-    const clientSecret = env.googleClientSecret || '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';
+    const clientSecret = env.googleClientSecret || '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';
     const redirectUri = env.googleRedirectUri || 'http://localhost:4000/api/google/callback';
 
     initializeGoogleAuth(clientId, clientSecret, redirectUri);
