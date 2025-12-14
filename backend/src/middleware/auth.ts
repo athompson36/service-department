@@ -85,10 +85,13 @@ export async function authenticateApiKey(
   res: Response,
   next: NextFunction
 ): Promise<void> {
+  console.log('[AUTH DEBUG] authenticateApiKey called for path:', req.path);
   try {
     const apiKey = extractApiKey(req);
+    console.log('[AUTH DEBUG] Extracted API key:', apiKey ? 'present' : 'missing');
 
     if (!apiKey) {
+      console.log('[AUTH DEBUG] No API key, returning 401');
       res.status(401).json({
         error: {
           code: 'UNAUTHORIZED',
@@ -120,6 +123,7 @@ export async function authenticateApiKey(
     }
 
     if (!matchedKey) {
+      console.log('[AUTH DEBUG] No matched key, returning 401');
       res.status(401).json({
         error: {
           code: 'UNAUTHORIZED',
@@ -128,6 +132,8 @@ export async function authenticateApiKey(
       });
       return;
     }
+    
+    console.log('[AUTH DEBUG] Key matched, calling next()');
 
     // Update last used timestamp
     await prisma.apiKey.update({
@@ -169,7 +175,8 @@ export async function authenticateApiKey(
 
     next();
   } catch (error: any) {
-    console.error('Error authenticating API key:', error);
+    console.error('[AUTH DEBUG] Error authenticating API key:', error);
+    console.error('[AUTH DEBUG] Error stack:', error.stack);
     res.status(500).json({
       error: {
         code: 'INTERNAL_ERROR',

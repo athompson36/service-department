@@ -13,8 +13,12 @@ usersRouter.use(authenticateApiKey);
 // /me endpoint should be accessible to any authenticated user (staff or admin)
 // Other routes require admin role
 usersRouter.get("/me", async (req: AuthenticatedRequest, res: Response) => {
+  console.log('[DEBUG] /me route handler called');
+  console.log('[DEBUG] req.user:', req.user);
+  console.log('[DEBUG] req.apiKey:', req.apiKey);
   try {
     if (!req.user) {
+      console.log('[DEBUG] No user found, returning 401');
       return res.status(401).json({
         error: {
           code: "UNAUTHORIZED",
