@@ -62,14 +62,48 @@ jobsRouter.get("/:id", async (req: Request, res: Response) => {
     const job = await prisma.job.findUnique({
       where: { id },
       include: {
-        customer: true,
-        billingProfile: true,
-        materials: {
-          include: {
-            part: true,
+        customer: {
+          select: {
+            id: true,
+            name: true,
+            phone: true,
+            primaryEmail: true,
           },
         },
-        invoices: true,
+        billingProfile: {
+          select: {
+            id: true,
+            billingName: true,
+            billingEmail: true,
+            billingAddressLine1: true,
+            city: true,
+            state: true,
+            postalCode: true,
+          },
+        },
+        materials: {
+          include: {
+            part: {
+              select: {
+                id: true,
+                name: true,
+                partNumber: true,
+                category: true,
+                defaultUnit: true,
+              },
+            },
+          },
+        },
+        invoices: {
+          select: {
+            id: true,
+            invoiceNumber: true,
+            status: true,
+            total: true,
+            dueDate: true,
+            createdAt: true,
+          },
+        },
       },
     });
 
