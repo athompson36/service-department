@@ -190,58 +190,6 @@ usersRouter.get("/", async (req: AuthenticatedRequest, res: Response) => {
 });
 
 /**
- * GET /api/users/me
- * Get current authenticated user (must be before /:id route)
- */
-usersRouter.get("/me", async (req: AuthenticatedRequest, res: Response) => {
-  try {
-    if (!req.user) {
-      return res.status(401).json({
-        error: {
-          code: "UNAUTHORIZED",
-          message: "Not authenticated",
-        },
-      });
-    }
-
-    const user = await prisma.user.findUnique({
-      where: { id: req.user.id },
-      include: {
-        apiKey: {
-          select: {
-            id: true,
-            name: true,
-            rateLimit: true,
-            lastUsedAt: true,
-            expiresAt: true,
-            isActive: true,
-          },
-        },
-      },
-    });
-
-    if (!user) {
-      return res.status(404).json({
-        error: {
-          code: "NOT_FOUND",
-          message: "User not found",
-        },
-      });
-    }
-
-    res.json({ data: user });
-  } catch (error: any) {
-    console.error("Error fetching current user:", error);
-    res.status(500).json({
-      error: {
-        code: "INTERNAL_ERROR",
-        message: "Failed to fetch user",
-      },
-    });
-  }
-});
-
-/**
  * GET /api/users/:id
  * Get a specific user
  */
