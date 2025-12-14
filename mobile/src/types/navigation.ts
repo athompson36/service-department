@@ -12,7 +12,7 @@ export type RootStackParamList = {
   EditJob: { jobId: string };
   CustomerDetail: { customerId: string };
   CreateCustomer: { customerId?: string } | undefined;
-  EditCustomer: { customerId: string };
+  EditCustomer: { customerId: string } | { customerId?: string } | undefined;
   Quotes: undefined;
   QuoteDetail: { quoteId: string };
   GenerateQuote: { jobId: string };

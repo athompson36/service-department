@@ -53,10 +53,14 @@ export default function HomeScreen() {
             onPress={() => {
               if (item.tab) {
                 // Navigate to tab
-                navigation.navigate('Main', { screen: item.screen as keyof import('../types/navigation').MainTabParamList });
+                const tabScreen = item.screen as 'Jobs' | 'Customers';
+                navigation.navigate('Main', { screen: tabScreen });
               } else {
-                // Navigate to screen
-                navigation.navigate(item.screen as keyof RootStackParamList);
+                // Navigate to screen - use type assertion for dynamic screen names
+                const screenName = item.screen as keyof RootStackParamList;
+                if (screenName !== 'Main' && screenName !== 'Login') {
+                  (navigation as any).navigate(screenName);
+                }
               }
             }}
           >
