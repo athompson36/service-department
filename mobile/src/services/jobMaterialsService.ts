@@ -41,11 +41,13 @@ export const jobMaterialsService = {
    * Add material to a job
    */
   async addMaterial(jobId: string, data: AddMaterialData): Promise<JobMaterial> {
-    const response = await apiClient.post<ApiResponse<JobMaterial>>(
+    // Backend expects { materials: [...] } format
+    const response = await apiClient.post<ApiResponse<JobMaterial[]>>(
       `/jobs/${jobId}/materials`,
-      data
+      { materials: [data] }
     );
-    return response.data.data;
+    // Return the first material from the array
+    return response.data.data[0];
   },
 };
 
