@@ -121,21 +121,11 @@ export default function SupplierPartsScreen() {
     <TouchableOpacity
       style={styles.partCard}
       onPress={() => {
-        // Navigate to part detail or use in material selection
-        Alert.alert(
-          'Use Part',
-          `Use ${item.part?.name} from ${supplier?.name}?`,
-          [
-            { text: 'Cancel', style: 'cancel' },
-            {
-              text: 'View Part',
-              onPress: () => {
-                // Could navigate to part detail screen
-                Alert.alert('Part Info', `Part: ${item.part?.name}\nSKU: ${item.supplierSku}\nCost: ${formatCurrency(item.lastCost)}`);
-              },
-            },
-          ]
-        );
+        // Navigate to create PO with this part pre-selected
+        navigation.navigate('CreatePurchaseOrder', { 
+          supplierId: supplierId,
+          preSelectedPartId: item.partId 
+        });
       }}
     >
       <View style={styles.partHeader}>
@@ -183,6 +173,12 @@ export default function SupplierPartsScreen() {
         <Text style={styles.headerSubtitle}>
           {filteredParts.length} part{filteredParts.length !== 1 ? 's' : ''} available
         </Text>
+        <TouchableOpacity
+          style={styles.createPOButton}
+          onPress={() => navigation.navigate('CreatePurchaseOrder', { supplierId })}
+        >
+          <Text style={styles.createPOButtonText}>🛒 Create Purchase Order</Text>
+        </TouchableOpacity>
       </View>
 
       <View style={styles.searchContainer}>
@@ -421,6 +417,18 @@ const styles = StyleSheet.create({
   emptySubtext: {
     fontSize: 14,
     color: '#666',
+  },
+  createPOButton: {
+    marginTop: 12,
+    padding: 12,
+    backgroundColor: '#34C759',
+    borderRadius: 8,
+    alignItems: 'center',
+  },
+  createPOButtonText: {
+    color: '#fff',
+    fontSize: 16,
+    fontWeight: '600',
   },
 });
 

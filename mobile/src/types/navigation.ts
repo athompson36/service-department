@@ -24,7 +24,7 @@ export type RootStackParamList = {
   Suppliers: undefined;
   SupplierDetail: { supplierId: string };
   SupplierParts: { supplierId: string };
-  CreatePurchaseOrder: { supplierId?: string; jobId?: string };
+  CreatePurchaseOrder: { supplierId?: string; jobId?: string; preSelectedPartId?: string };
   JobMaterials: { jobId: string };
   AddMaterial: { jobId: string; materialId?: string };
   Schedule: undefined;
