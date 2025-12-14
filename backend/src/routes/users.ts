@@ -7,8 +7,60 @@ import { generateApiKey, hashApiKey } from "../middleware/auth";
 
 export const usersRouter = Router();
 
-// All user management routes require authentication and admin role
+// All user management routes require authentication
 usersRouter.use(authenticateApiKey);
+
+// /me endpoint should be accessible to any authenticated user (staff or admin)
+// Other routes require admin role
+usersRouter.get("/me", async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    if (!req.user) {
+      return res.status(401).json({
+        error: {
+          code: "UNAUTHORIZED",
+          message: "Not authenticated",
+        },
+      });
+    }
+
+    const user = await prisma.user.findUnique({
+      where: { id: req.user.id },
+      include: {
+        apiKey: {
+          select: {
+            id: true,
+            name: true,
+            rateLimit: true,
+            lastUsedAt: true,
+            expiresAt: true,
+            isActive: true,
+          },
+        },
+      },
+    });
+
+    if (!user) {
+      return res.status(404).json({
+        error: {
+          code: "NOT_FOUND",
+          message: "User not found",
+        },
+      });
+    }
+
+    res.json({ data: user });
+  } catch (error: any) {
+    console.error("Error fetching current user:", error);
+    res.status(500).json({
+      error: {
+        code: "INTERNAL_ERROR",
+        message: "Failed to fetch user",
+      },
+    });
+  }
+});
+
+// All other routes require admin role
 usersRouter.use(requireAdmin);
 
 /**
