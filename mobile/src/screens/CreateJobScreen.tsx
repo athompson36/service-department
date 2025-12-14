@@ -14,6 +14,10 @@ import {
   ActivityIndicator,
 } from 'react-native';
 import { useNavigation, useRoute } from '@react-navigation/native';
+import { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { RootStackParamList } from '../types/navigation';
+
+type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
 import { jobService, CreateJobData } from '../services/jobService';
 import { customerService } from '../services/customerService';
 import { Customer } from '../types';
