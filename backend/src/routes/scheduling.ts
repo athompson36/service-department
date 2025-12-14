@@ -97,8 +97,9 @@ schedulingRouter.post("/jobs/:id/schedule", async (req: Request, res: Response) 
 
     // Sync to Google Calendar if requested
     let calendarEvent = null;
-    if (syncToCalendar && accessToken && calendarId) {
+    if (syncToCalendar) {
       try {
+        // Use provided accessToken/calendarId if available, otherwise use stored credentials
         const event = await syncJobToGoogleCalendar(id, calendarId, accessToken);
         calendarEvent = event;
       } catch (error: any) {
@@ -154,8 +155,9 @@ schedulingRouter.post("/jobs/:id/unschedule", async (req: Request, res: Response
     }
 
     // Delete from Google Calendar if requested
-    if (deleteFromCalendar && calendarId && accessToken && job.calendarEventId) {
+    if (deleteFromCalendar && job.calendarEventId) {
       try {
+        // Use provided accessToken/calendarId if available, otherwise use stored credentials
         await deleteJobFromGoogleCalendar(id, calendarId, accessToken);
       } catch (error: any) {
         console.error("Error deleting from Google Calendar:", error);
@@ -267,15 +269,7 @@ schedulingRouter.post("/jobs/:id/sync-calendar", async (req: Request, res: Respo
     const { id } = req.params;
     const { calendarId, accessToken } = req.body;
 
-    if (!calendarId || !accessToken) {
-      return res.status(400).json({
-        error: {
-          code: "VALIDATION_ERROR",
-          message: "calendarId and accessToken are required",
-        },
-      });
-    }
-
+    // calendarId and accessToken are optional - will use stored credentials if not provided
     const event = await syncJobToGoogleCalendar(id, calendarId, accessToken);
 
     res.json({

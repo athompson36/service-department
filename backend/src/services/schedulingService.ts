@@ -6,6 +6,8 @@
 
 import prisma from '../lib/prisma';
 import { google } from 'googleapis';
+import { getCalendarClient, getPrimaryCalendarId } from './googleService';
+import { env } from '../config/env';
 
 export interface ConflictCheck {
   hasConflict: boolean;
@@ -119,11 +121,12 @@ export async function estimateTravelTime(
 
 /**
  * Create or update Google Calendar event
+ * If accessToken is provided, uses it. Otherwise, uses stored credentials from env.
  */
 export async function syncJobToGoogleCalendar(
   jobId: string,
-  calendarId: string,
-  accessToken: string
+  calendarId?: string,
+  accessToken?: string
 ): Promise<{ eventId: string; htmlLink: string }> {
   const job = await prisma.job.findUnique({
     where: { id: jobId },
@@ -136,10 +139,23 @@ export async function syncJobToGoogleCalendar(
     throw new Error('Job not found or not scheduled');
   }
 
-  const oauth2Client = new google.auth.OAuth2();
-  oauth2Client.setCredentials({ access_token: accessToken });
+  let calendar: any;
+  let targetCalendarId: string;
 
-  const calendar = google.calendar({ version: 'v3', auth: oauth2Client });
+  if (accessToken) {
+    // Use provided access token
+    const oauth2Client = new google.auth.OAuth2();
+    oauth2Client.setCredentials({ access_token: accessToken });
+    calendar = google.calendar({ version: 'v3', auth: oauth2Client });
+    targetCalendarId = calendarId || 'primary';
+  } else {
+    // Use stored credentials from environment
+    if (!env.googleRefreshToken) {
+      throw new Error('Google OAuth not configured. Please set up Google credentials first.');
+    }
+    calendar = await getCalendarClient();
+    targetCalendarId = calendarId || env.googleCalendarId || await getPrimaryCalendarId();
+  }
 
   const startTime = new Date(job.scheduledFor);
   const duration = job.scheduledDuration || 120; // Default 2 hours
@@ -164,7 +180,7 @@ export async function syncJobToGoogleCalendar(
   if (eventId) {
     // Update existing event
     const updated = await calendar.events.update({
-      calendarId,
+      calendarId: targetCalendarId,
       eventId,
       requestBody: event,
     });
@@ -176,7 +192,7 @@ export async function syncJobToGoogleCalendar(
   } else {
     // Create new event
     const created = await calendar.events.insert({
-      calendarId,
+      calendarId: targetCalendarId,
       requestBody: event,
     });
 
@@ -198,11 +214,12 @@ export async function syncJobToGoogleCalendar(
 
 /**
  * Delete Google Calendar event
+ * If accessToken is provided, uses it. Otherwise, uses stored credentials from env.
  */
 export async function deleteJobFromGoogleCalendar(
   jobId: string,
-  calendarId: string,
-  accessToken: string
+  calendarId?: string,
+  accessToken?: string
 ): Promise<void> {
   const job = await prisma.job.findUnique({
     where: { id: jobId },
@@ -212,14 +229,27 @@ export async function deleteJobFromGoogleCalendar(
     return; // No event to delete
   }
 
-  const oauth2Client = new google.auth.OAuth2();
-  oauth2Client.setCredentials({ access_token: accessToken });
+  let calendar: any;
+  let targetCalendarId: string;
 
-  const calendar = google.calendar({ version: 'v3', auth: oauth2Client });
+  if (accessToken) {
+    // Use provided access token
+    const oauth2Client = new google.auth.OAuth2();
+    oauth2Client.setCredentials({ access_token: accessToken });
+    calendar = google.calendar({ version: 'v3', auth: oauth2Client });
+    targetCalendarId = calendarId || 'primary';
+  } else {
+    // Use stored credentials from environment
+    if (!env.googleRefreshToken) {
+      throw new Error('Google OAuth not configured. Please set up Google credentials first.');
+    }
+    calendar = await getCalendarClient();
+    targetCalendarId = calendarId || env.googleCalendarId || await getPrimaryCalendarId();
+  }
 
   try {
     await calendar.events.delete({
-      calendarId,
+      calendarId: targetCalendarId,
       eventId: job.calendarEventId,
     });
 

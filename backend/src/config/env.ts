@@ -9,6 +9,12 @@ export const env = {
   sendgridApiKey: process.env.SENDGRID_API_KEY || '',
   emailFrom: process.env.EMAIL_FROM || 'info@servicedepartment.com',
   emailFromName: process.env.EMAIL_FROM_NAME || 'The Service Department',
+  // Google OAuth
+  googleClientId: process.env.GOOGLE_CLIENT_ID || '',
+  googleClientSecret: process.env.GOOGLE_CLIENT_SECRET || '',
+  googleRedirectUri: process.env.GOOGLE_REDIRECT_URI || 'http://localhost:4000/api/google/callback',
+  googleRefreshToken: process.env.GOOGLE_REFRESH_TOKEN || '',
+  googleCalendarId: process.env.GOOGLE_CALENDAR_ID || 'primary',
 };
 
 if (!env.databaseUrl) {
