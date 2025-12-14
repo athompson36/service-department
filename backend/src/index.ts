@@ -68,7 +68,11 @@ app.get("/api-docs.json", (_req, res) => {
 // API versioning - mount v1 routes
 const v1Router = express.Router();
 
-// Apply optional authentication to all v1 routes
+// Mount /users route FIRST before optionalAuthenticateApiKey
+// This ensures /users/me is accessible without optional auth interfering
+v1Router.use("/users", usersRouter);
+
+// Apply optional authentication to all v1 routes (except /users which is already mounted)
 v1Router.use(optionalAuthenticateApiKey);
 
 // Mount v1 API routes
@@ -91,7 +95,7 @@ v1Router.use("/quickbooks", quickbooksRouter);
 v1Router.use("/emails", emailsRouter);
 v1Router.use("/transcription", transcriptionRouter);
 v1Router.use("/api-keys", apiKeysRouter);
-v1Router.use("/users", usersRouter);
+// /users is already mounted above, before optionalAuthenticateApiKey
 
 // Mount v1 router at /api/v1
 app.use("/api/v1", v1Router);
