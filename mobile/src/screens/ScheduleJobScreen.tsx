@@ -62,8 +62,8 @@ export default function ScheduleJobScreen() {
     }
   };
 
-  const handleCheckConflicts = async () => {
-    if (!checkConflicts) return;
+  const handleCheckConflicts = async (): Promise<boolean> => {
+    if (!checkConflicts) return true; // If not checking, assume no conflicts
 
     setCheckingConflicts(true);
     try {
@@ -86,11 +86,12 @@ export default function ScheduleJobScreen() {
             },
           ]
         );
-      } else {
-        Alert.alert('No Conflicts', 'This time slot is available');
+        return false; // Has conflicts
       }
+      return true; // No conflicts
     } catch (error: any) {
       Alert.alert('Error', 'Failed to check conflicts');
+      return false; // Error checking, don't proceed
     } finally {
       setCheckingConflicts(false);
     }
@@ -98,8 +99,11 @@ export default function ScheduleJobScreen() {
 
   const handleSchedule = async (checkConflictsFirst: boolean = true) => {
     if (checkConflictsFirst && checkConflicts) {
-      await handleCheckConflicts();
-      return;
+      const noConflicts = await handleCheckConflicts();
+      if (!noConflicts) {
+        return; // Conflicts found, user will decide via alert
+      }
+      // No conflicts, proceed to schedule
     }
 
     setLoading(true);
