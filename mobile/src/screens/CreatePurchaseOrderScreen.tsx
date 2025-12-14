@@ -63,14 +63,23 @@ export default function CreatePurchaseOrderScreen() {
 
   // Auto-add pre-selected part if provided
   useEffect(() => {
-    const { preSelectedPartId } = route.params as { preSelectedPartId?: string };
     if (preSelectedPartId && supplierParts.length > 0) {
       const part = supplierParts.find((sp) => sp.partId === preSelectedPartId);
       if (part && !lineItems.find((item) => item.partId === part.partId)) {
-        addPartToPO(part);
+        const newItem: POLineItem = {
+          partId: part.partId,
+          supplierPartId: part.id,
+          supplierSku: part.supplierSku,
+          partName: part.part?.name,
+          quantity: 1,
+          unit: part.part?.defaultUnit || 'each',
+          unitCost: part.lastCost ? parseFloat(part.lastCost.toString()) : undefined,
+          notes: '',
+        };
+        setLineItems([...lineItems, newItem]);
       }
     }
-  }, [supplierParts, route.params]);
+  }, [supplierParts, preSelectedPartId]);
 
   const loadSupplier = async () => {
     if (!supplierId) return;
