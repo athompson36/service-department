@@ -8,8 +8,9 @@ import { generateApiKey, hashApiKey } from "../middleware/auth";
 export const usersRouter = Router();
 
 // /me endpoint should be accessible to any authenticated user (staff or admin)
-// Define route with authentication middleware applied directly
-usersRouter.get("/me", authenticateApiKey, async (req: AuthenticatedRequest, res: Response) => {
+// Apply authentication middleware to /me route specifically
+usersRouter.use("/me", authenticateApiKey);
+usersRouter.get("/me", async (req: AuthenticatedRequest, res: Response) => {
   console.log('[DEBUG] /me route handler called');
   console.log('[DEBUG] req.user:', req.user);
   console.log('[DEBUG] req.apiKey:', req.apiKey);
