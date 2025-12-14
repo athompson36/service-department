@@ -152,6 +152,7 @@ export async function authenticateApiKey(
 
     // If API key is linked to a user, attach user info
     if (matchedKey.userId) {
+      console.log('[AUTH DEBUG] Looking up user:', matchedKey.userId);
       const user = await prisma.user.findUnique({
         where: { id: matchedKey.userId },
         select: {
@@ -163,6 +164,9 @@ export async function authenticateApiKey(
         },
       });
 
+      console.log('[AUTH DEBUG] User found:', user ? 'yes' : 'no');
+      console.log('[AUTH DEBUG] User isActive:', user?.isActive);
+
       if (user && user.isActive) {
         req.user = {
           id: user.id,
@@ -170,10 +174,17 @@ export async function authenticateApiKey(
           name: user.name,
           role: user.role as 'admin' | 'staff',
         };
+        console.log('[AUTH DEBUG] req.user set:', req.user.email);
+      } else {
+        console.log('[AUTH DEBUG] User not set - user missing or inactive');
       }
+    } else {
+      console.log('[AUTH DEBUG] No userId on matched key');
     }
 
+    console.log('[AUTH DEBUG] About to call next()');
     next();
+    console.log('[AUTH DEBUG] next() called');
   } catch (error: any) {
     console.error('[AUTH DEBUG] Error authenticating API key:', error);
     console.error('[AUTH DEBUG] Error stack:', error.stack);

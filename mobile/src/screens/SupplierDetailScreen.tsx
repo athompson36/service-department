@@ -14,12 +14,16 @@ import {
   Linking,
 } from 'react-native';
 import { useRoute, useNavigation } from '@react-navigation/native';
+import { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { RootStackParamList } from '../types/navigation';
 import { suppliersService } from '../services/suppliersService';
 import { Supplier } from '../types';
 
+type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
+
 export default function SupplierDetailScreen() {
   const route = useRoute();
-  const navigation = useNavigation();
+  const navigation = useNavigation<NavigationProp>();
   const { supplierId } = route.params as { supplierId: string };
 
   const [supplier, setSupplier] = useState<Supplier | null>(null);
@@ -118,6 +122,20 @@ export default function SupplierDetailScreen() {
           <Text style={styles.text}>{supplier.notes}</Text>
         </View>
       )}
+
+      <TouchableOpacity
+        style={styles.actionButton}
+        onPress={() => navigation.navigate('SupplierParts', { supplierId: supplier.id })}
+      >
+        <Text style={styles.actionButtonText}>📦 View Parts Catalog</Text>
+      </TouchableOpacity>
+
+      <TouchableOpacity
+        style={[styles.actionButton, styles.createPOButton]}
+        onPress={() => navigation.navigate('CreatePurchaseOrder', { supplierId: supplier.id })}
+      >
+        <Text style={styles.actionButtonText}>🛒 Create Purchase Order</Text>
+      </TouchableOpacity>
 
       <View style={styles.section}>
         <Text style={styles.sectionTitle}>Metadata</Text>
@@ -223,6 +241,22 @@ const styles = StyleSheet.create({
   errorText: {
     fontSize: 16,
     color: '#FF3B30',
+  },
+  actionButton: {
+    backgroundColor: '#007AFF',
+    padding: 16,
+    margin: 20,
+    borderRadius: 8,
+    alignItems: 'center',
+  },
+  createPOButton: {
+    backgroundColor: '#34C759',
+    marginTop: 0,
+  },
+  actionButtonText: {
+    color: '#fff',
+    fontSize: 16,
+    fontWeight: '600',
   },
 });
 

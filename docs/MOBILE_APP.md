@@ -210,3 +210,4 @@ const jobs = await jobService.getJobs();
 3. **TypeScript**: All types are in `src/types/index.ts`
 4. **API Errors**: Check network tab in React Native Debugger
 
+

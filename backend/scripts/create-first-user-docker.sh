@@ -7,3 +7,4 @@ echo "🔧 Creating first admin user via Docker..."
 
 docker exec -it service-department-backend-1 npx ts-node scripts/create-first-user.ts
 
+

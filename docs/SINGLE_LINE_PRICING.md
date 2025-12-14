@@ -123,3 +123,4 @@ Existing quotes/invoices will default to single-line pricing (backward compatibl
 - Add per-customer preference for line item visibility
 - Add pricing profile setting to control default behavior
 
+

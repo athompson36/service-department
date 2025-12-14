@@ -112,3 +112,4 @@ All entities from the data model sketch have been implemented:
 - The schema is ready for migrations once a database is configured
 
 
+

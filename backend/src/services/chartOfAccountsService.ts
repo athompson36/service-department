@@ -96,3 +96,4 @@ export function mapLineItemToAccount(lineItem: any): string {
   return typeMapping[lineItem.type] || '1';
 }
 
+

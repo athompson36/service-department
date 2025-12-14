@@ -40,3 +40,4 @@ VALUES (
 -- 3. Insert the hash into api_keys.key
 -- 4. Save the original unhashed key for the user to use
 
+

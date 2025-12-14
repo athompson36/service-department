@@ -176,3 +176,4 @@ function generateBasicEmailBody(context: {
   return `${greeting}\n\n${context.notes || 'I wanted to reach out to you.'}\n\nBest regards,\nThe Service Department`;
 }
 
+

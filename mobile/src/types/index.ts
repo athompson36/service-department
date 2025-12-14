@@ -145,6 +145,23 @@ export interface JobMaterial {
   };
 }
 
+export interface PurchaseOrder {
+  id: string;
+  poNumber: string;
+  supplierId: string;
+  jobId?: string;
+  status: 'draft' | 'issued' | 'received' | 'cancelled';
+  issuedAt?: string;
+  expectedAt?: string;
+  receivedAt?: string;
+  totalCost?: number;
+  createdAt: string;
+  updatedAt: string;
+  supplier?: Supplier;
+  job?: Job;
+  jobMaterials?: JobMaterial[];
+}
+
 export interface ApiError {
   error: {
     code: string;

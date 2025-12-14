@@ -259,3 +259,4 @@ export function isOCRConfigured(): boolean {
   return !!env.openaiApiKey;
 }
 
+
