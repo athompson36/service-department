@@ -92,7 +92,7 @@ export async function getTokensFromCode(code: string): Promise<{
   return {
     accessToken: tokens.access_token,
     refreshToken: tokens.refresh_token,
-    expiryDate: tokens.expiry_date,
+    expiryDate: tokens.expiry_date || undefined,
   };
 }
 
@@ -149,7 +149,7 @@ export async function getGmailClient(): Promise<any> {
 export async function getPrimaryCalendarId(): Promise<string> {
   const calendar = await getCalendarClient();
   const response = await calendar.calendarList.list();
-  const primaryCalendar = response.data.items?.find((cal) => cal.primary);
+  const primaryCalendar = response.data.items?.find((cal: any) => cal.primary);
   return primaryCalendar?.id || 'primary';
 }
 
