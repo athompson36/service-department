@@ -1,4 +1,4 @@
-import { Router, Request, Response } from "express";
+import { Router, Request, Response, NextFunction } from "express";
 import prisma from "../lib/prisma";
 import { authenticateApiKey } from "../middleware/auth";
 import { requireAdmin } from "../middleware/authorization";
@@ -8,7 +8,7 @@ import { generateApiKey, hashApiKey } from "../middleware/auth";
 export const usersRouter = Router();
 
 // /me endpoint should be accessible to any authenticated user (staff or admin)
-// Use authenticateApiKey as middleware
+// Define route with authentication middleware applied directly
 usersRouter.get("/me", authenticateApiKey, async (req: AuthenticatedRequest, res: Response) => {
   console.log('[DEBUG] /me route handler called');
   console.log('[DEBUG] req.user:', req.user);
