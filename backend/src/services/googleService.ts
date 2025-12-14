@@ -5,10 +5,21 @@
 
 import { google } from 'googleapis';
 import { OAuth2Client } from 'google-auth-library';
+import { env } from '../config/env';
 
 // Google OAuth2 Client
 let oauth2Client: OAuth2Client | null = null;
 let refreshToken: string | null = null;
+
+// Initialize from environment if available
+if (env.googleClientId && env.googleClientSecret && env.googleRefreshToken) {
+  initializeGoogleAuth(
+    env.googleClientId,
+    env.googleClientSecret,
+    env.googleRedirectUri,
+    env.googleRefreshToken
+  );
+}
 
 /**
  * Initialize Google OAuth2 client with credentials
