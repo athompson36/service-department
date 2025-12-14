@@ -96,7 +96,6 @@ v1Router.use("/quickbooks", quickbooksRouter);
 v1Router.use("/emails", emailsRouter);
 v1Router.use("/transcription", transcriptionRouter);
 v1Router.use("/api-keys", apiKeysRouter);
-v1Router.use("/google", googleRouter);
 // /users is already mounted above, before optionalAuthenticateApiKey
 
 // Mount v1 router at /api/v1
@@ -123,6 +122,7 @@ app.use("/api/emails", emailsRouter);
 app.use("/api/transcription", transcriptionRouter);
 app.use("/api/api-keys", apiKeysRouter);
 app.use("/api/users", usersRouter);
+// Mount Google router BEFORE optional auth to allow /callback route
 app.use("/api/google", googleRouter);
 
 // Note: Rate limiting for specific endpoints should be applied in the route files

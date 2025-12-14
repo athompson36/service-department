@@ -4,6 +4,8 @@
  */
 
 import { Router, Request, Response } from 'express';
+import fs from 'fs';
+import path from 'path';
 import {
   initializeGoogleAuth,
   getAuthUrl,
@@ -14,10 +16,126 @@ import {
   testGmailSend,
 } from '../services/googleService';
 import { authenticateApiKey, requireAdmin } from '../middleware/auth';
+import { env } from '../config/env';
 
 export const googleRouter = Router();
 
-// All routes require authentication and admin role
+// OAuth callback route - no auth required
+googleRouter.get('/callback', async (req: Request, res: Response) => {
+  try {
+    const { code, error } = req.query;
+
+    if (error) {
+      return res.status(400).send(`
+        <html>
+          <body style="font-family: Arial; padding: 40px; text-align: center;">
+            <h1 style="color: red;">❌ Authorization Failed</h1>
+            <p>Error: ${error}</p>
+            <p>You can close this window.</p>
+          </body>
+        </html>
+      `);
+    }
+
+    if (!code) {
+      return res.status(400).send(`
+        <html>
+          <body style="font-family: Arial; padding: 40px; text-align: center;">
+            <h1>⚠️ No Authorization Code</h1>
+            <p>No code parameter found in the callback URL.</p>
+            <p>You can close this window.</p>
+          </body>
+        </html>
+      `);
+    }
+
+    // Initialize with credentials from env or hardcoded
+    const clientId = env.googleClientId || '300572115166-qgoubkrecrlmgd38c84a9alcmqnip139.apps.googleusercontent.com';
+    const clientSecret = env.googleClientSecret || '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';
+    const redirectUri = env.googleRedirectUri || 'http://localhost:4000/api/google/callback';
+
+    initializeGoogleAuth(clientId, clientSecret, redirectUri);
+
+    try {
+      const tokens = await getTokensFromCode(code as string);
+      
+      // Save to .env
+      const envPath = path.join(__dirname, '..', '..', '.env');
+      let envContent = '';
+      if (fs.existsSync(envPath)) {
+        envContent = fs.readFileSync(envPath, 'utf8');
+      }
+
+      // Remove existing Google entries
+      envContent = envContent.split('\n')
+        .filter(line => !line.startsWith('GOOGLE_'))
+        .join('\n');
+
+      // Add new entries
+      envContent += `\n# Google OAuth\n`;
+      envContent += `GOOGLE_CLIENT_ID=${clientId}\n`;
+      envContent += `GOOGLE_CLIENT_SECRET=${clientSecret}\n`;
+      envContent += `GOOGLE_REDIRECT_URI=${redirectUri}\n`;
+      envContent += `GOOGLE_REFRESH_TOKEN=${tokens.refreshToken}\n`;
+      envContent += `GOOGLE_CALENDAR_ID=primary\n`;
+
+      fs.writeFileSync(envPath, envContent);
+
+      // Test the integration
+      let testResults = '';
+      try {
+        const calendarTest = await testCalendarSync();
+        testResults += calendarTest.success 
+          ? `✅ Calendar sync: PASSED (Event ID: ${calendarTest.eventId})\n`
+          : `❌ Calendar sync: FAILED (${calendarTest.error})\n`;
+
+        const emailTest = await testGmailSend('sd.os.system@gmail.com');
+        testResults += emailTest.success
+          ? `✅ Email send: PASSED (Message ID: ${emailTest.messageId})\n`
+          : `❌ Email send: FAILED (${emailTest.error})\n`;
+      } catch (testError: any) {
+        testResults += `⚠️ Tests failed: ${testError.message}\n`;
+      }
+
+      return res.send(`
+        <html>
+          <body style="font-family: Arial; padding: 40px; max-width: 600px; margin: 0 auto;">
+            <h1 style="color: green;">✅ Google OAuth Setup Complete!</h1>
+            <p>Credentials have been saved to .env file.</p>
+            <h2>Test Results:</h2>
+            <pre style="background: #f5f5f5; padding: 15px; border-radius: 5px;">${testResults}</pre>
+            <h2>Refresh Token:</h2>
+            <pre style="background: #f5f5f5; padding: 15px; border-radius: 5px; word-break: break-all;">${tokens.refreshToken}</pre>
+            <p><strong>You can close this window.</strong></p>
+            <p>The system will now automatically sync jobs to Google Calendar when scheduled.</p>
+          </body>
+        </html>
+      `);
+    } catch (error: any) {
+      return res.status(500).send(`
+        <html>
+          <body style="font-family: Arial; padding: 40px; text-align: center;">
+            <h1 style="color: red;">❌ Error</h1>
+            <p>${error.message}</p>
+            <p>You can close this window.</p>
+          </body>
+        </html>
+      `);
+    }
+  } catch (error: any) {
+    return res.status(500).send(`
+      <html>
+        <body style="font-family: Arial; padding: 40px; text-align: center;">
+          <h1 style="color: red;">❌ Fatal Error</h1>
+          <p>${error.message}</p>
+          <p>You can close this window.</p>
+        </body>
+      </html>
+    `);
+  }
+});
+
+// All other routes require authentication and admin role
 googleRouter.use(authenticateApiKey);
 googleRouter.use(requireAdmin);
 
