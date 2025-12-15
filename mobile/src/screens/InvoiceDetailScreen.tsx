@@ -23,6 +23,7 @@ import * as WebBrowser from 'expo-web-browser';
 
 type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
 import { invoiceService } from '../services/invoiceService';
+import { emailService, Email } from '../services/emailService';
 import { Invoice } from '../types';
 import { useAuth } from '../context/AuthContext';
 
@@ -30,7 +31,7 @@ export default function InvoiceDetailScreen() {
   const route = useRoute();
   const navigation = useNavigation<NavigationProp>();
   const { invoiceId } = route.params as { invoiceId: string };
-  const { isAdmin } = useAuth();
+  const { isAdmin, user } = useAuth();
 
   const [invoice, setInvoice] = useState<Invoice | null>(null);
   const [loading, setLoading] = useState(true);
@@ -39,6 +40,9 @@ export default function InvoiceDetailScreen() {
   const [isEditModalVisible, setIsEditModalVisible] = useState(false);
   const [editNotes, setEditNotes] = useState('');
   const [editShowLineItems, setEditShowLineItems] = useState(false);
+  const [emailModalVisible, setEmailModalVisible] = useState(false);
+  const [emailDraft, setEmailDraft] = useState<Email | null>(null);
+  const [creatingEmail, setCreatingEmail] = useState(false);
 
   useEffect(() => {
     loadInvoice();
@@ -160,6 +164,64 @@ export default function InvoiceDetailScreen() {
     }
   };
 
+  const handleSend = async () => {
+    if (!invoice) return;
+
+    // Check if billing email exists
+    const billingEmail = invoice.billingProfile?.billingEmail || invoice.job?.customer?.primaryEmail;
+    if (!billingEmail) {
+      Alert.alert(
+        'Missing Email',
+        'Billing email is required to send the invoice. Please add a billing email to the customer or billing profile.',
+        [{ text: 'OK' }]
+      );
+      return;
+    }
+
+    setCreatingEmail(true);
+    try {
+      // Create email draft
+      const draft = await emailService.createInvoiceEmailDraft(invoiceId, {
+        includeDocument: true,
+        documentFormat: 'pdf',
+      });
+      setEmailDraft(draft);
+      setEmailModalVisible(true);
+    } catch (error: any) {
+      Alert.alert('Error', error.response?.data?.error?.message || 'Failed to create email draft');
+    } finally {
+      setCreatingEmail(false);
+    }
+  };
+
+  const handleSendEmail = async () => {
+    if (!emailDraft) return;
+
+    setActionLoading(true);
+    try {
+      // If email requires approval and user is admin, approve it first
+      if (emailDraft.requiresApproval && isAdmin && user?.id) {
+        await emailService.approveEmail(emailDraft.id, user.id);
+      }
+
+      // Send the email
+      const result = await emailService.sendEmail(emailDraft.id, !emailDraft.requiresApproval || isAdmin);
+
+      if (result.success) {
+        // Also update invoice status to 'sent' if needed
+        await loadInvoice();
+        setEmailModalVisible(false);
+        Alert.alert('Success', 'Invoice email sent successfully');
+      } else {
+        Alert.alert('Error', result.error || 'Failed to send email');
+      }
+    } catch (error: any) {
+      Alert.alert('Error', error.response?.data?.error?.message || 'Failed to send email');
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
   if (loading) {
     return (
       <View style={styles.center}>
@@ -177,6 +239,7 @@ export default function InvoiceDetailScreen() {
   }
 
   const canApprove = isAdmin && invoice.status === 'draft';
+  const canSend = invoice.status === 'draft' || invoice.status === 'approved';
   const canMarkPaid = invoice.status === 'sent' || invoice.status === 'overdue';
   const canVoid = invoice.status !== 'void' && invoice.status !== 'paid';
 
@@ -265,6 +328,20 @@ export default function InvoiceDetailScreen() {
               <ActivityIndicator color="#fff" />
             ) : (
               <Text style={styles.actionButtonText}>Approve Invoice</Text>
+            )}
+          </TouchableOpacity>
+        )}
+
+        {canSend && (
+          <TouchableOpacity
+            style={[styles.actionButton, styles.sendButton]}
+            onPress={handleSend}
+            disabled={actionLoading || creatingEmail}
+          >
+            {actionLoading || creatingEmail ? (
+              <ActivityIndicator color="#fff" />
+            ) : (
+              <Text style={styles.actionButtonText}>Send Invoice</Text>
             )}
           </TouchableOpacity>
         )}
@@ -365,6 +442,103 @@ export default function InvoiceDetailScreen() {
                 )}
               </TouchableOpacity>
             </View>
+          </View>
+        </View>
+      </Modal>
+
+      {/* Email Preview Modal */}
+      <Modal
+        visible={emailModalVisible}
+        animationType="slide"
+        presentationStyle="pageSheet"
+        onRequestClose={() => setEmailModalVisible(false)}
+      >
+        <View style={styles.modalContainer}>
+          <View style={styles.modalHeader}>
+            <Text style={styles.modalTitle}>Email Preview</Text>
+            <TouchableOpacity
+              onPress={() => setEmailModalVisible(false)}
+              style={styles.modalCloseButton}
+            >
+              <Text style={styles.modalCloseText}>✕</Text>
+            </TouchableOpacity>
+          </View>
+
+          {emailDraft ? (
+            <ScrollView style={styles.modalContent}>
+              <View style={styles.emailSection}>
+                <Text style={styles.emailLabel}>To:</Text>
+                <Text style={styles.emailValue}>{emailDraft.to}</Text>
+                {emailDraft.toName && (
+                  <>
+                    <Text style={styles.emailLabel}>To Name:</Text>
+                    <Text style={styles.emailValue}>{emailDraft.toName}</Text>
+                  </>
+                )}
+              </View>
+
+              <View style={styles.emailSection}>
+                <Text style={styles.emailLabel}>From:</Text>
+                <Text style={styles.emailValue}>{emailDraft.from}</Text>
+                {emailDraft.fromName && (
+                  <>
+                    <Text style={styles.emailLabel}>From Name:</Text>
+                    <Text style={styles.emailValue}>{emailDraft.fromName}</Text>
+                  </>
+                )}
+              </View>
+
+              <View style={styles.emailSection}>
+                <Text style={styles.emailLabel}>Subject:</Text>
+                <Text style={styles.emailValue}>{emailDraft.subject}</Text>
+              </View>
+
+              <View style={styles.emailSection}>
+                <Text style={styles.emailLabel}>Body:</Text>
+                {emailDraft.bodyHtml ? (
+                  <View style={styles.emailBodyContainer}>
+                    <Text style={styles.emailBodyText} selectable>
+                      {emailDraft.bodyText || emailDraft.bodyHtml.replace(/<[^>]*>/g, '')}
+                    </Text>
+                  </View>
+                ) : (
+                  <Text style={styles.emailBodyText} selectable>{emailDraft.bodyText}</Text>
+                )}
+              </View>
+
+              {emailDraft.requiresApproval && !isAdmin && (
+                <View style={styles.warningBox}>
+                  <Text style={styles.warningText}>
+                    ⚠️ This email requires admin approval before sending.
+                  </Text>
+                </View>
+              )}
+            </ScrollView>
+          ) : (
+            <View style={styles.modalContent}>
+              <ActivityIndicator size="large" color="#007AFF" />
+              <Text style={styles.loadingText}>Creating email draft...</Text>
+            </View>
+          )}
+
+          <View style={styles.modalActions}>
+            <TouchableOpacity
+              style={[styles.modalButton, styles.modalCancelButton]}
+              onPress={() => setEmailModalVisible(false)}
+            >
+              <Text style={styles.modalCancelButtonText}>Cancel</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={[styles.modalButton, styles.modalSendButton]}
+              onPress={handleSendEmail}
+              disabled={!emailDraft || actionLoading || creatingEmail}
+            >
+              {actionLoading ? (
+                <ActivityIndicator color="#fff" />
+              ) : (
+                <Text style={styles.modalSendButtonText}>Send Email</Text>
+              )}
+            </TouchableOpacity>
           </View>
         </View>
       </Modal>
