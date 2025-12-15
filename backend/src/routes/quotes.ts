@@ -22,7 +22,32 @@ quotesRouter.get("/", async (req: Request, res: Response) => {
 
     const quotes = await prisma.quote.findMany({
       where,
-      include: {
+      select: {
+        id: true,
+        quoteNumber: true,
+        jobId: true,
+        billingProfileId: true,
+        status: true,
+        version: true,
+        subtotal: true,
+        tax: true,
+        total: true,
+        lineItemsJson: true,
+        showLineItems: true,
+        laborHours: true,
+        laborRate: true,
+        laborTotal: true,
+        materialMarkup: true,
+        serviceFee: true,
+        minimumCharge: true,
+        expiresAt: true,
+        sentAt: true,
+        approvedAt: true,
+        acceptedAt: true,
+        rejectedAt: true,
+        notes: true,
+        createdAt: true,
+        updatedAt: true,
         job: {
           select: {
             id: true,
@@ -33,6 +58,7 @@ quotesRouter.get("/", async (req: Request, res: Response) => {
                 id: true,
                 name: true,
                 phone: true,
+                primaryEmail: true,
               },
             },
           },
