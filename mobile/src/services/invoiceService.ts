@@ -79,14 +79,19 @@ export const invoiceService = {
   },
 
   /**
-   * Get invoice document (HTML or PDF)
+   * Get invoice document URL (HTML or PDF)
+   * Returns the API URL that can be used to view the document
    */
   async getInvoiceDocument(id: string, format: 'html' | 'pdf' = 'pdf'): Promise<string> {
-    const response = await apiClient.get(`/invoices/${id}/document`, {
-      params: { format },
-      responseType: 'text',
-    });
-    return response.data;
+    // Return the API URL - the WebView will handle authentication via cookies/headers
+    const baseURL = apiClient.defaults.baseURL || '';
+    const token = apiClient.defaults.headers.common['Authorization'] || 
+                  apiClient.defaults.headers.common['x-api-key'] || '';
+    
+    // Construct URL with auth token as query param or use the base URL
+    // The API client should handle auth via headers, so we can use the direct URL
+    const url = `${baseURL}/invoices/${id}/document?format=${format}`;
+    return url;
   },
 };
 

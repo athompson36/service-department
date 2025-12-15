@@ -87,6 +87,8 @@ model Job {
   purchaseOrders PurchaseOrder[]
   quotes         Quote[]
   files          JobFile[]
+  assignments    JobAssignment[]
+  timeCards      TimeCard[]
 
   @@map("jobs")
 }
@@ -200,19 +202,19 @@ model PurchaseOrder {
 }
 
 model SupplierInvoice {
-  id                      String   @id @default(cuid())
-  supplierId              String   @map("supplier_id")
-  poId                    String?  @map("po_id")
-  invoiceNumber           String   @map("invoice_number")
-  amount                  Decimal  @db.Decimal(10, 2)
-  dueDate                 DateTime @map("due_date")
-  status                  String   @default("unpaid") // "unpaid", "scheduled", "paid"
-  linkToBankTransactionId String?  @map("link_to_bank_transaction_id")
-  quickbooksId            String?  @unique @map("quickbooks_id") // QuickBooks Bill ID
-  quickbooksSyncStatus    String?  @map("quickbooks_sync_status") // "pending", "synced", "error"
+  id                      String    @id @default(cuid())
+  supplierId              String    @map("supplier_id")
+  poId                    String?   @map("po_id")
+  invoiceNumber           String    @map("invoice_number")
+  amount                  Decimal   @db.Decimal(10, 2)
+  dueDate                 DateTime  @map("due_date")
+  status                  String    @default("unpaid") // "unpaid", "scheduled", "paid"
+  linkToBankTransactionId String?   @map("link_to_bank_transaction_id")
+  quickbooksId            String?   @unique @map("quickbooks_id") // QuickBooks Bill ID
+  quickbooksSyncStatus    String?   @map("quickbooks_sync_status") // "pending", "synced", "error"
   quickbooksSyncedAt      DateTime? @map("quickbooks_synced_at")
-  createdAt               DateTime @default(now()) @map("created_at")
-  updatedAt               DateTime @updatedAt @map("updated_at")
+  createdAt               DateTime  @default(now()) @map("created_at")
+  updatedAt               DateTime  @updatedAt @map("updated_at")
 
   supplier Supplier       @relation(fields: [supplierId], references: [id], onDelete: Restrict)
   po       PurchaseOrder? @relation(fields: [poId], references: [id], onDelete: SetNull)
@@ -221,32 +223,32 @@ model SupplierInvoice {
 }
 
 model Quote {
-  id               String    @id @default(cuid())
-  jobId            String    @map("job_id")
-  billingProfileId String?   @map("billing_profile_id")
-  quoteNumber      String    @unique @map("quote_number") // e.g. "Q24-066"
-  status           String    @default("draft") // "draft", "pending_approval", "approved", "sent", "accepted", "rejected", "expired"
-  version          Int       @default(1) // Track quote revisions
-  subtotal         Decimal   @db.Decimal(10, 2)
-  tax              Decimal   @default(0) @db.Decimal(10, 2)
-  total            Decimal   @db.Decimal(10, 2)
-  lineItemsJson    Json      @map("line_items_json") // Array of line items with description, quantity, unitPrice, etc.
-  showLineItems    Boolean   @default(false) @map("show_line_items") // If false, show only "Completed Project Cost" (Rod's vision)
-  laborHours       Decimal?  @map("labor_hours") @db.Decimal(10, 2)
-  laborRate        Decimal?  @map("labor_rate") @db.Decimal(10, 2)
-  laborTotal       Decimal?  @map("labor_total") @db.Decimal(10, 2)
-  materialMarkup   Decimal?  @map("material_markup") @db.Decimal(5, 2) // Percentage markup on materials
-  serviceFee        Decimal?  @map("service_fee") @db.Decimal(10, 2)
-  minimumCharge     Decimal?  @map("minimum_charge") @db.Decimal(10, 2)
-  expiresAt        DateTime? @map("expires_at")
-  sentAt            DateTime? @map("sent_at")
-  approvedAt        DateTime? @map("approved_at")
-  acceptedAt        DateTime? @map("accepted_at")
-  rejectedAt        DateTime? @map("rejected_at")
-  notes             String?   @db.Text
-  aiInterpretationJson Json?  @map("ai_interpretation_json") // Store AI's interpretation of job scope
-  createdAt         DateTime  @default(now()) @map("created_at")
-  updatedAt         DateTime  @updatedAt @map("updated_at")
+  id                   String    @id @default(cuid())
+  jobId                String    @map("job_id")
+  billingProfileId     String?   @map("billing_profile_id")
+  quoteNumber          String    @unique @map("quote_number") // e.g. "Q24-066"
+  status               String    @default("draft") // "draft", "pending_approval", "approved", "sent", "accepted", "rejected", "expired"
+  version              Int       @default(1) // Track quote revisions
+  subtotal             Decimal   @db.Decimal(10, 2)
+  tax                  Decimal   @default(0) @db.Decimal(10, 2)
+  total                Decimal   @db.Decimal(10, 2)
+  lineItemsJson        Json      @map("line_items_json") // Array of line items with description, quantity, unitPrice, etc.
+  showLineItems        Boolean   @default(false) @map("show_line_items") // If false, show only "Completed Project Cost" (Rod's vision)
+  laborHours           Decimal?  @map("labor_hours") @db.Decimal(10, 2)
+  laborRate            Decimal?  @map("labor_rate") @db.Decimal(10, 2)
+  laborTotal           Decimal?  @map("labor_total") @db.Decimal(10, 2)
+  materialMarkup       Decimal?  @map("material_markup") @db.Decimal(5, 2) // Percentage markup on materials
+  serviceFee           Decimal?  @map("service_fee") @db.Decimal(10, 2)
+  minimumCharge        Decimal?  @map("minimum_charge") @db.Decimal(10, 2)
+  expiresAt            DateTime? @map("expires_at")
+  sentAt               DateTime? @map("sent_at")
+  approvedAt           DateTime? @map("approved_at")
+  acceptedAt           DateTime? @map("accepted_at")
+  rejectedAt           DateTime? @map("rejected_at")
+  notes                String?   @db.Text
+  aiInterpretationJson Json?     @map("ai_interpretation_json") // Store AI's interpretation of job scope
+  createdAt            DateTime  @default(now()) @map("created_at")
+  updatedAt            DateTime  @updatedAt @map("updated_at")
 
   job            Job             @relation(fields: [jobId], references: [id], onDelete: Cascade)
   billingProfile BillingProfile? @relation(fields: [billingProfileId], references: [id], onDelete: SetNull)
@@ -255,25 +257,25 @@ model Quote {
 }
 
 model Invoice {
-  id               String    @id @default(cuid())
-  jobId            String    @map("job_id")
-  billingProfileId String?   @map("billing_profile_id")
-  invoiceNumber    String    @unique @map("invoice_number")
-  status           String    @default("draft") // "draft", "sent", "paid", "void"
-  issuedAt         DateTime? @map("issued_at")
-  dueDate          DateTime? @map("due_date")
-  paidAt           DateTime? @map("paid_at")
-  subtotal         Decimal   @db.Decimal(10, 2)
-  tax              Decimal   @default(0) @db.Decimal(10, 2)
-  total            Decimal   @db.Decimal(10, 2)
-  lineItemsJson    Json      @map("line_items_json")
-  showLineItems    Boolean   @default(false) @map("show_line_items") // If false, show only "Completed Project Cost" (Rod's vision)
-  paymentLinksJson Json?     @map("payment_links_json")
-  quickbooksId     String?   @unique @map("quickbooks_id") // QuickBooks Invoice ID
-  quickbooksSyncStatus String? @map("quickbooks_sync_status") // "pending", "synced", "error"
-  quickbooksSyncedAt DateTime? @map("quickbooks_synced_at")
-  createdAt        DateTime  @default(now()) @map("created_at")
-  updatedAt        DateTime  @updatedAt @map("updated_at")
+  id                   String    @id @default(cuid())
+  jobId                String    @map("job_id")
+  billingProfileId     String?   @map("billing_profile_id")
+  invoiceNumber        String    @unique @map("invoice_number")
+  status               String    @default("draft") // "draft", "sent", "paid", "void"
+  issuedAt             DateTime? @map("issued_at")
+  dueDate              DateTime? @map("due_date")
+  paidAt               DateTime? @map("paid_at")
+  subtotal             Decimal   @db.Decimal(10, 2)
+  tax                  Decimal   @default(0) @db.Decimal(10, 2)
+  total                Decimal   @db.Decimal(10, 2)
+  lineItemsJson        Json      @map("line_items_json")
+  showLineItems        Boolean   @default(false) @map("show_line_items") // If false, show only "Completed Project Cost" (Rod's vision)
+  paymentLinksJson     Json?     @map("payment_links_json")
+  quickbooksId         String?   @unique @map("quickbooks_id") // QuickBooks Invoice ID
+  quickbooksSyncStatus String?   @map("quickbooks_sync_status") // "pending", "synced", "error"
+  quickbooksSyncedAt   DateTime? @map("quickbooks_synced_at")
+  createdAt            DateTime  @default(now()) @map("created_at")
+  updatedAt            DateTime  @updatedAt @map("updated_at")
 
   job            Job             @relation(fields: [jobId], references: [id], onDelete: Cascade)
   billingProfile BillingProfile? @relation(fields: [billingProfileId], references: [id], onDelete: SetNull)
@@ -282,20 +284,20 @@ model Invoice {
 }
 
 model BankAccount {
-  id                String   @id @default(cuid())
-  plaidItemId       String?  @unique @map("plaid_item_id") // Plaid item ID
-  plaidAccountId   String?  @unique @map("plaid_account_id") // Plaid account ID
-  name              String   // Account name/nickname
-  institutionName  String?  @map("institution_name") // Bank name
-  accountType       String?  @map("account_type") // "checking", "savings", etc.
-  accountSubtype   String?  @map("account_subtype") // "checking", "savings", etc.
-  mask              String?  // Last 4 digits
-  isActive          Boolean  @default(true) @map("is_active")
-  lastSyncedAt      DateTime? @map("last_synced_at")
-  createdAt         DateTime @default(now()) @map("created_at")
-  updatedAt         DateTime @updatedAt @map("updated_at")
+  id              String    @id @default(cuid())
+  plaidItemId     String?   @unique @map("plaid_item_id") // Plaid item ID
+  plaidAccountId  String?   @unique @map("plaid_account_id") // Plaid account ID
+  name            String // Account name/nickname
+  institutionName String?   @map("institution_name") // Bank name
+  accountType     String?   @map("account_type") // "checking", "savings", etc.
+  accountSubtype  String?   @map("account_subtype") // "checking", "savings", etc.
+  mask            String? // Last 4 digits
+  isActive        Boolean   @default(true) @map("is_active")
+  lastSyncedAt    DateTime? @map("last_synced_at")
+  createdAt       DateTime  @default(now()) @map("created_at")
+  updatedAt       DateTime  @updatedAt @map("updated_at")
 
-  transactions      BankTransaction[]
+  transactions BankTransaction[]
 
   @@map("bank_accounts")
 }
@@ -308,7 +310,7 @@ model BankTransaction {
   type                     String // "credit", "debit"
   postedAt                 DateTime @map("posted_at")
   description              String?  @db.Text
-  category                 String?  // Transaction category
+  category                 String? // Transaction category
   merchantName             String?  @map("merchant_name")
   matchedInvoiceId         String?  @map("matched_invoice_id")
   matchedSupplierInvoiceId String?  @map("matched_supplier_invoice_id")
@@ -316,7 +318,7 @@ model BankTransaction {
   createdAt                DateTime @default(now()) @map("created_at")
   updatedAt                DateTime @updatedAt @map("updated_at")
 
-  account                  BankAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  account BankAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
 
   @@map("bank_transactions")
 }
@@ -345,29 +347,29 @@ model ComplianceItem {
 // ============================================
 
 model Email {
-  id                String   @id @default(cuid())
-  to                String   // Recipient email address
-  toName            String?  @map("to_name") // Recipient name
-  from              String   // Sender email address
-  fromName          String?  @map("from_name") // Sender name
-  subject           String
-  bodyHtml          String?  @db.Text @map("body_html")
-  bodyText          String?  @db.Text @map("body_text")
-  templateType      String?  @map("template_type") // "quote", "invoice", "general", etc.
-  templateDataJson  Json?    @map("template_data_json") // Template variables
-  status            String   @default("draft") // "draft", "pending_approval", "approved", "sent", "failed", "bounced"
-  requiresApproval  Boolean  @default(true) @map("requires_approval")
-  approvedBy        String?  @map("approved_by")
-  approvedAt        DateTime? @map("approved_at")
-  sentAt            DateTime? @map("sent_at")
-  externalId        String?  @unique @map("external_id") // Email service message ID
-  errorMessage      String?  @db.Text @map("error_message")
-  relatedQuoteId    String?  @map("related_quote_id")
-  relatedInvoiceId  String?  @map("related_invoice_id")
-  relatedJobId      String?  @map("related_job_id")
-  attachmentsJson   Json?    @map("attachments_json") // Array of attachment URLs/IDs
-  createdAt         DateTime @default(now()) @map("created_at")
-  updatedAt         DateTime @updatedAt @map("updated_at")
+  id               String    @id @default(cuid())
+  to               String // Recipient email address
+  toName           String?   @map("to_name") // Recipient name
+  from             String // Sender email address
+  fromName         String?   @map("from_name") // Sender name
+  subject          String
+  bodyHtml         String?   @map("body_html") @db.Text
+  bodyText         String?   @map("body_text") @db.Text
+  templateType     String?   @map("template_type") // "quote", "invoice", "general", etc.
+  templateDataJson Json?     @map("template_data_json") // Template variables
+  status           String    @default("draft") // "draft", "pending_approval", "approved", "sent", "failed", "bounced"
+  requiresApproval Boolean   @default(true) @map("requires_approval")
+  approvedBy       String?   @map("approved_by")
+  approvedAt       DateTime? @map("approved_at")
+  sentAt           DateTime? @map("sent_at")
+  externalId       String?   @unique @map("external_id") // Email service message ID
+  errorMessage     String?   @map("error_message") @db.Text
+  relatedQuoteId   String?   @map("related_quote_id")
+  relatedInvoiceId String?   @map("related_invoice_id")
+  relatedJobId     String?   @map("related_job_id")
+  attachmentsJson  Json?     @map("attachments_json") // Array of attachment URLs/IDs
+  createdAt        DateTime  @default(now()) @map("created_at")
+  updatedAt        DateTime  @updatedAt @map("updated_at")
 
   @@map("emails")
 }
@@ -377,19 +379,19 @@ model Email {
 // ============================================
 
 model ApiKey {
-  id          String   @id @default(cuid())
-  key         String   @unique // Hashed API key
-  name        String   // Human-readable name for the key
-  userId      String?  @map("user_id") // Optional user ID for future user system
-  permissions Json?    // Permissions/scopes for the key
-  rateLimit   Int?     @map("rate_limit") // Custom rate limit (requests per minute)
+  id          String    @id @default(cuid())
+  key         String    @unique // Hashed API key
+  name        String // Human-readable name for the key
+  userId      String?   @map("user_id") // Optional user ID for future user system
+  permissions Json? // Permissions/scopes for the key
+  rateLimit   Int?      @map("rate_limit") // Custom rate limit (requests per minute)
   lastUsedAt  DateTime? @map("last_used_at")
   expiresAt   DateTime? @map("expires_at")
-  isActive    Boolean  @default(true) @map("is_active")
-  createdAt   DateTime @default(now()) @map("created_at")
-  updatedAt   DateTime @updatedAt @map("updated_at")
+  isActive    Boolean   @default(true) @map("is_active")
+  createdAt   DateTime  @default(now()) @map("created_at")
+  updatedAt   DateTime  @updatedAt @map("updated_at")
 
-  user        User?    // Relation to User
+  user User? // Relation to User
 
   @@map("api_keys")
 }
@@ -399,19 +401,42 @@ model ApiKey {
 // ============================================
 
 model User {
-  id          String   @id @default(cuid())
-  email       String   @unique
-  name        String
-  phone       String?
-  role        String   @default("staff") // "admin" or "staff"
-  passwordHash String? @map("password_hash") // For future password auth
-  apiKeyId    String?  @unique @map("api_key_id") // Link to API key
-  isActive    Boolean  @default(true) @map("is_active")
-  lastLoginAt DateTime? @map("last_login_at")
-  createdAt   DateTime @default(now()) @map("created_at")
-  updatedAt   DateTime @updatedAt @map("updated_at")
+  id           String    @id @default(cuid())
+  email        String    @unique
+  name         String
+  phone        String?
+  role         String    @default("staff") // "admin" or "staff"
+  passwordHash String?   @map("password_hash") // For future password auth
+  apiKeyId     String?   @unique @map("api_key_id") // Link to API key
+  isActive     Boolean   @default(true) @map("is_active")
+  lastLoginAt  DateTime? @map("last_login_at")
 
-  apiKey      ApiKey?  @relation(fields: [apiKeyId], references: [id])
+  // Employee-specific fields
+  employeeId            String?   @unique @map("employee_id") // Employee ID/number
+  hireDate              DateTime? @map("hire_date")
+  terminationDate       DateTime? @map("termination_date")
+  hourlyRate            Decimal?  @map("hourly_rate") @db.Decimal(10, 2)
+  salary                Decimal?  @db.Decimal(10, 2)
+  payType               String?   @map("pay_type") // "hourly", "salary"
+  addressLine1          String?   @map("address_line1")
+  addressLine2          String?   @map("address_line2")
+  city                  String?
+  state                 String?
+  postalCode            String?   @map("postal_code")
+  emergencyContactName  String?   @map("emergency_contact_name")
+  emergencyContactPhone String?   @map("emergency_contact_phone")
+  quickbooksEmployeeId  String?   @unique @map("quickbooks_employee_id")
+  quickbooksSyncStatus  String?   @map("quickbooks_sync_status") // "pending", "synced", "error"
+  quickbooksSyncedAt    DateTime? @map("quickbooks_synced_at")
+  payrollJson           Json?     @map("payroll_json") // Additional payroll data
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  apiKey         ApiKey?           @relation(fields: [apiKeyId], references: [id])
+  licenses       EmployeeLicense[]
+  timeCards      TimeCard[]
+  jobAssignments JobAssignment[]
 
   @@map("users")
 }
@@ -421,20 +446,83 @@ model User {
 // ============================================
 
 model JobFile {
-  id          String   @id @default(cuid())
-  jobId       String   @map("job_id")
-  fileName    String   @map("file_name")
-  originalName String  @map("original_name")
-  mimeType    String   @map("mime_type")
-  fileSize    Int      @map("file_size") // Size in bytes
-  filePath    String   @map("file_path") @db.Text // Path on server filesystem
-  uploadedBy  String?  @map("uploaded_by") // "customer" or user ID for staff/admin
-  uploadedVia String?  @map("uploaded_via") // "intake_form", "mobile_app", "web"
-  description String?  @db.Text
-  createdAt   DateTime @default(now()) @map("created_at")
-  updatedAt   DateTime @updatedAt @map("updated_at")
+  id           String   @id @default(cuid())
+  jobId        String   @map("job_id")
+  fileName     String   @map("file_name")
+  originalName String   @map("original_name")
+  mimeType     String   @map("mime_type")
+  fileSize     Int      @map("file_size") // Size in bytes
+  filePath     String   @map("file_path") @db.Text // Path on server filesystem
+  uploadedBy   String?  @map("uploaded_by") // "customer" or user ID for staff/admin
+  uploadedVia  String?  @map("uploaded_via") // "intake_form", "mobile_app", "web"
+  description  String?  @db.Text
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
 
   job Job @relation(fields: [jobId], references: [id], onDelete: Cascade)
 
   @@map("job_files")
+}
+
+// ============================================
+// Employee Management
+// ============================================
+
+model EmployeeLicense {
+  id             String    @id @default(cuid())
+  userId         String    @map("user_id")
+  licenseType    String    @map("license_type") // "driver", "contractor", "professional", etc.
+  licenseNumber  String    @map("license_number")
+  issuingState   String?   @map("issuing_state")
+  issueDate      DateTime? @map("issue_date")
+  expirationDate DateTime  @map("expiration_date")
+  isActive       Boolean   @default(true) @map("is_active")
+  documentUrl    String?   @map("document_url") @db.Text
+  notes          String?   @db.Text
+  createdAt      DateTime  @default(now()) @map("created_at")
+  updatedAt      DateTime  @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("employee_licenses")
+}
+
+model TimeCard {
+  id           String    @id @default(cuid())
+  userId       String    @map("user_id")
+  jobId        String?   @map("job_id")
+  clockInAt    DateTime  @map("clock_in_at")
+  clockOutAt   DateTime? @map("clock_out_at")
+  breakMinutes Int       @default(0) @map("break_minutes") // Break time in minutes
+  totalMinutes Int?      @map("total_minutes") // Calculated total minutes worked
+  hourlyRate   Decimal?  @map("hourly_rate") @db.Decimal(10, 2) // Rate at time of work
+  notes        String?   @db.Text
+  isApproved   Boolean   @default(false) @map("is_approved")
+  approvedBy   String?   @map("approved_by")
+  approvedAt   DateTime? @map("approved_at")
+  createdAt    DateTime  @default(now()) @map("created_at")
+  updatedAt    DateTime  @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  job  Job? @relation(fields: [jobId], references: [id], onDelete: SetNull)
+
+  @@map("time_cards")
+}
+
+model JobAssignment {
+  id         String   @id @default(cuid())
+  jobId      String   @map("job_id")
+  userId     String   @map("user_id")
+  assignedAt DateTime @default(now()) @map("assigned_at")
+  assignedBy String?  @map("assigned_by") // User ID who made the assignment
+  role       String? // "lead", "helper", "supervisor", etc.
+  notes      String?  @db.Text
+  createdAt  DateTime @default(now()) @map("created_at")
+  updatedAt  DateTime @updatedAt @map("updated_at")
+
+  job  Job  @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([jobId, userId])
+  @@map("job_assignments")
 }

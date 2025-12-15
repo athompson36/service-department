@@ -13,6 +13,7 @@ import {
   RefreshControl,
   ActivityIndicator,
   Alert,
+  TextInput,
 } from 'react-native';
 import { useRoute, useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -28,9 +29,12 @@ export default function BillingProfilesScreen() {
   const { customerId } = (route.params as { customerId?: string }) || {};
 
   const [billingProfiles, setBillingProfiles] = useState<BillingProfile[]>([]);
+  const [filteredProfiles, setFilteredProfiles] = useState<BillingProfile[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [customerName, setCustomerName] = useState<string>('');
+  const [searchQuery, setSearchQuery] = useState<string>('');
+  const [sortBy, setSortBy] = useState<'default' | 'name' | 'customer' | 'date'>('default');
 
   useEffect(() => {
     loadBillingProfiles();
@@ -45,6 +49,7 @@ export default function BillingProfilesScreen() {
         ? await billingProfileService.getCustomerBillingProfiles(customerId)
         : await billingProfileService.getBillingProfiles();
       setBillingProfiles(data);
+      applyFiltersAndSort(data);
     } catch (error: any) {
       Alert.alert('Error', error.response?.data?.error?.message || 'Failed to load billing profiles');
     } finally {
@@ -52,6 +57,51 @@ export default function BillingProfilesScreen() {
       setRefreshing(false);
     }
   }, [customerId]);
+
+  const applyFiltersAndSort = useCallback((profiles: BillingProfile[]) => {
+    let filtered = [...profiles];
+
+    // Apply search filter
+    if (searchQuery.trim()) {
+      const query = searchQuery.toLowerCase();
+      filtered = filtered.filter(profile => 
+        profile.billingName.toLowerCase().includes(query) ||
+        profile.label?.toLowerCase().includes(query) ||
+        profile.billingEmail?.toLowerCase().includes(query) ||
+        profile.billingPhone?.includes(query) ||
+        profile.billingAddressLine1.toLowerCase().includes(query) ||
+        profile.city.toLowerCase().includes(query) ||
+        profile.state.toLowerCase().includes(query) ||
+        profile.customer?.name.toLowerCase().includes(query)
+      );
+    }
+
+    // Apply sorting
+    filtered.sort((a, b) => {
+      if (sortBy === 'default') {
+        // Default: isDefault first, then by creation date
+        if (a.isDefault !== b.isDefault) {
+          return a.isDefault ? -1 : 1;
+        }
+        return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+      } else if (sortBy === 'name') {
+        return a.billingName.localeCompare(b.billingName);
+      } else if (sortBy === 'customer') {
+        const aName = a.customer?.name || '';
+        const bName = b.customer?.name || '';
+        return aName.localeCompare(bName);
+      } else if (sortBy === 'date') {
+        return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+      }
+      return 0;
+    });
+
+    setFilteredProfiles(filtered);
+  }, [searchQuery, sortBy]);
+
+  useEffect(() => {
+    applyFiltersAndSort(billingProfiles);
+  }, [searchQuery, sortBy, billingProfiles, applyFiltersAndSort]);
 
   const loadCustomerName = async () => {
     if (!customerId) return;
@@ -147,14 +197,63 @@ export default function BillingProfilesScreen() {
         </View>
       )}
 
+      {!customerId && (
+        <View style={styles.filtersContainer}>
+          <TextInput
+            style={styles.searchInput}
+            placeholder="Search billing profiles..."
+            value={searchQuery}
+            onChangeText={setSearchQuery}
+            placeholderTextColor="#999"
+          />
+          <View style={styles.sortButtons}>
+            <Text style={styles.sortLabel}>Sort:</Text>
+            <TouchableOpacity
+              style={[styles.sortButton, sortBy === 'default' && styles.sortButtonActive]}
+              onPress={() => setSortBy('default')}
+            >
+              <Text style={[styles.sortButtonText, sortBy === 'default' && styles.sortButtonTextActive]}>
+                Default
+              </Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={[styles.sortButton, sortBy === 'name' && styles.sortButtonActive]}
+              onPress={() => setSortBy('name')}
+            >
+              <Text style={[styles.sortButtonText, sortBy === 'name' && styles.sortButtonTextActive]}>
+                Name
+              </Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={[styles.sortButton, sortBy === 'customer' && styles.sortButtonActive]}
+              onPress={() => setSortBy('customer')}
+            >
+              <Text style={[styles.sortButtonText, sortBy === 'customer' && styles.sortButtonTextActive]}>
+                Customer
+              </Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={[styles.sortButton, sortBy === 'date' && styles.sortButtonActive]}
+              onPress={() => setSortBy('date')}
+            >
+              <Text style={[styles.sortButtonText, sortBy === 'date' && styles.sortButtonTextActive]}>
+                Date
+              </Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      )}
+
       <FlatList
-        data={billingProfiles}
+        data={filteredProfiles}
         renderItem={renderBillingProfile}
         keyExtractor={(item) => item.id}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
         ListEmptyComponent={
           <View style={styles.empty}>
-            <Text style={styles.emptyText}>No billing profiles found</Text>
+            <Text style={styles.emptyText}>
+              {searchQuery ? 'No billing profiles match your search' : 'No billing profiles found'}
+            </Text>
             {customerId && (
               <TouchableOpacity
                 style={styles.createButton}
@@ -165,7 +264,16 @@ export default function BillingProfilesScreen() {
             )}
           </View>
         }
-        contentContainerStyle={billingProfiles.length === 0 ? styles.emptyContainer : undefined}
+        contentContainerStyle={filteredProfiles.length === 0 ? styles.emptyContainer : undefined}
+        ListHeaderComponent={
+          filteredProfiles.length > 0 && billingProfiles.length !== filteredProfiles.length ? (
+            <View style={styles.resultsHeader}>
+              <Text style={styles.resultsText}>
+                Showing {filteredProfiles.length} of {billingProfiles.length} profiles
+              </Text>
+            </View>
+          ) : null
+        }
       />
 
       {customerId && (
@@ -316,6 +424,61 @@ const styles = StyleSheet.create({
     color: '#fff',
     fontSize: 28,
     fontWeight: '300',
+  },
+  filtersContainer: {
+    backgroundColor: '#fff',
+    padding: 16,
+    borderBottomWidth: 1,
+    borderBottomColor: '#e0e0e0',
+  },
+  searchInput: {
+    backgroundColor: '#f5f5f5',
+    borderRadius: 8,
+    padding: 12,
+    fontSize: 16,
+    marginBottom: 12,
+    borderWidth: 1,
+    borderColor: '#e0e0e0',
+  },
+  sortButtons: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  sortLabel: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#666',
+    marginRight: 8,
+  },
+  sortButton: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 16,
+    backgroundColor: '#f0f0f0',
+  },
+  sortButtonActive: {
+    backgroundColor: '#007AFF',
+  },
+  sortButtonText: {
+    fontSize: 12,
+    color: '#666',
+    fontWeight: '500',
+  },
+  sortButtonTextActive: {
+    color: '#fff',
+  },
+  resultsHeader: {
+    padding: 12,
+    backgroundColor: '#f9f9f9',
+    borderBottomWidth: 1,
+    borderBottomColor: '#e0e0e0',
+  },
+  resultsText: {
+    fontSize: 14,
+    color: '#666',
+    textAlign: 'center',
   },
 });
 

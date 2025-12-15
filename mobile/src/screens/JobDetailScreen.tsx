@@ -22,6 +22,9 @@ import { jobService } from '../services/jobService';
 import { fileService, JobFile } from '../services/fileService';
 import { Job } from '../types';
 import { useAuth } from '../context/AuthContext';
+import { checkJobBillingEmail } from '../utils/billingValidation';
+import VoiceRecording from '../components/VoiceRecording';
+import PhotoUploadWithAnalysis from '../components/PhotoUploadWithAnalysis';
 import * as WebBrowser from 'expo-web-browser';
 import * as ImagePicker from 'expo-image-picker';
 import * as DocumentPicker from 'expo-document-picker';
@@ -265,12 +268,37 @@ export default function JobDetailScreen() {
         {job.contactEmail && <Text style={styles.text}>Email: {job.contactEmail}</Text>}
       </View>
 
-      {job.notes && (
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Notes</Text>
+      <View style={styles.section}>
+        <Text style={styles.sectionTitle}>Notes</Text>
+        {job.notes ? (
           <Text style={styles.text}>{job.notes}</Text>
-        </View>
-      )}
+        ) : (
+          <Text style={styles.emptyText}>No notes yet</Text>
+        )}
+        
+        {(isAdmin || isStaff) && (
+          <View style={styles.voiceRecordingContainer}>
+            <VoiceRecording
+              placeholder="Record voice notes for this job..."
+              onTranscriptionComplete={async (transcription) => {
+                if (transcription.trim()) {
+                  try {
+                    const updatedNotes = job.notes
+                      ? `${job.notes}\n\n[Voice Note - ${new Date().toLocaleString()}]\n${transcription}`
+                      : `[Voice Note - ${new Date().toLocaleString()}]\n${transcription}`;
+                    
+                    await jobService.updateJob(job.id, { notes: updatedNotes });
+                    await loadJob();
+                    Alert.alert('Success', 'Voice note added to job notes');
+                  } catch (error: any) {
+                    Alert.alert('Error', error.response?.data?.error?.message || 'Failed to save voice note');
+                  }
+                }
+              }}
+            />
+          </View>
+        )}
+      </View>
 
       <View style={styles.section}>
         <Text style={styles.sectionTitle}>Job Information</Text>
@@ -314,6 +342,39 @@ export default function JobDetailScreen() {
             </View>
           )}
         </View>
+
+        {(isAdmin || isStaff) && (
+          <View style={styles.aiPhotoSection}>
+            <Text style={styles.aiPhotoTitle}>🤖 AI Photo Analysis</Text>
+            <Text style={styles.aiPhotoSubtitle}>
+              Upload job site photos to automatically detect materials and work scope
+            </Text>
+            <PhotoUploadWithAnalysis
+              onAnalysisComplete={(result) => {
+                Alert.alert(
+                  'Analysis Complete',
+                  `Detected ${result.materials.length} materials and ${result.observations.length} observations. Check the analysis results for details.`
+                );
+              }}
+              onMaterialsDetected={async (materials) => {
+                Alert.alert(
+                  'Materials Detected',
+                  `Would you like to add ${materials.length} detected materials to this job?`,
+                  [
+                    { text: 'Cancel', style: 'cancel' },
+                    {
+                      text: 'Add Materials',
+                      onPress: () => {
+                        // Navigate to materials screen or show add materials UI
+                        navigation.navigate('JobMaterials', { jobId: job.id });
+                      },
+                    },
+                  ]
+                );
+              }}
+            />
+          </View>
+        )}
         {uploadingFiles && (
           <View style={styles.uploadingIndicator}>
             <ActivityIndicator size="small" color="#007AFF" />
@@ -423,6 +484,25 @@ export default function JobDetailScreen() {
           <TouchableOpacity
             style={[styles.actionButton, styles.generateInvoiceButton]}
             onPress={async () => {
+              // Check billing email first
+              const billingCheck = await checkJobBillingEmail(job);
+              if (!billingCheck.hasEmail) {
+                Alert.alert(
+                  'Billing Email Required',
+                  billingCheck.message || 'A billing email is required to generate invoices. Please add a billing email to the customer\'s billing profile.',
+                  [
+                    { text: 'Cancel', style: 'cancel' },
+                    {
+                      text: 'Go to Billing Profiles',
+                      onPress: () => {
+                        navigation.navigate('BillingProfiles', { customerId: job.customerId });
+                      },
+                    },
+                  ]
+                );
+                return;
+              }
+
               try {
                 const { invoiceService } = await import('../services/invoiceService');
                 const invoice = await invoiceService.generateInvoice(job.id);
@@ -633,6 +713,36 @@ const styles = StyleSheet.create({
   errorText: {
     fontSize: 16,
     color: '#FF3B30',
+  },
+  emptyText: {
+    fontSize: 14,
+    color: '#999',
+    fontStyle: 'italic',
+  },
+  voiceRecordingContainer: {
+    marginTop: 16,
+    padding: 12,
+    backgroundColor: '#f9f9f9',
+    borderRadius: 8,
+  },
+  aiPhotoSection: {
+    marginTop: 16,
+    padding: 16,
+    backgroundColor: '#f0f7ff',
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: '#007AFF',
+  },
+  aiPhotoTitle: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#333',
+    marginBottom: 4,
+  },
+  aiPhotoSubtitle: {
+    fontSize: 14,
+    color: '#666',
+    marginBottom: 12,
   },
   materialsButton: {
     backgroundColor: '#5856D6',

@@ -408,3 +408,156 @@ export async function syncInvoicePaymentFromQuickBooks(invoiceId: string): Promi
   });
 }
 
+/**
+ * Import employees from QuickBooks
+ * Fetches all employees from QuickBooks and creates/updates them in the database
+ */
+export async function importEmployeesFromQuickBooks(): Promise<{
+  imported: number;
+  updated: number;
+  failed: number;
+  results: Array<{
+    quickbooksId: string;
+    name: string;
+    email?: string;
+    status: 'created' | 'updated' | 'failed';
+    error?: string;
+  }>;
+}> {
+  const client = getQBClient();
+
+  return new Promise((resolve, reject) => {
+    // Query all employees from QuickBooks
+    client.findEmployees({}, async (error: any, employees: any) => {
+      if (error) {
+        reject(new Error(`Failed to fetch employees from QuickBooks: ${error.message || error}`));
+        return;
+      }
+
+      const qbEmployees = employees.QueryResponse?.Employee || [];
+      const results: Array<{
+        quickbooksId: string;
+        name: string;
+        email?: string;
+        status: 'created' | 'updated' | 'failed';
+        error?: string;
+      }> = [];
+
+      let imported = 0;
+      let updated = 0;
+      let failed = 0;
+
+      // Process each employee
+      for (const qbEmployee of qbEmployees) {
+        try {
+          const employeeData: any = {
+            name: qbEmployee.DisplayName || qbEmployee.GivenName + ' ' + (qbEmployee.FamilyName || ''),
+            email: qbEmployee.PrimaryEmailAddr?.Address || `${qbEmployee.Id}@quickbooks.imported`,
+            phone: qbEmployee.PrimaryPhone?.FreeFormNumber || null,
+            role: 'staff',
+            quickbooksEmployeeId: qbEmployee.Id,
+            quickbooksSyncStatus: 'synced',
+            quickbooksSyncedAt: new Date(),
+            isActive: qbEmployee.Active !== false,
+          };
+
+          // Extract payroll information if available
+          if (qbEmployee.EmployeeNumber) {
+            employeeData.employeeId = qbEmployee.EmployeeNumber;
+          }
+
+          // Check if employee already exists by QuickBooks ID
+          const existing = await prisma.user.findUnique({
+            where: { quickbooksEmployeeId: qbEmployee.Id },
+          });
+
+          if (existing) {
+            // Update existing employee
+            await prisma.user.update({
+              where: { id: existing.id },
+              data: employeeData,
+            });
+            updated++;
+            results.push({
+              quickbooksId: qbEmployee.Id,
+              name: employeeData.name,
+              email: employeeData.email,
+              status: 'updated',
+            });
+          } else {
+            // Check if employee exists by email
+            const existingByEmail = await prisma.user.findUnique({
+              where: { email: employeeData.email },
+            });
+
+            if (existingByEmail) {
+              // Update existing employee with QuickBooks ID
+              await prisma.user.update({
+                where: { id: existingByEmail.id },
+                data: {
+                  quickbooksEmployeeId: qbEmployee.Id,
+                  quickbooksSyncStatus: 'synced',
+                  quickbooksSyncedAt: new Date(),
+                },
+              });
+              updated++;
+              results.push({
+                quickbooksId: qbEmployee.Id,
+                name: employeeData.name,
+                email: employeeData.email,
+                status: 'updated',
+              });
+            } else {
+              // Create new employee with API key
+              const authModule = await import('../middleware/auth');
+              const apiKey = await authModule.generateApiKey();
+              const hashedKey = await authModule.hashApiKey(apiKey);
+
+              // Create API key record
+              const keyRecord = await prisma.apiKey.create({
+                data: {
+                  key: hashedKey,
+                  name: `${employeeData.name}'s API Key (QuickBooks Import)`,
+                  rateLimit: 1000,
+                  isActive: true,
+                },
+              });
+
+              // Create employee
+              await prisma.user.create({
+                data: {
+                  ...employeeData,
+                  apiKeyId: keyRecord.id,
+                },
+              });
+              imported++;
+              results.push({
+                quickbooksId: qbEmployee.Id,
+                name: employeeData.name,
+                email: employeeData.email,
+                status: 'created',
+              });
+            }
+          }
+        } catch (err: any) {
+          failed++;
+          results.push({
+            quickbooksId: qbEmployee.Id || 'unknown',
+            name: qbEmployee.DisplayName || 'Unknown',
+            email: qbEmployee.PrimaryEmailAddr?.Address,
+            status: 'failed',
+            error: err.message || 'Unknown error',
+          });
+        }
+      }
+
+      resolve({
+        imported,
+        updated,
+        failed,
+        results,
+      });
+    });
+  });
+}
+

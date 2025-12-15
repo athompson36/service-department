@@ -33,17 +33,19 @@ export default function PurchaseOrderDetailScreen() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [actionLoading, setActionLoading] = useState(false);
-  const [materials, setMaterials] = useState<any[]>([]);
 
   useEffect(() => {
     loadPurchaseOrder();
-    loadMaterials();
   }, [poId]);
 
   const loadPurchaseOrder = async () => {
     try {
       const data = await purchaseOrdersService.getPurchaseOrder(poId);
       setPO(data);
+      // Materials are included in the PO response as jobMaterials
+      if (data.jobMaterials) {
+        setMaterials(data.jobMaterials);
+      }
     } catch (error: any) {
       Alert.alert('Error', error.response?.data?.error?.message || 'Failed to load purchase order');
       navigation.goBack();
@@ -53,19 +55,9 @@ export default function PurchaseOrderDetailScreen() {
     }
   };
 
-  const loadMaterials = async () => {
-    try {
-      const data = await purchaseOrdersService.getPurchaseOrderMaterials(poId);
-      setMaterials(data);
-    } catch (error: any) {
-      console.error('Failed to load materials:', error);
-    }
-  };
-
   const onRefresh = () => {
     setRefreshing(true);
     loadPurchaseOrder();
-    loadMaterials();
   };
 
   const handleIssue = async () => {
@@ -212,6 +204,25 @@ export default function PurchaseOrderDetailScreen() {
     return labels[status] || status;
   };
 
+  const getInvoiceStatusColor = (status: string): string => {
+    const colors: Record<string, string> = {
+      unpaid: '#FF9500',
+      scheduled: '#007AFF',
+      paid: '#34C759',
+    };
+    return colors[status] || '#8E8E93';
+  };
+
+  const getInvoiceStatusLabel = (status: string): string => {
+    const labels: Record<string, string> = {
+      unpaid: 'Unpaid',
+      scheduled: 'Scheduled',
+      paid: 'Paid',
+    };
+    return labels[status] || status;
+  };
+
+  const canEdit = po.status === 'draft' && (isAdmin || isStaff);
   const canIssue = po.status === 'draft' && (isAdmin || isStaff);
   const canReceive = po.status === 'issued' && (isAdmin || isStaff);
   const canCancel = (po.status === 'draft' || po.status === 'issued') && (isAdmin || isStaff);
@@ -266,27 +277,59 @@ export default function PurchaseOrderDetailScreen() {
 
       {materials.length > 0 && (
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Line Items ({materials.length})</Text>
-          {materials.map((material, index) => (
-            <View key={material.id || index} style={styles.lineItem}>
-              <View style={styles.lineItemHeader}>
-                <Text style={styles.lineItemDescription}>
-                  {material.part?.name || material.part?.description || 'Unknown Part'}
-                </Text>
-                <Text style={styles.lineItemTotal}>
-                  ${((material.quantity || 0) * (material.unitCost || 0)).toFixed(2)}
-                </Text>
+          <View style={styles.sectionHeader}>
+            <Text style={styles.sectionTitle}>Line Items ({materials.length})</Text>
+            {po.totalCost && (
+              <Text style={styles.sectionTotal}>Total: ${po.totalCost.toFixed(2)}</Text>
+            )}
+          </View>
+          {materials.map((material, index) => {
+            const quantity = material.quantity || 0;
+            const unitCost = material.unitCost || material.unitPrice || 0;
+            const lineTotal = quantity * unitCost;
+            
+            return (
+              <View key={material.id || index} style={styles.lineItem}>
+                <View style={styles.lineItemHeader}>
+                  <View style={styles.lineItemInfo}>
+                    <Text style={styles.lineItemDescription}>
+                      {material.part?.name || material.part?.description || 'Unknown Part'}
+                    </Text>
+                    {material.part?.partNumber && (
+                      <Text style={styles.lineItemPartNumber}>
+                        Part #: {material.part.partNumber}
+                      </Text>
+                    )}
+                  </View>
+                  <Text style={styles.lineItemTotal}>
+                    ${lineTotal.toFixed(2)}
+                  </Text>
+                </View>
+                <View style={styles.lineItemDetails}>
+                  <Text style={styles.lineItemDetail}>
+                    Qty: {quantity} {material.unit || material.part?.defaultUnit || 'ea'} × ${unitCost.toFixed(2)}
+                  </Text>
+                  {material.source && (
+                    <Text style={styles.lineItemSource}>
+                      Source: {material.source}
+                    </Text>
+                  )}
+                  {material.notes && (
+                    <Text style={styles.lineItemNotes}>{material.notes}</Text>
+                  )}
+                  {material.job && (
+                    <TouchableOpacity
+                      onPress={() => navigation.navigate('JobDetail', { jobId: material.job.id })}
+                    >
+                      <Text style={styles.lineItemJobLink}>
+                        Job: {material.job.jobNumber || 'View Job'} →
+                      </Text>
+                    </TouchableOpacity>
+                  )}
+                </View>
               </View>
-              <View style={styles.lineItemDetails}>
-                <Text style={styles.lineItemDetail}>
-                  Qty: {material.quantity || 0} × ${(material.unitCost || 0).toFixed(2)}
-                </Text>
-                {material.notes && (
-                  <Text style={styles.lineItemNotes}>{material.notes}</Text>
-                )}
-              </View>
-            </View>
-          ))}
+            );
+          })}
         </View>
       )}
 
@@ -304,20 +347,40 @@ export default function PurchaseOrderDetailScreen() {
 
       {po.supplierInvoices && po.supplierInvoices.length > 0 && (
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Related Supplier Invoices</Text>
+          <Text style={styles.sectionTitle}>Related Supplier Invoices ({po.supplierInvoices.length})</Text>
           {po.supplierInvoices.map((invoice: any) => (
-            <View key={invoice.id} style={styles.invoiceItem}>
-              <Text style={styles.invoiceNumber}>{invoice.invoiceNumber}</Text>
-              <Text style={styles.invoiceAmount}>${invoice.amount?.toFixed(2) || '0.00'}</Text>
-              <View style={[styles.invoiceStatusBadge, { backgroundColor: getStatusColor(invoice.status || 'unpaid') }]}>
-                <Text style={styles.invoiceStatusText}>{invoice.status || 'Unpaid'}</Text>
+            <TouchableOpacity
+              key={invoice.id}
+              style={styles.invoiceItem}
+              onPress={() => navigation.navigate('SupplierInvoiceDetail', { invoiceId: invoice.id })}
+            >
+              <View style={styles.invoiceItemContent}>
+                <Text style={styles.invoiceNumber}>{invoice.invoiceNumber}</Text>
+                <Text style={styles.invoiceAmount}>${invoice.amount?.toFixed(2) || '0.00'}</Text>
               </View>
-            </View>
+              <View style={[styles.invoiceStatusBadge, { backgroundColor: getInvoiceStatusColor(invoice.status || 'unpaid') }]}>
+                <Text style={styles.invoiceStatusText}>{getInvoiceStatusLabel(invoice.status || 'unpaid')}</Text>
+              </View>
+              {invoice.dueDate && (
+                <Text style={styles.invoiceDueDate}>
+                  Due: {new Date(invoice.dueDate).toLocaleDateString()}
+                </Text>
+              )}
+            </TouchableOpacity>
           ))}
         </View>
       )}
 
       <View style={styles.actions}>
+        {canEdit && (
+          <TouchableOpacity
+            style={[styles.actionButton, styles.editButton]}
+            onPress={() => navigation.navigate('CreatePurchaseOrder', { poId: po.id, supplierId: po.supplierId, jobId: po.jobId })}
+          >
+            <Text style={[styles.actionButtonText, styles.editButtonText]}>Edit Purchase Order</Text>
+          </TouchableOpacity>
+        )}
+
         {canIssue && (
           <TouchableOpacity
             style={[styles.actionButton, styles.issueButton]}
@@ -438,11 +501,21 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderColor: '#e0e0e0',
   },
+  sectionHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 16,
+  },
   sectionTitle: {
     fontSize: 18,
     fontWeight: '600',
     color: '#333',
-    marginBottom: 16,
+  },
+  sectionTotal: {
+    fontSize: 18,
+    fontWeight: 'bold',
+    color: '#007AFF',
   },
   infoRow: {
     flexDirection: 'row',
@@ -505,12 +578,39 @@ const styles = StyleSheet.create({
     marginTop: 4,
     fontStyle: 'italic',
   },
+  lineItemInfo: {
+    flex: 1,
+  },
+  lineItemPartNumber: {
+    fontSize: 12,
+    color: '#999',
+    marginTop: 2,
+  },
+  lineItemSource: {
+    fontSize: 12,
+    color: '#666',
+    marginTop: 4,
+  },
+  lineItemJobLink: {
+    fontSize: 12,
+    color: '#007AFF',
+    marginTop: 4,
+    fontWeight: '500',
+  },
   invoiceItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: 8,
+    paddingVertical: 12,
+    paddingHorizontal: 12,
     borderBottomWidth: 1,
     borderBottomColor: '#f0f0f0',
+    borderRadius: 8,
+    marginBottom: 8,
+    backgroundColor: '#f9f9f9',
+  },
+  invoiceItemContent: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 8,
   },
   invoiceNumber: {
     fontSize: 16,
@@ -533,6 +633,11 @@ const styles = StyleSheet.create({
     color: '#fff',
     fontSize: 12,
     fontWeight: '600',
+  },
+  invoiceDueDate: {
+    fontSize: 12,
+    color: '#666',
+    marginTop: 4,
   },
   actions: {
     padding: 20,
@@ -585,6 +690,14 @@ const styles = StyleSheet.create({
   },
   viewSupplierButtonText: {
     color: '#5856D6',
+  },
+  editButton: {
+    backgroundColor: '#fff',
+    borderWidth: 1,
+    borderColor: '#007AFF',
+  },
+  editButtonText: {
+    color: '#007AFF',
   },
   errorText: {
     fontSize: 16,

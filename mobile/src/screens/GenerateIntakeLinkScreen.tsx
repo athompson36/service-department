@@ -14,11 +14,14 @@ import {
   Alert,
   ActivityIndicator,
   Share,
+  Platform,
 } from 'react-native';
 import { useNavigation, useRoute } from '@react-navigation/native';
-import Clipboard from '@react-native-clipboard/clipboard';
+import * as Clipboard from 'expo-clipboard';
+import { Linking } from 'react-native';
 import { intakeService } from '../services/intakeService';
 import { customerService } from '../services/customerService';
+import { smsService } from '../services/smsService';
 import { Customer } from '../types';
 
 export default function GenerateIntakeLinkScreen() {
@@ -33,10 +36,22 @@ export default function GenerateIntakeLinkScreen() {
   const [phoneNumber, setPhoneNumber] = useState('');
   const [intakeLink, setIntakeLink] = useState<string | null>(null);
   const [smsText, setSmsText] = useState<string | null>(null);
+  const [sendingSMS, setSendingSMS] = useState(false);
+  const [smsConfigured, setSmsConfigured] = useState<boolean | null>(null);
 
   useEffect(() => {
     loadCustomers();
+    checkSMSStatus();
   }, []);
+
+  const checkSMSStatus = async () => {
+    try {
+      const status = await smsService.checkSMSStatus();
+      setSmsConfigured(status.configured);
+    } catch (error) {
+      setSmsConfigured(false);
+    }
+  };
 
   useEffect(() => {
     if (preSelectedCustomerId && customers.length > 0) {
@@ -78,6 +93,60 @@ export default function GenerateIntakeLinkScreen() {
     }
   };
 
+  const handleSendSMS = async () => {
+    if (!intakeLink || !smsText) {
+      Alert.alert('Error', 'Please generate an intake link first');
+      return;
+    }
+
+    if (!phoneNumber.trim()) {
+      Alert.alert('Error', 'Please enter a phone number');
+      return;
+    }
+
+    setSendingSMS(true);
+    try {
+      if (smsConfigured) {
+        // Send via backend API (Twilio)
+        await smsService.sendSMS({
+          phoneNumber: phoneNumber.trim(),
+          message: smsText,
+          customerId: selectedCustomer?.id,
+        });
+        Alert.alert('Success', 'SMS sent successfully via Twilio');
+      } else {
+        // Use native SMS app as fallback
+        const opened = await smsService.openNativeSMS(phoneNumber.trim(), smsText);
+        if (opened) {
+          Alert.alert('Success', 'Opened SMS app with pre-filled message');
+        } else {
+          Alert.alert('Note', 'SMS app opened. Please paste the message manually.');
+        }
+      }
+    } catch (error: any) {
+      // If backend SMS fails, fallback to native SMS
+      if (smsConfigured) {
+        Alert.alert(
+          'SMS Service Unavailable',
+          'Backend SMS service failed. Opening native SMS app instead.',
+          [
+            { text: 'Cancel', style: 'cancel' },
+            {
+              text: 'Open SMS App',
+              onPress: async () => {
+                await smsService.openNativeSMS(phoneNumber.trim(), smsText);
+              },
+            },
+          ]
+        );
+      } else {
+        Alert.alert('Error', error.response?.data?.error?.message || 'Failed to send SMS');
+      }
+    } finally {
+      setSendingSMS(false);
+    }
+  };
+
   const handleShareLink = async () => {
     if (!intakeLink) return;
 
@@ -91,9 +160,9 @@ export default function GenerateIntakeLinkScreen() {
     }
   };
 
-  const handleCopyLink = () => {
+  const handleCopyLink = async () => {
     if (!intakeLink) return;
-    Clipboard.setString(intakeLink);
+    await Clipboard.setStringAsync(intakeLink);
     Alert.alert('Link Copied', 'Intake link copied to clipboard');
   };
 
@@ -208,18 +277,39 @@ export default function GenerateIntakeLinkScreen() {
 
           <View style={styles.linkActions}>
             <TouchableOpacity
+              style={[styles.linkButton, styles.smsButton, sendingSMS && styles.linkButtonDisabled]}
+              onPress={handleSendSMS}
+              disabled={sendingSMS || !phoneNumber.trim()}
+            >
+              {sendingSMS ? (
+                <ActivityIndicator color="#fff" />
+              ) : (
+                <Text style={styles.linkButtonText}>
+                  {smsConfigured ? '📱 Send SMS (Twilio)' : '📱 Send SMS'}
+                </Text>
+              )}
+            </TouchableOpacity>
+            <TouchableOpacity
               style={[styles.linkButton, styles.shareButton]}
               onPress={handleShareLink}
             >
-              <Text style={styles.linkButtonText}>📤 Share Link</Text>
+              <Text style={styles.linkButtonText}>📤 Share</Text>
             </TouchableOpacity>
             <TouchableOpacity
               style={[styles.linkButton, styles.copyButton]}
               onPress={handleCopyLink}
             >
-              <Text style={styles.linkButtonText}>📋 Copy Link</Text>
+              <Text style={styles.linkButtonText}>📋 Copy</Text>
             </TouchableOpacity>
           </View>
+
+          {smsConfigured === false && (
+            <View style={styles.smsWarning}>
+              <Text style={styles.smsWarningText}>
+                ⚠️ Backend SMS (Twilio) not configured. Using native SMS app.
+              </Text>
+            </View>
+          )}
         </View>
       )}
     </ScrollView>
@@ -386,16 +476,25 @@ const styles = StyleSheet.create({
   },
   linkActions: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: 12,
   },
   linkButton: {
     flex: 1,
+    minWidth: 100,
     padding: 12,
     borderRadius: 8,
     alignItems: 'center',
+    justifyContent: 'center',
+  },
+  linkButtonDisabled: {
+    opacity: 0.6,
+  },
+  smsButton: {
+    backgroundColor: '#34C759',
   },
   shareButton: {
-    backgroundColor: '#34C759',
+    backgroundColor: '#5856D6',
   },
   copyButton: {
     backgroundColor: '#007AFF',
@@ -404,6 +503,19 @@ const styles = StyleSheet.create({
     color: '#fff',
     fontSize: 14,
     fontWeight: '600',
+  },
+  smsWarning: {
+    marginTop: 12,
+    padding: 12,
+    backgroundColor: '#FFF3CD',
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: '#FFC107',
+  },
+  smsWarningText: {
+    fontSize: 12,
+    color: '#856404',
+    textAlign: 'center',
   },
 });
 

@@ -24,8 +24,10 @@ import * as WebBrowser from 'expo-web-browser';
 type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
 import { invoiceService } from '../services/invoiceService';
 import { emailService, Email } from '../services/emailService';
-import { Invoice } from '../types';
+import { paymentService } from '../services/paymentService';
+import { Invoice, SupplierInvoice } from '../types';
 import { useAuth } from '../context/AuthContext';
+import EmailTemplateSelector, { EmailTemplate } from '../components/EmailTemplateSelector';
 
 export default function InvoiceDetailScreen() {
   const route = useRoute();
@@ -48,11 +50,22 @@ export default function InvoiceDetailScreen() {
   const [emailTo, setEmailTo] = useState('');
   const [emailSubject, setEmailSubject] = useState('');
   const [emailBody, setEmailBody] = useState('');
+  const [supplierInvoices, setSupplierInvoices] = useState<SupplierInvoice[]>([]);
+  const [loadingSupplierInvoices, setLoadingSupplierInvoices] = useState(false);
+  const [templateSelectorVisible, setTemplateSelectorVisible] = useState(false);
+  const [selectedTemplate, setSelectedTemplate] = useState<EmailTemplate | null>(null);
 
   useEffect(() => {
     loadInvoice();
     loadEmailDrafts();
   }, [invoiceId]);
+
+  useEffect(() => {
+    // Load supplier invoices if invoice is paid and has a job
+    if (invoice?.status === 'paid' && invoice.job?.id) {
+      loadSupplierInvoices();
+    }
+  }, [invoice]);
 
   const loadEmailDrafts = async () => {
     try {
@@ -78,6 +91,20 @@ export default function InvoiceDetailScreen() {
     } finally {
       setLoading(false);
       setRefreshing(false);
+    }
+  };
+
+  const loadSupplierInvoices = async () => {
+    if (!invoice?.job?.id) return;
+    try {
+      setLoadingSupplierInvoices(true);
+      const result = await paymentService.getJobSupplierInvoices(invoice.job.id);
+      setSupplierInvoices(result.data);
+    } catch (error: any) {
+      console.error('Failed to load supplier invoices:', error);
+      // Don't show error - this is optional info
+    } finally {
+      setLoadingSupplierInvoices(false);
     }
   };
 
@@ -172,9 +199,13 @@ export default function InvoiceDetailScreen() {
     setActionLoading(true);
     try {
       const documentUrl = await invoiceService.getInvoiceDocument(invoiceId, format);
-      await WebBrowser.openBrowserAsync(documentUrl);
+      // Navigate to in-app PDF viewer instead of opening in browser
+      navigation.navigate('PDFViewer', {
+        url: documentUrl,
+        title: `Invoice ${invoice?.invoiceNumber || invoiceId}`,
+      });
     } catch (error: any) {
-      Alert.alert('Error', error.response?.data?.error?.message || 'Failed to open document');
+      Alert.alert('Error', error.response?.data?.error?.message || 'Failed to load document');
     } finally {
       setActionLoading(false);
     }
@@ -208,14 +239,16 @@ export default function InvoiceDetailScreen() {
         setEmailModalVisible(true);
       } catch (error: any) {
         Alert.alert('Error', 'Failed to load email draft. Creating new draft...');
-        await createNewEmailDraft();
+        // Show template selector for new draft
+        setTemplateSelectorVisible(true);
       }
     } else {
-      await createNewEmailDraft();
+      // Show template selector first
+      setTemplateSelectorVisible(true);
     }
   };
 
-  const createNewEmailDraft = async () => {
+  const createNewEmailDraft = async (template?: EmailTemplate) => {
     if (!invoice) return;
     setCreatingEmail(true);
     try {
@@ -225,15 +258,30 @@ export default function InvoiceDetailScreen() {
       });
       setEmailDraft(draft);
       setEmailTo(draft.to);
-      setEmailSubject(draft.subject);
-      setEmailBody(draft.bodyText || draft.bodyHtml || '');
-      setEditingEmail(false);
+      
+      // If custom template selected, allow user to edit from scratch
+      if (template?.id === 'custom') {
+        setEmailSubject('');
+        setEmailBody('');
+        setEditingEmail(true);
+      } else {
+        setEmailSubject(draft.subject);
+        setEmailBody(draft.bodyText || draft.bodyHtml || '');
+        setEditingEmail(false);
+      }
+      
       setEmailModalVisible(true);
     } catch (error: any) {
       Alert.alert('Error', error.response?.data?.error?.message || 'Failed to create email draft');
     } finally {
       setCreatingEmail(false);
     }
+  };
+
+  const handleTemplateSelect = async (template: EmailTemplate) => {
+    setSelectedTemplate(template);
+    setTemplateSelectorVisible(false);
+    await createNewEmailDraft(template);
   };
 
   const handleUpdateEmailDraft = async () => {
@@ -390,6 +438,100 @@ export default function InvoiceDetailScreen() {
         {invoice.issuedAt && <Text style={styles.text}>Issued: {new Date(invoice.issuedAt).toLocaleString()}</Text>}
         {invoice.paidAt && <Text style={styles.text}>Paid: {new Date(invoice.paidAt).toLocaleString()}</Text>}
       </View>
+
+      {invoice.status === 'paid' && invoice.job?.id && (
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>Payment Scheduling</Text>
+          <View style={styles.paymentFlowInfo}>
+            <Text style={styles.paymentFlowText}>
+              ✅ Customer payment received
+            </Text>
+            <Text style={styles.paymentFlowSubtext}>
+              Supplier invoices for this job have been automatically scheduled for payment.
+            </Text>
+            {loadingSupplierInvoices ? (
+              <View style={styles.center}>
+                <ActivityIndicator size="small" color="#007AFF" style={{ marginTop: 16 }} />
+              </View>
+            ) : supplierInvoices.length > 0 ? (
+              <View style={styles.supplierInvoicesList}>
+                <Text style={styles.supplierInvoicesTitle}>
+                  Scheduled Supplier Invoices ({supplierInvoices.filter(si => si.status === 'scheduled').length}):
+                </Text>
+                {supplierInvoices
+                  .filter(si => si.status === 'scheduled' || si.status === 'unpaid')
+                  .map((supplierInvoice) => (
+                    <TouchableOpacity
+                      key={supplierInvoice.id}
+                      style={styles.supplierInvoiceItem}
+                      onPress={() => navigation.navigate('SupplierInvoiceDetail', { invoiceId: supplierInvoice.id })}
+                    >
+                      <View style={styles.supplierInvoiceHeader}>
+                        <Text style={styles.supplierInvoiceNumber}>
+                          {supplierInvoice.invoiceNumber}
+                        </Text>
+                        <View style={[
+                          styles.supplierInvoiceStatusBadge,
+                          { backgroundColor: supplierInvoice.status === 'scheduled' ? '#007AFF' : '#FF9500' }
+                        ]}>
+                          <Text style={styles.supplierInvoiceStatusText}>
+                            {supplierInvoice.status === 'scheduled' ? 'Scheduled' : 'Unpaid'}
+                          </Text>
+                        </View>
+                      </View>
+                      <Text style={styles.supplierInvoiceSupplier}>
+                        {supplierInvoice.supplier?.name || 'Unknown Supplier'}
+                      </Text>
+                      <Text style={styles.supplierInvoiceAmount}>
+                        ${supplierInvoice.amount.toFixed(2)}
+                      </Text>
+                      {supplierInvoice.po && (
+                        <Text style={styles.supplierInvoicePO}>
+                          PO: {supplierInvoice.po.poNumber}
+                        </Text>
+                      )}
+                    </TouchableOpacity>
+                  ))}
+                {supplierInvoices.filter(si => si.status === 'paid').length > 0 && (
+                  <View style={styles.paidSupplierInvoices}>
+                    <Text style={styles.paidSupplierInvoicesTitle}>
+                      Paid Supplier Invoices ({supplierInvoices.filter(si => si.status === 'paid').length}):
+                    </Text>
+                    {supplierInvoices
+                      .filter(si => si.status === 'paid')
+                      .map((supplierInvoice) => (
+                        <TouchableOpacity
+                          key={supplierInvoice.id}
+                          style={styles.supplierInvoiceItem}
+                          onPress={() => navigation.navigate('SupplierInvoiceDetail', { invoiceId: supplierInvoice.id })}
+                        >
+                          <View style={styles.supplierInvoiceHeader}>
+                            <Text style={styles.supplierInvoiceNumber}>
+                              {supplierInvoice.invoiceNumber}
+                            </Text>
+                            <View style={[styles.supplierInvoiceStatusBadge, { backgroundColor: '#34C759' }]}>
+                              <Text style={styles.supplierInvoiceStatusText}>Paid</Text>
+                            </View>
+                          </View>
+                          <Text style={styles.supplierInvoiceSupplier}>
+                            {supplierInvoice.supplier?.name || 'Unknown Supplier'}
+                          </Text>
+                          <Text style={styles.supplierInvoiceAmount}>
+                            ${supplierInvoice.amount.toFixed(2)}
+                          </Text>
+                        </TouchableOpacity>
+                      ))}
+                  </View>
+                )}
+              </View>
+            ) : (
+              <Text style={styles.noSupplierInvoicesText}>
+                No supplier invoices found for this job.
+              </Text>
+            )}
+          </View>
+        </View>
+      )}
 
       <View style={styles.actions}>
         {canApprove && (
@@ -668,6 +810,13 @@ export default function InvoiceDetailScreen() {
           </View>
         </View>
       </Modal>
+
+      <EmailTemplateSelector
+        visible={templateSelectorVisible}
+        templateType="invoice"
+        onSelectTemplate={handleTemplateSelect}
+        onClose={() => setTemplateSelectorVisible(false)}
+      />
     </ScrollView>
   );
 }
@@ -991,6 +1140,100 @@ const styles = StyleSheet.create({
   lineItemTotal: {
     fontWeight: '600',
     color: '#007AFF',
+  },
+  paymentFlowInfo: {
+    backgroundColor: '#E8F5E9',
+    padding: 16,
+    borderRadius: 8,
+    marginTop: 8,
+  },
+  paymentFlowText: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#2E7D32',
+    marginBottom: 8,
+  },
+  paymentFlowSubtext: {
+    fontSize: 14,
+    color: '#666',
+    marginBottom: 16,
+  },
+  supplierInvoicesList: {
+    marginTop: 12,
+  },
+  supplierInvoicesTitle: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#333',
+    marginBottom: 12,
+  },
+  supplierInvoiceItem: {
+    backgroundColor: '#fff',
+    padding: 12,
+    borderRadius: 8,
+    marginBottom: 8,
+    borderWidth: 1,
+    borderColor: '#e0e0e0',
+  },
+  supplierInvoiceHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 8,
+  },
+  supplierInvoiceNumber: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#333',
+  },
+  supplierInvoiceStatusBadge: {
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 12,
+  },
+  supplierInvoiceStatusText: {
+    color: '#fff',
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  supplierInvoiceSupplier: {
+    fontSize: 14,
+    color: '#666',
+    marginBottom: 4,
+  },
+  supplierInvoiceAmount: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#007AFF',
+    marginTop: 4,
+  },
+  supplierInvoicePO: {
+    fontSize: 12,
+    color: '#999',
+    marginTop: 4,
+  },
+  paidSupplierInvoices: {
+    marginTop: 16,
+    paddingTop: 16,
+    borderTopWidth: 1,
+    borderTopColor: '#e0e0e0',
+  },
+  paidSupplierInvoicesTitle: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#666',
+    marginBottom: 12,
+  },
+  noSupplierInvoicesText: {
+    fontSize: 14,
+    color: '#999',
+    textAlign: 'center',
+    marginTop: 16,
+    fontStyle: 'italic',
+  },
+  center: {
+    alignItems: 'center',
+    justifyContent: 'center',
   },
 });
 

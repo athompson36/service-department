@@ -1,11 +1,14 @@
 import { Router, Request, Response } from "express";
 import prisma from "../lib/prisma";
+import { authenticateApiKey, AuthenticatedRequest } from "../middleware/auth";
+import { requireAdmin } from "../middleware/authorization";
 import {
   initializeQuickBooksClient,
   isQuickBooksConfigured,
   exportInvoiceToQuickBooks,
   exportSupplierInvoiceToQuickBooks,
   syncInvoicePaymentFromQuickBooks,
+  importEmployeesFromQuickBooks,
 } from "../services/quickbooksService";
 import {
   syncChartOfAccounts,
@@ -361,6 +364,38 @@ quickbooksRouter.post("/batch-export", async (req: Request, res: Response) => {
       error: {
         code: "INTERNAL_ERROR",
         message: "Failed to batch export",
+      },
+    });
+  }
+});
+
+/**
+ * POST /api/quickbooks/employees/import
+ * Import employees from QuickBooks (Admin only)
+ */
+quickbooksRouter.post("/employees/import", authenticateApiKey, requireAdmin, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    if (!isQuickBooksConfigured()) {
+      return res.status(400).json({
+        error: {
+          code: "NOT_CONFIGURED",
+          message: "QuickBooks is not configured.",
+        },
+      });
+    }
+
+    const result = await importEmployeesFromQuickBooks();
+
+    res.json({
+      data: result,
+      message: `Import completed: ${result.imported} created, ${result.updated} updated, ${result.failed} failed`,
+    });
+  } catch (error: any) {
+    console.error("Error importing employees from QuickBooks:", error);
+    res.status(500).json({
+      error: {
+        code: "INTERNAL_ERROR",
+        message: error.message || "Failed to import employees from QuickBooks",
       },
     });
   }

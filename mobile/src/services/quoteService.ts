@@ -95,14 +95,14 @@ export const quoteService = {
   },
 
   /**
-   * Get quote document (HTML or PDF)
+   * Get quote document URL (HTML or PDF)
+   * Returns the API URL that can be used to view the document
    */
   async getQuoteDocument(id: string, format: 'html' | 'pdf' = 'pdf'): Promise<string> {
-    const response = await apiClient.get(`/quotes/${id}/document`, {
-      params: { format },
-      responseType: 'text',
-    });
-    return response.data;
+    // Return the API URL - the WebView will handle authentication via cookies/headers
+    const baseURL = apiClient.defaults.baseURL || '';
+    const url = `${baseURL}/quotes/${id}/document?format=${format}`;
+    return url;
   },
 };
 

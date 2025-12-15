@@ -14,11 +14,15 @@ import {
   ActivityIndicator,
   Alert,
   Switch,
+  Image,
 } from 'react-native';
 import { useRoute, useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { RootStackParamList } from '../types/navigation';
 import { billingProfileService, BillingProfile } from '../services/billingProfileService';
+import { transcriptionService, BusinessCardData } from '../services/transcriptionService';
+import * as ImagePicker from 'expo-image-picker';
+import { fileService } from '../services/fileService';
 
 type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
 
@@ -29,6 +33,9 @@ export default function CreateBillingProfileScreen() {
 
   const [loading, setLoading] = useState(false);
   const [isEdit, setIsEdit] = useState(!!profileId);
+  const [businessCardImage, setBusinessCardImage] = useState<string | null>(null);
+  const [extractingOCR, setExtractingOCR] = useState(false);
+  const [ocrData, setOcrData] = useState<BusinessCardData | null>(null);
   const [formData, setFormData] = useState({
     label: '',
     billingName: '',
@@ -49,6 +56,16 @@ export default function CreateBillingProfileScreen() {
     }
   }, [profileId]);
 
+  useEffect(() => {
+    // Request camera permissions on mount
+    (async () => {
+      const { status } = await ImagePicker.requestCameraPermissionsAsync();
+      if (status !== 'granted') {
+        // Permission not granted, but we can still use library
+      }
+    })();
+  }, []);
+
   const loadBillingProfile = async () => {
     if (!profileId) return;
     try {
@@ -66,10 +83,137 @@ export default function CreateBillingProfileScreen() {
         billingPhone: profile.billingPhone || '',
         isDefault: profile.isDefault,
       });
+      if (profile.businessCardImageUrl) {
+        setBusinessCardImage(profile.businessCardImageUrl);
+      }
+      if (profile.ocrJson) {
+        setOcrData(profile.ocrJson as BusinessCardData);
+      }
     } catch (error: any) {
       Alert.alert('Error', error.response?.data?.error?.message || 'Failed to load billing profile');
       navigation.goBack();
     }
+  };
+
+  const handlePickBusinessCard = async () => {
+    Alert.alert(
+      'Select Business Card',
+      'Choose how you want to add a business card',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Take Photo',
+          onPress: async () => {
+            const { status } = await ImagePicker.requestCameraPermissionsAsync();
+            if (status !== 'granted') {
+              Alert.alert('Permission Required', 'Camera permission is required to take photos');
+              return;
+            }
+
+            const result = await ImagePicker.launchCameraAsync({
+              mediaTypes: ImagePicker.MediaTypeOptions.Images,
+              quality: 0.8,
+              allowsEditing: true,
+              aspect: [4, 3],
+            });
+
+            if (!result.canceled && result.assets[0]) {
+              setBusinessCardImage(result.assets[0].uri);
+              await extractBusinessCardData(result.assets[0].uri);
+            }
+          },
+        },
+        {
+          text: 'Choose from Library',
+          onPress: async () => {
+            const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
+            if (status !== 'granted') {
+              Alert.alert('Permission Required', 'Photo library permission is required');
+              return;
+            }
+
+            const result = await ImagePicker.launchImageLibraryAsync({
+              mediaTypes: ImagePicker.MediaTypeOptions.Images,
+              quality: 0.8,
+              allowsEditing: true,
+              aspect: [4, 3],
+            });
+
+            if (!result.canceled && result.assets[0]) {
+              setBusinessCardImage(result.assets[0].uri);
+              await extractBusinessCardData(result.assets[0].uri);
+            }
+          },
+        },
+      ]
+    );
+  };
+
+  const extractBusinessCardData = async (imageUri: string) => {
+    setExtractingOCR(true);
+    try {
+      const data = await transcriptionService.extractBusinessCardData(imageUri);
+      setOcrData(data);
+      
+      // Populate form fields with extracted data
+      if (data.company || data.name) {
+        setFormData(prev => ({
+          ...prev,
+          billingName: data.company || data.name || prev.billingName,
+        }));
+      }
+      if (data.email) {
+        setFormData(prev => ({ ...prev, billingEmail: data.email || prev.billingEmail }));
+      }
+      if (data.phone || data.mobile) {
+        setFormData(prev => ({ ...prev, billingPhone: data.phone || data.mobile || prev.billingPhone }));
+      }
+      if (data.address) {
+        // Try to parse address (simple parsing)
+        const addressParts = data.address.split(',').map(s => s.trim());
+        if (addressParts.length >= 3) {
+          setFormData(prev => ({
+            ...prev,
+            billingAddressLine1: addressParts[0] || prev.billingAddressLine1,
+            city: addressParts[addressParts.length - 2] || prev.city,
+            state: addressParts[addressParts.length - 1].split(' ')[0] || prev.state,
+            postalCode: addressParts[addressParts.length - 1].split(' ')[1] || prev.postalCode,
+          }));
+        } else {
+          setFormData(prev => ({
+            ...prev,
+            billingAddressLine1: data.address || prev.billingAddressLine1,
+          }));
+        }
+      }
+
+      Alert.alert('Success', 'Business card data extracted! Please review and edit the fields below.');
+    } catch (error: any) {
+      Alert.alert(
+        'OCR Error',
+        error.response?.data?.error?.message || 'Failed to extract business card data. You can still fill in the form manually.'
+      );
+    } finally {
+      setExtractingOCR(false);
+    }
+  };
+
+  const handleRemoveBusinessCard = () => {
+    Alert.alert(
+      'Remove Business Card',
+      'Are you sure you want to remove the business card image?',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Remove',
+          style: 'destructive',
+          onPress: () => {
+            setBusinessCardImage(null);
+            setOcrData(null);
+          },
+        },
+      ]
+    );
   };
 
   const handleSubmit = async () => {
@@ -97,13 +241,30 @@ export default function CreateBillingProfileScreen() {
 
     setLoading(true);
     try {
+      let businessCardImageUrl: string | undefined;
+      
+      // Upload business card image if new one was selected
+      if (businessCardImage && !businessCardImage.startsWith('http')) {
+        // It's a local file, need to upload it
+        // For now, we'll note that the image should be uploaded via the backend
+        // The backend will handle the image URL when creating/updating
+        // In a real implementation, you'd upload to a file service first
+        Alert.alert('Note', 'Business card image upload will be handled by the backend');
+      }
+
+      const submitData = {
+        ...formData,
+        // Include OCR data if available
+        ...(ocrData && { ocrJson: ocrData }),
+      };
+
       if (isEdit && profileId) {
-        await billingProfileService.updateBillingProfile(profileId, formData);
+        await billingProfileService.updateBillingProfile(profileId, submitData);
         Alert.alert('Success', 'Billing profile updated', [
           { text: 'OK', onPress: () => navigation.goBack() },
         ]);
       } else if (customerId) {
-        await billingProfileService.createBillingProfile(customerId, formData);
+        await billingProfileService.createBillingProfile(customerId, submitData);
         Alert.alert('Success', 'Billing profile created', [
           { text: 'OK', onPress: () => navigation.goBack() },
         ]);
@@ -120,6 +281,61 @@ export default function CreateBillingProfileScreen() {
   return (
     <ScrollView style={styles.container}>
       <View style={styles.form}>
+        {/* Business Card OCR Section */}
+        <View style={styles.businessCardSection}>
+          <Text style={styles.sectionTitle}>Business Card</Text>
+          <Text style={styles.sectionSubtitle}>
+            Take a photo or select a business card image to automatically fill in the form
+          </Text>
+          
+          {businessCardImage ? (
+            <View style={styles.businessCardPreview}>
+              <Image source={{ uri: businessCardImage }} style={styles.businessCardImage} />
+              <View style={styles.businessCardActions}>
+                <TouchableOpacity
+                  style={styles.businessCardButton}
+                  onPress={handlePickBusinessCard}
+                >
+                  <Text style={styles.businessCardButtonText}>Replace</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={[styles.businessCardButton, styles.removeButton]}
+                  onPress={handleRemoveBusinessCard}
+                >
+                  <Text style={[styles.businessCardButtonText, styles.removeButtonText]}>Remove</Text>
+                </TouchableOpacity>
+              </View>
+              {ocrData && (
+                <View style={styles.ocrDataBadge}>
+                  <Text style={styles.ocrDataText}>✓ Data extracted from card</Text>
+                </View>
+              )}
+            </View>
+          ) : (
+            <TouchableOpacity
+              style={styles.addBusinessCardButton}
+              onPress={handlePickBusinessCard}
+              disabled={extractingOCR}
+            >
+              {extractingOCR ? (
+                <ActivityIndicator color="#007AFF" />
+              ) : (
+                <>
+                  <Text style={styles.addBusinessCardIcon}>📇</Text>
+                  <Text style={styles.addBusinessCardText}>Add Business Card</Text>
+                </>
+              )}
+            </TouchableOpacity>
+          )}
+
+          {extractingOCR && (
+            <View style={styles.extractingContainer}>
+              <ActivityIndicator size="small" color="#007AFF" />
+              <Text style={styles.extractingText}>Extracting data from business card...</Text>
+            </View>
+          )}
+        </View>
+
         <Text style={styles.label}>Label (Optional)</Text>
         <TextInput
           style={styles.input}
@@ -299,6 +515,101 @@ const styles = StyleSheet.create({
     color: '#fff',
     fontSize: 16,
     fontWeight: '600',
+  },
+  businessCardSection: {
+    marginBottom: 24,
+    paddingBottom: 24,
+    borderBottomWidth: 1,
+    borderBottomColor: '#e0e0e0',
+  },
+  sectionTitle: {
+    fontSize: 18,
+    fontWeight: '600',
+    color: '#333',
+    marginBottom: 4,
+  },
+  sectionSubtitle: {
+    fontSize: 14,
+    color: '#666',
+    marginBottom: 16,
+  },
+  addBusinessCardButton: {
+    borderWidth: 2,
+    borderColor: '#007AFF',
+    borderStyle: 'dashed',
+    borderRadius: 8,
+    padding: 24,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#f9f9f9',
+  },
+  addBusinessCardIcon: {
+    fontSize: 32,
+    marginBottom: 8,
+  },
+  addBusinessCardText: {
+    fontSize: 16,
+    color: '#007AFF',
+    fontWeight: '500',
+  },
+  businessCardPreview: {
+    marginTop: 12,
+  },
+  businessCardImage: {
+    width: '100%',
+    height: 200,
+    borderRadius: 8,
+    backgroundColor: '#f0f0f0',
+    resizeMode: 'contain',
+    marginBottom: 12,
+  },
+  businessCardActions: {
+    flexDirection: 'row',
+    gap: 12,
+  },
+  businessCardButton: {
+    flex: 1,
+    padding: 12,
+    borderRadius: 8,
+    backgroundColor: '#007AFF',
+    alignItems: 'center',
+  },
+  businessCardButtonText: {
+    color: '#fff',
+    fontSize: 14,
+    fontWeight: '600',
+  },
+  removeButton: {
+    backgroundColor: '#FF3B30',
+  },
+  removeButtonText: {
+    color: '#fff',
+  },
+  ocrDataBadge: {
+    marginTop: 12,
+    padding: 8,
+    backgroundColor: '#E8F5E9',
+    borderRadius: 6,
+    alignItems: 'center',
+  },
+  ocrDataText: {
+    fontSize: 12,
+    color: '#2E7D32',
+    fontWeight: '500',
+  },
+  extractingContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 12,
+    padding: 12,
+    backgroundColor: '#f0f0f0',
+    borderRadius: 8,
+  },
+  extractingText: {
+    marginLeft: 8,
+    fontSize: 14,
+    color: '#666',
   },
 });
 

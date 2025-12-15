@@ -19,6 +19,7 @@ import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { RootStackParamList } from '../types/navigation';
 import { paymentService, ScheduledPayment } from '../services/paymentService';
+import { supplierInvoiceService } from '../services/supplierInvoiceService';
 import { useAuth } from '../context/AuthContext';
 
 type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
@@ -33,6 +34,9 @@ export default function PaymentScheduleScreen() {
   const [showCashFlow, setShowCashFlow] = useState(false);
   const [cashFlow, setCashFlow] = useState<any>(null);
   const [loadingCashFlow, setLoadingCashFlow] = useState(false);
+  const [sortBy, setSortBy] = useState<'dueDate' | 'amount' | 'supplier'>('dueDate');
+  const [filterOverdue, setFilterOverdue] = useState(false);
+  const [actionLoading, setActionLoading] = useState<string | null>(null);
 
   useEffect(() => {
     loadScheduledPayments();
@@ -88,16 +92,69 @@ export default function PaymentScheduleScreen() {
           text: 'Unschedule',
           onPress: async () => {
             try {
+              setActionLoading(payment.id);
               await paymentService.unschedulePayment(payment.id);
               await loadScheduledPayments();
               Alert.alert('Success', 'Payment unscheduled');
             } catch (error: any) {
               Alert.alert('Error', error.response?.data?.error?.message || 'Failed to unschedule payment');
+            } finally {
+              setActionLoading(null);
             }
           },
         },
       ]
     );
+  };
+
+  const handleMarkPaid = (payment: ScheduledPayment) => {
+    Alert.alert(
+      'Mark as Paid',
+      `Mark ${payment.invoiceNumber} as paid?`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Mark Paid',
+          onPress: async () => {
+            try {
+              setActionLoading(payment.id);
+              await supplierInvoiceService.markSupplierInvoicePaid(payment.id);
+              await loadScheduledPayments();
+              Alert.alert('Success', 'Payment marked as paid');
+            } catch (error: any) {
+              Alert.alert('Error', error.response?.data?.error?.message || 'Failed to mark payment as paid');
+            } finally {
+              setActionLoading(null);
+            }
+          },
+        },
+      ]
+    );
+  };
+
+  const sortedAndFilteredPayments = () => {
+    let filtered = [...payments];
+    
+    // Filter overdue if enabled
+    if (filterOverdue) {
+      filtered = filtered.filter(p => isOverdue(p.dueDate));
+    }
+    
+    // Sort
+    filtered.sort((a, b) => {
+      switch (sortBy) {
+        case 'dueDate':
+          return new Date(a.dueDate).getTime() - new Date(b.dueDate).getTime();
+        case 'amount':
+          return b.amount - a.amount;
+        case 'supplier':
+          return (a.supplier?.name || '').localeCompare(b.supplier?.name || '');
+        default:
+          return 0;
+      }
+    });
+    
+    return filtered;
   };
 
   const formatDate = (dateString: string): string => {
@@ -144,18 +201,47 @@ export default function PaymentScheduleScreen() {
           <TouchableOpacity
             style={styles.viewButton}
             onPress={() => navigation.navigate('SupplierInvoiceDetail', { invoiceId: item.id })}
+            disabled={actionLoading === item.id}
           >
             <Text style={styles.viewButtonText}>View Details</Text>
           </TouchableOpacity>
           {(isAdmin || isStaff) && (
-            <TouchableOpacity
-              style={styles.unscheduleButton}
-              onPress={() => handleUnschedule(item)}
-            >
-              <Text style={styles.unscheduleButtonText}>Unschedule</Text>
-            </TouchableOpacity>
+            <>
+              <TouchableOpacity
+                style={styles.markPaidButton}
+                onPress={() => handleMarkPaid(item)}
+                disabled={actionLoading === item.id}
+              >
+                {actionLoading === item.id ? (
+                  <ActivityIndicator size="small" color="#34C759" />
+                ) : (
+                  <Text style={styles.markPaidButtonText}>Mark Paid</Text>
+                )}
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={styles.unscheduleButton}
+                onPress={() => handleUnschedule(item)}
+                disabled={actionLoading === item.id}
+              >
+                {actionLoading === item.id ? (
+                  <ActivityIndicator size="small" color="#FF9500" />
+                ) : (
+                  <Text style={styles.unscheduleButtonText}>Unschedule</Text>
+                )}
+              </TouchableOpacity>
+            </>
           )}
         </View>
+        {item.po?.job && (
+          <TouchableOpacity
+            style={styles.viewJobButton}
+            onPress={() => navigation.navigate('JobDetail', { jobId: item.po!.job!.id })}
+          >
+            <Text style={styles.viewJobButtonText}>
+              View Job: {item.po.job.jobNumber || 'N/A'}
+            </Text>
+          </TouchableOpacity>
+        )}
       </View>
     );
   };
@@ -175,26 +261,77 @@ export default function PaymentScheduleScreen() {
           <View>
             <Text style={styles.headerTitle}>Payment Schedule</Text>
             <Text style={styles.headerSubtitle}>
-              {payments.length} payment{payments.length !== 1 ? 's' : ''} scheduled
+              {sortedAndFilteredPayments().length} payment{sortedAndFilteredPayments().length !== 1 ? 's' : ''} scheduled
             </Text>
           </View>
-          <TouchableOpacity
-            style={styles.cashFlowButton}
-            onPress={() => {
-              setShowCashFlow(!showCashFlow);
-              if (!showCashFlow && !cashFlow) {
-                loadCashFlow();
-              }
-            }}
-          >
-            <Text style={styles.cashFlowButtonText}>
-              {showCashFlow ? 'Hide' : 'Show'} Cash Flow
-            </Text>
-          </TouchableOpacity>
+          <View style={styles.headerActions}>
+            <TouchableOpacity
+              style={styles.scheduleButton}
+              onPress={() => navigation.navigate('SchedulePayment')}
+            >
+              <Text style={styles.scheduleButtonText}>Schedule</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={styles.cashFlowButton}
+              onPress={() => {
+                setShowCashFlow(!showCashFlow);
+                if (!showCashFlow && !cashFlow) {
+                  loadCashFlow();
+                }
+              }}
+            >
+              <Text style={styles.cashFlowButtonText}>
+                {showCashFlow ? 'Hide' : 'Show'} Cash Flow
+              </Text>
+            </TouchableOpacity>
+          </View>
         </View>
         <View style={styles.summary}>
           <Text style={styles.summaryLabel}>Total Scheduled:</Text>
           <Text style={styles.summaryAmount}>${totalAmount.toFixed(2)}</Text>
+        </View>
+        
+        {/* Filters and Sort */}
+        <View style={styles.filtersContainer}>
+          <View style={styles.filterRow}>
+            <Text style={styles.filterLabel}>Sort by:</Text>
+            <View style={styles.filterButtons}>
+              <TouchableOpacity
+                style={[styles.filterButton, sortBy === 'dueDate' && styles.filterButtonActive]}
+                onPress={() => setSortBy('dueDate')}
+              >
+                <Text style={[styles.filterButtonText, sortBy === 'dueDate' && styles.filterButtonTextActive]}>
+                  Due Date
+                </Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.filterButton, sortBy === 'amount' && styles.filterButtonActive]}
+                onPress={() => setSortBy('amount')}
+              >
+                <Text style={[styles.filterButtonText, sortBy === 'amount' && styles.filterButtonTextActive]}>
+                  Amount
+                </Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.filterButton, sortBy === 'supplier' && styles.filterButtonActive]}
+                onPress={() => setSortBy('supplier')}
+              >
+                <Text style={[styles.filterButtonText, sortBy === 'supplier' && styles.filterButtonTextActive]}>
+                  Supplier
+                </Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+          <View style={styles.filterRow}>
+            <TouchableOpacity
+              style={[styles.toggleFilter, filterOverdue && styles.toggleFilterActive]}
+              onPress={() => setFilterOverdue(!filterOverdue)}
+            >
+              <Text style={[styles.toggleFilterText, filterOverdue && styles.toggleFilterTextActive]}>
+                {filterOverdue ? '✓ ' : ''}Show Overdue Only
+              </Text>
+            </TouchableOpacity>
+          </View>
         </View>
       </View>
 
@@ -230,19 +367,23 @@ export default function PaymentScheduleScreen() {
       )}
 
       <FlatList
-        data={payments}
+        data={sortedAndFilteredPayments()}
         renderItem={renderPayment}
         keyExtractor={(item) => item.id}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
         ListEmptyComponent={
           <View style={styles.empty}>
-            <Text style={styles.emptyText}>No scheduled payments</Text>
+            <Text style={styles.emptyText}>
+              {filterOverdue ? 'No overdue payments' : 'No scheduled payments'}
+            </Text>
             <Text style={styles.emptySubtext}>
-              Schedule payments from supplier invoice details
+              {filterOverdue 
+                ? 'All scheduled payments are up to date'
+                : 'Schedule payments from supplier invoice details'}
             </Text>
           </View>
         }
-        contentContainerStyle={payments.length === 0 ? styles.emptyContainer : undefined}
+        contentContainerStyle={sortedAndFilteredPayments().length === 0 ? styles.emptyContainer : undefined}
       />
     </View>
   );
@@ -280,6 +421,21 @@ const styles = StyleSheet.create({
   headerSubtitle: {
     fontSize: 14,
     color: '#666',
+  },
+  headerActions: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  scheduleButton: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 6,
+    backgroundColor: '#34C759',
+  },
+  scheduleButtonText: {
+    color: '#fff',
+    fontSize: 14,
+    fontWeight: '600',
   },
   cashFlowButton: {
     paddingHorizontal: 12,
@@ -432,9 +588,65 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '600',
   },
+  filtersContainer: {
+    marginTop: 16,
+    paddingTop: 16,
+    borderTopWidth: 1,
+    borderTopColor: '#f0f0f0',
+  },
+  filterRow: {
+    marginBottom: 12,
+  },
+  filterLabel: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#666',
+    marginBottom: 8,
+  },
+  filterButtons: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  filterButton: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 16,
+    backgroundColor: '#f0f0f0',
+  },
+  filterButtonActive: {
+    backgroundColor: '#007AFF',
+  },
+  filterButtonText: {
+    fontSize: 12,
+    color: '#666',
+    fontWeight: '500',
+  },
+  filterButtonTextActive: {
+    color: '#fff',
+  },
+  toggleFilter: {
+    paddingVertical: 8,
+    paddingHorizontal: 12,
+    borderRadius: 8,
+    backgroundColor: '#f0f0f0',
+    alignSelf: 'flex-start',
+  },
+  toggleFilterActive: {
+    backgroundColor: '#E8F5E9',
+  },
+  toggleFilterText: {
+    fontSize: 14,
+    color: '#666',
+    fontWeight: '500',
+  },
+  toggleFilterTextActive: {
+    color: '#2E7D32',
+    fontWeight: '600',
+  },
   paymentActions: {
     flexDirection: 'row',
-    gap: 12,
+    gap: 8,
+    flexWrap: 'wrap',
   },
   viewButton: {
     flex: 1,
@@ -461,6 +673,31 @@ const styles = StyleSheet.create({
     color: '#FF9500',
     fontSize: 14,
     fontWeight: '600',
+  },
+  markPaidButton: {
+    flex: 1,
+    padding: 12,
+    borderRadius: 8,
+    backgroundColor: '#34C759',
+    alignItems: 'center',
+    minWidth: 100,
+  },
+  markPaidButtonText: {
+    color: '#fff',
+    fontSize: 14,
+    fontWeight: '600',
+  },
+  viewJobButton: {
+    marginTop: 8,
+    padding: 8,
+    borderRadius: 6,
+    backgroundColor: '#f0f0f0',
+    alignItems: 'center',
+  },
+  viewJobButtonText: {
+    color: '#007AFF',
+    fontSize: 12,
+    fontWeight: '500',
   },
   empty: {
     alignItems: 'center',

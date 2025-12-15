@@ -2,6 +2,7 @@ import { Router, Request, Response } from "express";
 import prisma from "../lib/prisma";
 import { generateJobNumber } from "../services/jobService";
 import { generateIntakeToken, generateIntakeLink, generateIntakeSMS } from "../services/intakeService";
+import { sendSMS, isSMSServiceConfigured } from "../services/smsService";
 
 export const intakeRouter = Router();
 
@@ -246,6 +247,97 @@ intakeRouter.post("/generate-link", async (req: Request, res: Response) => {
       error: {
         code: "INTERNAL_ERROR",
         message: "Failed to generate intake link",
+      },
+    });
+  }
+});
+
+/**
+ * GET /api/intake/sms-status
+ * Check if SMS service is configured
+ */
+intakeRouter.get("/sms-status", async (req: Request, res: Response) => {
+  try {
+    res.json({
+      data: {
+        configured: isSMSServiceConfigured(),
+      },
+    });
+  } catch (error: any) {
+    res.status(500).json({
+      error: {
+        code: "INTERNAL_ERROR",
+        message: "Failed to check SMS status",
+      },
+    });
+  }
+});
+
+/**
+ * POST /api/intake/send-sms
+ * Send intake link via SMS using Twilio
+ * 
+ * Body:
+ * - phoneNumber (required) - Phone number to send to
+ * - message (required) - SMS message text
+ * - customerId (optional) - For tracking
+ */
+intakeRouter.post("/send-sms", async (req: Request, res: Response) => {
+  try {
+    const { phoneNumber, message, customerId } = req.body;
+
+    if (!phoneNumber) {
+      return res.status(400).json({
+        error: {
+          code: "VALIDATION_ERROR",
+          message: "phoneNumber is required",
+        },
+      });
+    }
+
+    if (!message) {
+      return res.status(400).json({
+        error: {
+          code: "VALIDATION_ERROR",
+          message: "message is required",
+        },
+      });
+    }
+
+    if (!isSMSServiceConfigured()) {
+      return res.status(400).json({
+        error: {
+          code: "NOT_CONFIGURED",
+          message: "SMS service is not configured. Twilio credentials required.",
+        },
+      });
+    }
+
+    const result = await sendSMS(phoneNumber, message);
+
+    if (result.success) {
+      res.json({
+        data: {
+          messageSid: result.messageSid,
+          phoneNumber,
+          customerId: customerId || null,
+        },
+        message: "SMS sent successfully",
+      });
+    } else {
+      res.status(500).json({
+        error: {
+          code: "SEND_FAILED",
+          message: result.error || "Failed to send SMS",
+        },
+      });
+    }
+  } catch (error: any) {
+    console.error("Error sending SMS:", error);
+    res.status(500).json({
+      error: {
+        code: "INTERNAL_ERROR",
+        message: error.message || "Failed to send SMS",
       },
     });
   }

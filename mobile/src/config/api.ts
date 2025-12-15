@@ -5,29 +5,102 @@
 import axios from 'axios';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
-// Change this to your server URL
-const API_BASE_URL = __DEV__ 
+// Default base URL (fallback)
+const DEFAULT_BASE_URL = __DEV__ 
   ? 'http://192.168.4.187:4000' // Development server
   : 'https://api.servicedepartment.com'; // Production server
 
-// Create axios instance
+// Create axios instance with default base URL
 export const apiClient = axios.create({
-  baseURL: `${API_BASE_URL}/api/v1`,
+  baseURL: `${DEFAULT_BASE_URL}/api/v1`,
   headers: {
     'Content-Type': 'application/json',
   },
 });
 
-// Add request interceptor to include API key
+// Track if base URL has been initialized
+let baseUrlInitialized = false;
+
+// Update base URL when connection settings change
+export async function updateApiBaseUrl(): Promise<void> {
+  try {
+    const { getApiBaseUrl } = await import('../services/connectionService');
+    const baseUrl = await getApiBaseUrl();
+    apiClient.defaults.baseURL = `${baseUrl}/api/v1`;
+    baseUrlInitialized = true;
+    console.log('[API] Base URL updated to:', apiClient.defaults.baseURL);
+  } catch (error) {
+    console.error('[API] Error updating base URL, using default:', error);
+    // Keep default base URL if connection service fails
+    apiClient.defaults.baseURL = `${DEFAULT_BASE_URL}/api/v1`;
+    baseUrlInitialized = true;
+  }
+}
+
+// Initialize base URL on import (non-blocking)
+updateApiBaseUrl().catch((error) => {
+  console.error('[API] Failed to initialize base URL:', error);
+  baseUrlInitialized = true; // Mark as initialized even on error to use default
+});
+
+// Add request interceptor to include API key and ensure base URL is set
 apiClient.interceptors.request.use(
   async (config) => {
-    const apiKey = await AsyncStorage.getItem('apiKey');
-    if (apiKey) {
-      config.headers.Authorization = `Bearer ${apiKey}`;
+    // Ensure base URL is initialized
+    if (!baseUrlInitialized) {
+      await updateApiBaseUrl();
     }
+    
+    // Ensure headers object exists
+    if (!config.headers) {
+      config.headers = {};
+    }
+    
+    // Check AsyncStorage first, then Keychain
+    let apiKey = await AsyncStorage.getItem('apiKey');
+    
+    if (!apiKey) {
+      try {
+        const { getApiKeyFromKeychain } = await import('../services/connectionService');
+        apiKey = await getApiKeyFromKeychain();
+        if (apiKey) {
+          // Sync to AsyncStorage for backward compatibility
+          await AsyncStorage.setItem('apiKey', apiKey);
+        }
+      } catch (error) {
+        // Keychain not available, continue without it
+      }
+    }
+    
+    // Validate and set API key
+    if (apiKey) {
+      // Basic format validation
+      if (apiKey.startsWith('tsd_') && apiKey.length >= 64) {
+        config.headers.Authorization = `Bearer ${apiKey}`;
+      } else {
+        // Invalid format - clear it
+        await AsyncStorage.removeItem('apiKey');
+        try {
+          const { deleteApiKeyFromKeychain } = await import('../services/connectionService');
+          await deleteApiKeyFromKeychain();
+        } catch (error) {
+          // Ignore keychain errors
+        }
+      }
+    }
+    
+    // Add timeout to request
+    config.timeout = config.timeout || 10000; // 10 second default timeout
+    
+    // Log request for debugging (only in dev)
+    if (__DEV__) {
+      console.log('[API]', config.method?.toUpperCase(), config.url);
+    }
+    
     return config;
   },
   (error) => {
+    console.error('[API] Request interceptor error:', error);
     return Promise.reject(error);
   }
 );
@@ -37,9 +110,15 @@ apiClient.interceptors.response.use(
   (response) => response,
   async (error) => {
     if (error.response?.status === 401) {
-      // Unauthorized - clear stored API key
+      // Unauthorized - clear stored API key from both AsyncStorage and Keychain
       await AsyncStorage.removeItem('apiKey');
       await AsyncStorage.removeItem('user');
+      try {
+        const { deleteApiKeyFromKeychain } = await import('../services/connectionService');
+        await deleteApiKeyFromKeychain();
+      } catch (keychainError) {
+        // Keychain not available, continue
+      }
     }
     return Promise.reject(error);
   }

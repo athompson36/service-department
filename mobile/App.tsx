@@ -7,6 +7,7 @@ import { NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { AuthProvider, useAuth } from './src/context/AuthContext';
+import { useComplianceNotifications } from './src/hooks/useComplianceNotifications';
 import LoginScreen from './src/screens/LoginScreen';
 import HomeScreen from './src/screens/HomeScreen';
 import JobsScreen from './src/screens/JobsScreen';
@@ -40,11 +41,29 @@ import BillingProfileDetailScreen from './src/screens/BillingProfileDetailScreen
 import CreateBillingProfileScreen from './src/screens/CreateBillingProfileScreen';
 import SupplierInvoicesScreen from './src/screens/SupplierInvoicesScreen';
 import SupplierInvoiceDetailScreen from './src/screens/SupplierInvoiceDetailScreen';
+import CreateSupplierInvoiceScreen from './src/screens/CreateSupplierInvoiceScreen';
 import PaymentScheduleScreen from './src/screens/PaymentScheduleScreen';
+import SchedulePaymentScreen from './src/screens/SchedulePaymentScreen';
+import PaymentHistoryScreen from './src/screens/PaymentHistoryScreen';
+import ComplianceItemsScreen from './src/screens/ComplianceItemsScreen';
+import ComplianceItemDetailScreen from './src/screens/ComplianceItemDetailScreen';
+import PDFViewerScreen from './src/screens/PDFViewerScreen';
+import EmployeesScreen from './src/screens/EmployeesScreen';
+import EmployeeDetailScreen from './src/screens/EmployeeDetailScreen';
+import CreateEmployeeScreen from './src/screens/CreateEmployeeScreen';
 import { ActivityIndicator, View, StyleSheet } from 'react-native';
 
 const Stack = createNativeStackNavigator();
 const Tab = createBottomTabNavigator();
+
+// Wrapper component that calls the compliance notifications hook
+// This must be inside NavigationContainer, so we wrap MainTabs
+function MainTabsWithNotifications() {
+  // Set up compliance reminder notifications (must be inside NavigationContainer)
+  useComplianceNotifications();
+  
+  return <MainTabs />;
+}
 
 function MainTabs() {
   return (
@@ -86,7 +105,7 @@ function AppNavigator() {
           <>
             <Stack.Screen 
               name="Main" 
-              component={MainTabs}
+              component={MainTabsWithNotifications}
               options={{ headerShown: Boolean(false) }}
             />
             <Stack.Screen 
@@ -245,14 +264,59 @@ function AppNavigator() {
               options={{ title: 'Supplier Invoice Details' }}
             />
             <Stack.Screen 
+              name="CreateSupplierInvoice" 
+              component={CreateSupplierInvoiceScreen}
+              options={{ title: 'Create Supplier Invoice' }}
+            />
+            <Stack.Screen 
               name="PaymentSchedule" 
               component={PaymentScheduleScreen}
               options={{ title: 'Payment Schedule' }}
             />
+            <Stack.Screen 
+              name="SchedulePayment" 
+              component={SchedulePaymentScreen}
+              options={{ title: 'Schedule Payments' }}
+            />
+            <Stack.Screen 
+              name="PaymentHistory" 
+              component={PaymentHistoryScreen}
+              options={{ title: 'Payment History' }}
+            />
+            <Stack.Screen 
+              name="ComplianceItems" 
+              component={ComplianceItemsScreen}
+              options={{ title: 'Compliance Items' }}
+            />
+            <Stack.Screen 
+              name="ComplianceItemDetail" 
+              component={ComplianceItemDetailScreen}
+              options={{ title: 'Compliance Item Detail' }}
+            />
+            <Stack.Screen 
+              name="PDFViewer" 
+              component={PDFViewerScreen}
+              options={{ title: 'PDF Viewer', presentation: 'modal' }}
+            />
+            <Stack.Screen 
+              name="Employees" 
+              component={EmployeesScreen}
+              options={{ title: 'Employees' }}
+            />
+            <Stack.Screen 
+              name="EmployeeDetail" 
+              component={EmployeeDetailScreen}
+              options={{ title: 'Employee Details' }}
+            />
+            <Stack.Screen 
+              name="CreateEmployee" 
+              component={CreateEmployeeScreen}
+              options={{ title: 'Employee' }}
+            />
           </>
         ) : (
-          <Stack.Screen 
-            name="Login" 
+          <Stack.Screen
+            name="Login"
             component={LoginScreen}
             options={{ headerShown: Boolean(false) }}
           />

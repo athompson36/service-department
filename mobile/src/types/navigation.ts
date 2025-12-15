@@ -24,7 +24,7 @@ export type RootStackParamList = {
   Suppliers: undefined;
   SupplierDetail: { supplierId: string };
   SupplierParts: { supplierId: string };
-  CreatePurchaseOrder: { supplierId?: string; jobId?: string; preSelectedPartId?: string };
+  CreatePurchaseOrder: { supplierId?: string; jobId?: string; preSelectedPartId?: string; poId?: string };
   PurchaseOrders: undefined;
   PurchaseOrderDetail: { poId: string };
   JobMaterials: { jobId: string };
@@ -38,7 +38,17 @@ export type RootStackParamList = {
   CreateBillingProfile: { customerId: string; profileId?: string };
   SupplierInvoices: undefined;
   SupplierInvoiceDetail: { invoiceId: string };
+  CreateSupplierInvoice: { supplierId?: string; poId?: string } | undefined;
   PaymentSchedule: undefined;
+  SchedulePayment: undefined;
+  PaymentHistory: undefined;
+  ComplianceItems: undefined;
+  ComplianceItemDetail: { itemId: string };
+  PDFViewer: { url: string; title?: string };
+  Employees: undefined;
+  EmployeeDetail: { employeeId: string };
+  CreateEmployee: { employeeId?: string } | undefined;
+  TimeCards: { employeeId: string };
 };
 
 export type MainTabParamList = {

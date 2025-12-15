@@ -22,6 +22,7 @@ type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
 import { useAuth } from '../context/AuthContext';
 import { quoteService } from '../services/quoteService';
 import { invoiceService } from '../services/invoiceService';
+import { emailService, Email } from '../services/emailService';
 import { Quote, Invoice } from '../types';
 
 export default function ApprovalsScreen() {
@@ -31,6 +32,8 @@ export default function ApprovalsScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [pendingQuotes, setPendingQuotes] = useState<Quote[]>([]);
   const [pendingInvoices, setPendingInvoices] = useState<Invoice[]>([]);
+  const [pendingEmails, setPendingEmails] = useState<Email[]>([]);
+  const [actionLoading, setActionLoading] = useState<string | null>(null);
 
   useEffect(() => {
     if (!isAdmin) {
@@ -44,12 +47,14 @@ export default function ApprovalsScreen() {
     if (!isAdmin) return;
     
     try {
-      const [quotes, invoices] = await Promise.all([
+      const [quotes, invoices, emails] = await Promise.all([
         quoteService.getQuotes({ status: 'pending_approval' }),
         invoiceService.getInvoices({ status: 'draft' }),
+        emailService.getEmails({ status: 'pending_approval' }),
       ]);
       setPendingQuotes(quotes);
       setPendingInvoices(invoices);
+      setPendingEmails(emails);
     } catch (error: any) {
       Alert.alert('Error', 'Failed to load pending approvals');
     } finally {
@@ -83,6 +88,54 @@ export default function ApprovalsScreen() {
     }
   };
 
+  const handleApproveEmail = async (emailId: string) => {
+    if (!user?.id) {
+      Alert.alert('Error', 'User ID not found');
+      return;
+    }
+
+    setActionLoading(emailId);
+    try {
+      await emailService.approveEmail(emailId, user.id);
+      await loadPendingApprovals();
+      Alert.alert('Success', 'Email approved');
+    } catch (error: any) {
+      Alert.alert('Error', error.response?.data?.error?.message || 'Failed to approve email');
+    } finally {
+      setActionLoading(null);
+    }
+  };
+
+  const handleRejectEmail = async (emailId: string) => {
+    Alert.alert(
+      'Reject Email',
+      'Are you sure you want to reject this email? You can edit it later from the related quote/invoice.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Reject',
+          style: 'destructive',
+          onPress: async () => {
+            setActionLoading(emailId);
+            try {
+              // Mark email subject to indicate rejection
+              const email = await emailService.getEmail(emailId);
+              await emailService.updateEmail(emailId, {
+                subject: `[REJECTED] ${email.subject}`,
+              });
+              await loadPendingApprovals();
+              Alert.alert('Success', 'Email marked as rejected');
+            } catch (error: any) {
+              Alert.alert('Error', error.response?.data?.error?.message || 'Failed to reject email');
+            } finally {
+              setActionLoading(null);
+            }
+          },
+        },
+      ]
+    );
+  };
+
   if (!isAdmin) {
     return (
       <View style={styles.center}>
@@ -100,7 +153,7 @@ export default function ApprovalsScreen() {
     );
   }
 
-  const totalPending = pendingQuotes.length + pendingInvoices.length;
+  const totalPending = pendingQuotes.length + pendingInvoices.length + pendingEmails.length;
 
   return (
     <ScrollView
@@ -184,6 +237,92 @@ export default function ApprovalsScreen() {
                 </TouchableOpacity>
               </View>
             </TouchableOpacity>
+          ))}
+        </View>
+      )}
+
+      {pendingEmails.length > 0 && (
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>Email Drafts ({pendingEmails.length})</Text>
+          {pendingEmails.map((email) => (
+            <View key={email.id} style={styles.approvalItem}>
+              <View style={styles.approvalItemHeader}>
+                <View style={styles.emailInfo}>
+                  <Text style={styles.approvalItemTitle} numberOfLines={1}>
+                    {email.subject}
+                  </Text>
+                  <Text style={styles.approvalItemSubtitle} numberOfLines={1}>
+                    To: {email.toName || email.to}
+                  </Text>
+                  {email.bodyText && (
+                    <Text style={styles.emailPreview} numberOfLines={2}>
+                      {email.bodyText.replace(/\n/g, ' ').substring(0, 100)}...
+                    </Text>
+                  )}
+                  <View style={styles.emailMeta}>
+                    {email.relatedQuoteId && (
+                      <TouchableOpacity
+                        onPress={() => navigation.navigate('QuoteDetail', { quoteId: email.relatedQuoteId! })}
+                      >
+                        <Text style={styles.emailLink}>📄 View Quote</Text>
+                      </TouchableOpacity>
+                    )}
+                    {email.relatedInvoiceId && (
+                      <TouchableOpacity
+                        onPress={() => navigation.navigate('InvoiceDetail', { invoiceId: email.relatedInvoiceId! })}
+                      >
+                        <Text style={styles.emailLink}>📄 View Invoice</Text>
+                      </TouchableOpacity>
+                    )}
+                    {email.relatedJobId && (
+                      <TouchableOpacity
+                        onPress={() => navigation.navigate('JobDetail', { jobId: email.relatedJobId! })}
+                      >
+                        <Text style={styles.emailLink}>📄 View Job</Text>
+                      </TouchableOpacity>
+                    )}
+                    <Text style={styles.emailDate}>
+                      {new Date(email.createdAt).toLocaleDateString()}
+                    </Text>
+                  </View>
+                </View>
+              </View>
+              <View style={styles.approvalActions}>
+                <TouchableOpacity
+                  style={[styles.approveButton, actionLoading === email.id && styles.buttonDisabled]}
+                  onPress={() => handleApproveEmail(email.id)}
+                  disabled={!!actionLoading}
+                >
+                  {actionLoading === email.id ? (
+                    <ActivityIndicator color="#fff" size="small" />
+                  ) : (
+                    <Text style={styles.approveButtonText}>Approve</Text>
+                  )}
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={[styles.rejectButton, actionLoading === email.id && styles.buttonDisabled]}
+                  onPress={() => handleRejectEmail(email.id)}
+                  disabled={!!actionLoading}
+                >
+                  <Text style={styles.rejectButtonText}>Reject</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={styles.viewButton}
+                  onPress={() => {
+                    // Navigate to related item or show email preview
+                    if (email.relatedQuoteId) {
+                      navigation.navigate('QuoteDetail', { quoteId: email.relatedQuoteId });
+                    } else if (email.relatedInvoiceId) {
+                      navigation.navigate('InvoiceDetail', { invoiceId: email.relatedInvoiceId });
+                    } else if (email.relatedJobId) {
+                      navigation.navigate('JobDetail', { jobId: email.relatedJobId });
+                    }
+                  }}
+                >
+                  <Text style={styles.viewButtonText}>View</Text>
+                </TouchableOpacity>
+              </View>
+            </View>
           ))}
         </View>
       )}
@@ -320,6 +459,46 @@ const styles = StyleSheet.create({
   errorSubtext: {
     fontSize: 14,
     color: '#666',
+  },
+  emailInfo: {
+    flex: 1,
+  },
+  emailPreview: {
+    fontSize: 12,
+    color: '#999',
+    marginTop: 8,
+    fontStyle: 'italic',
+  },
+  emailMeta: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    marginTop: 8,
+    gap: 12,
+    alignItems: 'center',
+  },
+  emailLink: {
+    fontSize: 12,
+    color: '#007AFF',
+    fontWeight: '500',
+  },
+  emailDate: {
+    fontSize: 12,
+    color: '#999',
+  },
+  rejectButton: {
+    flex: 1,
+    backgroundColor: '#FF3B30',
+    padding: 12,
+    borderRadius: 8,
+    alignItems: 'center',
+  },
+  rejectButtonText: {
+    color: '#fff',
+    fontSize: 14,
+    fontWeight: '600',
+  },
+  buttonDisabled: {
+    opacity: 0.6,
   },
 });
 

@@ -29,6 +29,9 @@ export default function HomeScreen() {
     { title: 'Purchase Orders', icon: '🛒', screen: 'PurchaseOrders', color: '#FF9500', tab: false },
     { title: 'Supplier Invoices', icon: '🧾', screen: 'SupplierInvoices', color: '#FF9500', tab: false },
     { title: 'Payment Schedule', icon: '💳', screen: 'PaymentSchedule', color: '#34C759', tab: false },
+    { title: 'Schedule Payments', icon: '📅', screen: 'SchedulePayment', color: '#007AFF', tab: false },
+    { title: 'Payment History', icon: '📊', screen: 'PaymentHistory', color: '#5856D6', tab: false },
+    { title: 'Compliance', icon: '📋', screen: 'ComplianceItems', color: '#FF9500', tab: false },
     { title: 'Materials', icon: '🔧', screen: 'Parts', color: '#FF2D55', tab: false },
     { title: 'Schedule', icon: '📅', screen: 'Schedule', color: '#AF52DE', tab: false },
     { title: 'Intake', icon: '📝', screen: 'IntakeForm', color: '#FF9500', tab: false },
@@ -37,7 +40,8 @@ export default function HomeScreen() {
 
   if (isAdmin) {
     menuItems.push(
-      { title: 'Approvals', icon: '✅', screen: 'Approvals', color: '#FF3B30', tab: false }
+      { title: 'Approvals', icon: '✅', screen: 'Approvals', color: '#FF3B30', tab: false },
+      { title: 'Employees', icon: '👷', screen: 'Employees', color: '#007AFF', tab: false }
     );
   }
 

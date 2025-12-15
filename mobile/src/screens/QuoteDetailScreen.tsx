@@ -27,7 +27,9 @@ import { quoteService } from '../services/quoteService';
 import { emailService, Email } from '../services/emailService';
 import { Quote } from '../types';
 import { useAuth } from '../context/AuthContext';
+import { checkQuoteBillingEmail, checkJobBillingEmail } from '../utils/billingValidation';
 import * as WebBrowser from 'expo-web-browser';
+import EmailTemplateSelector, { EmailTemplate } from '../components/EmailTemplateSelector';
 
 export default function QuoteDetailScreen() {
   const route = useRoute();
@@ -47,6 +49,8 @@ export default function QuoteDetailScreen() {
   const [creatingEmail, setCreatingEmail] = useState(false);
   const [emailDrafts, setEmailDrafts] = useState<Email[]>([]);
   const [loadingDrafts, setLoadingDrafts] = useState(false);
+  const [templateSelectorVisible, setTemplateSelectorVisible] = useState(false);
+  const [selectedTemplate, setSelectedTemplate] = useState<EmailTemplate | null>(null);
   const [editingEmail, setEditingEmail] = useState(false);
   const [emailTo, setEmailTo] = useState('');
   const [emailSubject, setEmailSubject] = useState('');
@@ -154,14 +158,16 @@ export default function QuoteDetailScreen() {
         setEmailModalVisible(true);
       } catch (error: any) {
         Alert.alert('Error', 'Failed to load email draft. Creating new draft...');
-        await createNewEmailDraft();
+        // Show template selector for new draft
+        setTemplateSelectorVisible(true);
       }
     } else {
-      await createNewEmailDraft();
+      // Show template selector first
+      setTemplateSelectorVisible(true);
     }
   };
 
-  const createNewEmailDraft = async () => {
+  const createNewEmailDraft = async (template?: EmailTemplate) => {
     if (!quote) return;
     setCreatingEmail(true);
     try {
@@ -171,15 +177,30 @@ export default function QuoteDetailScreen() {
       });
       setEmailDraft(draft);
       setEmailTo(draft.to);
-      setEmailSubject(draft.subject);
-      setEmailBody(draft.bodyText || draft.bodyHtml || '');
-      setEditingEmail(false);
+      
+      // If custom template selected, allow user to edit from scratch
+      if (template?.id === 'custom') {
+        setEmailSubject('');
+        setEmailBody('');
+        setEditingEmail(true);
+      } else {
+        setEmailSubject(draft.subject);
+        setEmailBody(draft.bodyText || draft.bodyHtml || '');
+        setEditingEmail(false);
+      }
+      
       setEmailModalVisible(true);
     } catch (error: any) {
       Alert.alert('Error', error.response?.data?.error?.message || 'Failed to create email draft');
     } finally {
       setCreatingEmail(false);
     }
+  };
+
+  const handleTemplateSelect = async (template: EmailTemplate) => {
+    setSelectedTemplate(template);
+    setTemplateSelectorVisible(false);
+    await createNewEmailDraft(template);
   };
 
   const handleUpdateEmailDraft = async () => {
@@ -255,6 +276,40 @@ export default function QuoteDetailScreen() {
           {
             text: 'Create Invoice',
             onPress: async () => {
+              // Check billing email first
+              const billingCheck = checkQuoteBillingEmail(quote);
+              if (!billingCheck.hasEmail) {
+                // Fallback to checking job billing email
+                if (quote.job) {
+                  const jobBillingCheck = await checkJobBillingEmail(quote.job);
+                  if (!jobBillingCheck.hasEmail) {
+                    Alert.alert(
+                      'Billing Email Required',
+                      jobBillingCheck.message || billingCheck.message || 'A billing email is required to generate invoices. Please add a billing email to the customer\'s billing profile.',
+                      [
+                        { text: 'Cancel', style: 'cancel' },
+                        {
+                          text: 'Go to Billing Profiles',
+                          onPress: () => {
+                            if (quote.job?.customerId) {
+                              navigation.navigate('BillingProfiles', { customerId: quote.job.customerId });
+                            }
+                          },
+                        },
+                      ]
+                    );
+                    return;
+                  }
+                } else {
+                  Alert.alert(
+                    'Billing Email Required',
+                    billingCheck.message || 'A billing email is required to generate invoices. Please add a billing email to the customer\'s billing profile.',
+                    [{ text: 'OK' }]
+                  );
+                  return;
+                }
+              }
+
               try {
                 const { invoiceService } = await import('../services/invoiceService');
                 const invoice = await invoiceService.generateInvoice(quote.jobId, {
@@ -308,20 +363,19 @@ export default function QuoteDetailScreen() {
     );
   };
 
-  const handleViewDocument = async (format: 'html' | 'pdf' = 'html') => {
+  const handleViewDocument = async (format: 'html' | 'pdf' = 'pdf') => {
+    setActionLoading(true);
     try {
-      const html = await quoteService.getQuoteDocument(quoteId, format);
-      // For HTML, we could open in a WebView or browser
-      // For now, just show an alert with instructions
-      Alert.alert(
-        'Quote Document',
-        format === 'html' 
-          ? 'HTML document generated. In a full implementation, this would open in a viewer.'
-          : 'PDF document generated. In a full implementation, this would download.',
-        [{ text: 'OK' }]
-      );
+      const documentUrl = await quoteService.getQuoteDocument(quoteId, format);
+      // Navigate to in-app PDF viewer
+      navigation.navigate('PDFViewer', {
+        url: documentUrl,
+        title: `Quote ${quote?.quoteNumber || quoteId}`,
+      });
     } catch (error: any) {
-      Alert.alert('Error', error.response?.data?.error?.message || 'Failed to generate document');
+      Alert.alert('Error', error.response?.data?.error?.message || 'Failed to load document');
+    } finally {
+      setActionLoading(false);
     }
   };
 
@@ -733,6 +787,13 @@ export default function QuoteDetailScreen() {
           </View>
         </View>
       </Modal>
+
+      <EmailTemplateSelector
+        visible={templateSelectorVisible}
+        templateType="quote"
+        onSelectTemplate={handleTemplateSelect}
+        onClose={() => setTemplateSelectorVisible(false)}
+      />
     </ScrollView>
   );
 }

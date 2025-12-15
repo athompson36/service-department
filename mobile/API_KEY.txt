@@ -1,7 +1,7 @@
 API Key for Rod (Admin):
 
-✅ NEW API KEY (Use this one):
-   tsd_b2c00025b35348a0b62bb2b85521aecfa8a1c93c95a7106612244a18f79f5349
+✅ NEW API KEY (Use this one - Generated on server):
+   tsd_b10f866f919a8427a271a7c12692d7a84a6ee5d90879780084e248fda1d6b862
 
 ⚠️  IMPORTANT: Use the FULL key including the 'tsd_' prefix
 

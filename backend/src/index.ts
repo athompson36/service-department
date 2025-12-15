@@ -21,6 +21,7 @@ import { emailsRouter } from "./routes/emails";
 import { transcriptionRouter } from "./routes/transcription";
 import { apiKeysRouter } from "./routes/api-keys";
 import { usersRouter } from "./routes/users";
+import { employeesRouter } from "./routes/employees";
 import { googleRouter } from "./routes/google";
 import { calendarRouter } from "./routes/calendar";
 import { filesRouter } from "./routes/files";
@@ -100,6 +101,7 @@ v1Router.use("/quickbooks", quickbooksRouter);
 v1Router.use("/emails", emailsRouter);
 v1Router.use("/transcription", transcriptionRouter);
 v1Router.use("/api-keys", apiKeysRouter);
+v1Router.use("/employees", employeesRouter);
 // /users is already mounted above, before optionalAuthenticateApiKey
 
 // Mount v1 router at /api/v1
@@ -128,6 +130,7 @@ app.use("/api/emails", emailsRouter);
 app.use("/api/transcription", transcriptionRouter);
 app.use("/api/api-keys", apiKeysRouter);
 app.use("/api/users", usersRouter);
+app.use("/api/employees", employeesRouter);
 // Mount Google router BEFORE optional auth to allow /callback route
 app.use("/api/google", googleRouter);
 

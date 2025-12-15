@@ -11,37 +11,115 @@ export const usersRouter = Router();
 // Apply authentication middleware to /me route specifically
 usersRouter.use("/me", authenticateApiKey);
 usersRouter.get("/me", async (req: AuthenticatedRequest, res: Response) => {
+  console.log('[DEBUG] ========================================');
   console.log('[DEBUG] /me route handler called');
-  console.log('[DEBUG] req.user:', req.user);
-  console.log('[DEBUG] req.apiKey:', req.apiKey);
+  console.log('[DEBUG] req.user:', req.user ? { id: req.user.id, email: req.user.email } : 'null');
+  console.log('[DEBUG] req.apiKey:', req.apiKey ? { id: req.apiKey.id, userId: req.apiKey.userId } : 'null');
+  console.log('[DEBUG] req.path:', req.path);
+  console.log('[DEBUG] req.url:', req.url);
+  console.log('[DEBUG] req.originalUrl:', req.originalUrl);
+  
   try {
     if (!req.user) {
       console.log('[DEBUG] No user found, returning 401');
-      return res.status(401).json({
-        error: {
-          code: "UNAUTHORIZED",
-          message: "Not authenticated",
-        },
-      });
+      if (!res.headersSent) {
+        return res.status(401).json({
+          error: {
+            code: "UNAUTHORIZED",
+            message: "Not authenticated",
+          },
+        });
+      }
+      return;
     }
 
-    const user = await prisma.user.findUnique({
-      where: { id: req.user.id },
-      include: {
-        apiKey: {
-          select: {
-            id: true,
-            name: true,
-            rateLimit: true,
-            lastUsedAt: true,
-            expiresAt: true,
-            isActive: true,
+    // First, try to get user with all fields (including employee fields if they exist)
+    // If that fails due to missing columns, fall back to basic fields only
+    let user;
+    try {
+      user = await prisma.user.findUnique({
+        where: { id: req.user.id },
+        select: {
+          id: true,
+          email: true,
+          name: true,
+          phone: true,
+          role: true,
+          isActive: true,
+          lastLoginAt: true,
+          createdAt: true,
+          updatedAt: true,
+          // Employee fields (may not exist in all databases)
+          employeeId: true,
+          hireDate: true,
+          terminationDate: true,
+          hourlyRate: true,
+          salary: true,
+          payType: true,
+          addressLine1: true,
+          addressLine2: true,
+          city: true,
+          state: true,
+          postalCode: true,
+          emergencyContactName: true,
+          emergencyContactPhone: true,
+          quickbooksEmployeeId: true,
+          quickbooksSyncStatus: true,
+          quickbooksSyncedAt: true,
+          payrollJson: true,
+          apiKey: {
+            select: {
+              id: true,
+              name: true,
+              rateLimit: true,
+              lastUsedAt: true,
+              expiresAt: true,
+              isActive: true,
+            },
           },
         },
-      },
-    });
+      });
+    } catch (schemaError: any) {
+      // If employee fields don't exist, query with only basic fields
+      if (schemaError.code === 'P2022' || schemaError.message?.includes('Column')) {
+        console.log('[DEBUG] Employee fields not found, using basic fields only');
+        user = await prisma.user.findUnique({
+          where: { id: req.user.id },
+          select: {
+            id: true,
+            email: true,
+            name: true,
+            phone: true,
+            role: true,
+            isActive: true,
+            lastLoginAt: true,
+            createdAt: true,
+            updatedAt: true,
+            apiKey: {
+              select: {
+                id: true,
+                name: true,
+                rateLimit: true,
+                lastUsedAt: true,
+                expiresAt: true,
+                isActive: true,
+              },
+            },
+          },
+        });
+      } else {
+        throw schemaError;
+      }
+    }
 
-    if (!user) {
+    // Convert Decimal fields to numbers for JSON serialization (if they exist)
+    const userData = user ? {
+      ...user,
+      hourlyRate: (user as any).hourlyRate ? Number((user as any).hourlyRate) : null,
+      salary: (user as any).salary ? Number((user as any).salary) : null,
+    } : null;
+
+    if (!userData) {
       return res.status(404).json({
         error: {
           code: "NOT_FOUND",
@@ -50,15 +128,35 @@ usersRouter.get("/me", async (req: AuthenticatedRequest, res: Response) => {
       });
     }
 
-    res.json({ data: user });
+    console.log('[DEBUG] Sending response with user data');
+    if (!res.headersSent) {
+      res.json({ data: userData });
+      console.log('[DEBUG] Response sent successfully');
+    } else {
+      console.error('[DEBUG] WARNING: Response already sent!');
+    }
   } catch (error: any) {
+    console.error('[DEBUG] ========================================');
     console.error("Error fetching current user:", error);
-    res.status(500).json({
-      error: {
-        code: "INTERNAL_ERROR",
-        message: "Failed to fetch user",
-      },
-    });
+    console.error("Error type:", error.constructor.name);
+    console.error("Error stack:", error.stack);
+    console.error("Error message:", error.message);
+    if (error.code) {
+      console.error("Error code:", error.code);
+    }
+    console.error('[DEBUG] ========================================');
+    
+    if (!res.headersSent) {
+      res.status(500).json({
+        error: {
+          code: "INTERNAL_ERROR",
+          message: "Failed to fetch user",
+          details: process.env.NODE_ENV === 'development' ? error.message : undefined,
+        },
+      });
+    } else {
+      console.error('[DEBUG] WARNING: Cannot send error response - headers already sent');
+    }
   }
 });
 

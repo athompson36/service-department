@@ -23,6 +23,7 @@ type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
 import { quoteService, GenerateQuoteData } from '../services/quoteService';
 import { jobService } from '../services/jobService';
 import { Job } from '../types';
+import { checkJobBillingEmail } from '../utils/billingValidation';
 
 export default function GenerateQuoteScreen() {
   const route = useRoute();
@@ -55,6 +56,30 @@ export default function GenerateQuoteScreen() {
   };
 
   const handleGenerate = async () => {
+    // Check billing email first
+    if (!job) {
+      Alert.alert('Error', 'Job information not loaded');
+      return;
+    }
+
+    const billingCheck = await checkJobBillingEmail(job);
+    if (!billingCheck.hasEmail) {
+      Alert.alert(
+        'Billing Email Required',
+        billingCheck.message || 'A billing email is required to generate quotes. Please add a billing email to the customer\'s billing profile.',
+        [
+          { text: 'Cancel', style: 'cancel' },
+          {
+            text: 'Go to Billing Profiles',
+            onPress: () => {
+              navigation.navigate('BillingProfiles', { customerId: job.customerId });
+            },
+          },
+        ]
+      );
+      return;
+    }
+
     // Validate inputs
     const markup = parseFloat(materialMarkup);
     const labor = parseFloat(laborRate);
@@ -127,6 +152,25 @@ export default function GenerateQuoteScreen() {
           </>
         )}
       </View>
+
+      {job && (
+        <View style={styles.warningSection}>
+          <Text style={styles.warningTitle}>⚠️ Billing Email Required</Text>
+          <Text style={styles.warningText}>
+            A billing email must be set on the customer's billing profile to generate quotes and invoices.
+          </Text>
+          <TouchableOpacity
+            style={styles.warningButton}
+            onPress={() => {
+              if (job.customerId) {
+                navigation.navigate('BillingProfiles', { customerId: job.customerId });
+              }
+            }}
+          >
+            <Text style={styles.warningButtonText}>Check Billing Profiles</Text>
+          </TouchableOpacity>
+        </View>
+      )}
 
       <View style={styles.section}>
         <Text style={styles.sectionTitle}>Quote Options</Text>
@@ -325,6 +369,37 @@ const styles = StyleSheet.create({
   generateButtonText: {
     color: '#fff',
     fontSize: 16,
+    fontWeight: '600',
+  },
+  warningSection: {
+    backgroundColor: '#FFF3CD',
+    padding: 16,
+    margin: 12,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: '#FFC107',
+  },
+  warningTitle: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#856404',
+    marginBottom: 8,
+  },
+  warningText: {
+    fontSize: 14,
+    color: '#856404',
+    marginBottom: 12,
+    lineHeight: 20,
+  },
+  warningButton: {
+    backgroundColor: '#FFC107',
+    padding: 10,
+    borderRadius: 6,
+    alignItems: 'center',
+  },
+  warningButtonText: {
+    color: '#856404',
+    fontSize: 14,
     fontWeight: '600',
   },
 });

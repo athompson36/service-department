@@ -15,6 +15,9 @@ export const env = {
   googleRedirectUri: process.env.GOOGLE_REDIRECT_URI || 'http://localhost:4000/api/google/callback',
   googleRefreshToken: process.env.GOOGLE_REFRESH_TOKEN || '',
   googleCalendarId: process.env.GOOGLE_CALENDAR_ID || 'primary',
+  twilioAccountSid: process.env.TWILIO_ACCOUNT_SID || '',
+  twilioAuthToken: process.env.TWILIO_AUTH_TOKEN || '',
+  twilioFromNumber: process.env.TWILIO_FROM_NUMBER || '',
 };
 
 if (!env.databaseUrl) {
