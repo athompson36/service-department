@@ -38,6 +38,8 @@ import GenerateIntakeLinkScreen from './src/screens/GenerateIntakeLinkScreen';
 import BillingProfilesScreen from './src/screens/BillingProfilesScreen';
 import BillingProfileDetailScreen from './src/screens/BillingProfileDetailScreen';
 import CreateBillingProfileScreen from './src/screens/CreateBillingProfileScreen';
+import SupplierInvoicesScreen from './src/screens/SupplierInvoicesScreen';
+import SupplierInvoiceDetailScreen from './src/screens/SupplierInvoiceDetailScreen';
 import { ActivityIndicator, View, StyleSheet } from 'react-native';
 
 const Stack = createNativeStackNavigator();
@@ -230,6 +232,16 @@ function AppNavigator() {
               name="CreateBillingProfile" 
               component={CreateBillingProfileScreen}
               options={{ title: 'Billing Profile' }}
+            />
+            <Stack.Screen 
+              name="SupplierInvoices" 
+              component={SupplierInvoicesScreen}
+              options={{ title: 'Supplier Invoices' }}
+            />
+            <Stack.Screen 
+              name="SupplierInvoiceDetail" 
+              component={SupplierInvoiceDetailScreen}
+              options={{ title: 'Supplier Invoice Details' }}
             />
           </>
         ) : (
