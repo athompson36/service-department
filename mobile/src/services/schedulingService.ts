@@ -89,6 +89,12 @@ export const schedulingService = {
     days?: number;
   }): Promise<Job[]> {
     const queryParams: any = {};
+    if (params?.startDate) {
+      queryParams.startDate = params.startDate;
+    }
+    if (params?.endDate) {
+      queryParams.endDate = params.endDate;
+    }
     if (params?.days) {
       queryParams.days = params.days;
     }

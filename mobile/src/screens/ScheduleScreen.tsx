@@ -21,6 +21,7 @@ import { RootStackParamList } from '../types/navigation';
 
 type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
 import { schedulingService } from '../services/schedulingService';
+import { calendarService, CalendarDay, CalendarWeek, CalendarMonth, CalendarEvent } from '../services/calendarService';
 import { Job } from '../types';
 
 type ViewMode = 'list' | 'week' | 'month';
@@ -33,28 +34,71 @@ export default function ScheduleScreen() {
   const [viewMode, setViewMode] = useState<ViewMode>('list');
   const [selectedDate, setSelectedDate] = useState(new Date());
   const [daysToShow, setDaysToShow] = useState(7);
+  
+  // Calendar view data
+  const [dayView, setDayView] = useState<CalendarDay | null>(null);
+  const [weekView, setWeekView] = useState<CalendarWeek | null>(null);
+  const [monthView, setMonthView] = useState<CalendarMonth | null>(null);
 
   const loadUpcomingJobs = useCallback(async () => {
     try {
-      const data = await schedulingService.getUpcomingJobs({
-        days: daysToShow,
-      });
-      // Filter jobs to only show those on or after selected date
-      const filtered = data.filter((job) => {
-        if (!job.scheduledFor) return false;
-        const jobDate = new Date(job.scheduledFor);
-        const selected = new Date(selectedDate);
-        selected.setHours(0, 0, 0, 0);
-        return jobDate >= selected;
-      });
-      setJobs(filtered);
+      if (viewMode === 'list') {
+        const data = await schedulingService.getUpcomingJobs({
+          startDate: selectedDate.toISOString(),
+          endDate: new Date(selectedDate.getTime() + daysToShow * 24 * 60 * 60 * 1000).toISOString(),
+        });
+        setJobs(data);
+      } else if (viewMode === 'week') {
+        const weekStart = new Date(selectedDate);
+        weekStart.setDate(weekStart.getDate() - weekStart.getDay()); // Start of week (Sunday)
+        const week = await calendarService.getWeek(weekStart.toISOString().split('T')[0]);
+        setWeekView(week);
+        // Convert events to jobs format for compatibility
+        const jobsFromEvents: Job[] = week.days.flatMap(day => 
+          day.events.map(event => ({
+            id: event.jobId,
+            scheduledFor: event.startTime,
+            scheduledDuration: event.duration,
+            estimatedTravelTime: event.travelTime,
+            jobNumber: event.jobNumber,
+            customer: { name: event.customerName },
+            jobSiteAddressLine1: event.location || '',
+            city: '',
+            state: '',
+          } as Job))
+        );
+        setJobs(jobsFromEvents);
+      } else if (viewMode === 'month') {
+        const month = await calendarService.getMonth(
+          selectedDate.getFullYear(),
+          selectedDate.getMonth()
+        );
+        setMonthView(month);
+        // Convert events to jobs format for compatibility
+        const jobsFromEvents: Job[] = month.weeks.flatMap(week =>
+          week.days.flatMap(day =>
+            day.events.map(event => ({
+              id: event.jobId,
+              scheduledFor: event.startTime,
+              scheduledDuration: event.duration,
+              estimatedTravelTime: event.travelTime,
+              jobNumber: event.jobNumber,
+              customer: { name: event.customerName },
+              jobSiteAddressLine1: event.location || '',
+              city: '',
+              state: '',
+            } as Job))
+          )
+        );
+        setJobs(jobsFromEvents);
+      }
     } catch (error: any) {
       Alert.alert('Error', error.response?.data?.error?.message || 'Failed to load schedule');
     } finally {
       setLoading(false);
       setRefreshing(false);
     }
-  }, [selectedDate, daysToShow]);
+  }, [selectedDate, daysToShow, viewMode]);
 
   useEffect(() => {
     loadUpcomingJobs();
@@ -116,6 +160,7 @@ export default function ScheduleScreen() {
       newDate.setDate(newDate.getDate() + (direction === 'next' ? daysToShow : -daysToShow));
     }
     setSelectedDate(newDate);
+    setLoading(true); // Trigger reload
   };
 
   const goToToday = () => {
@@ -219,93 +264,233 @@ export default function ScheduleScreen() {
         </TouchableOpacity>
       </View>
 
-      <FlatList
-        data={sortedDates}
-        keyExtractor={(item) => item}
-        contentContainerStyle={styles.list}
-        refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
-        }
-        renderItem={({ item: dateKey }) => (
-          <View style={styles.dateSection}>
-            <View style={styles.dateHeader}>
-              <Text style={styles.dateHeaderText}>{dateKey}</Text>
-              <Text style={styles.dateJobCount}>
-                {groupedJobs[dateKey].length} job{groupedJobs[dateKey].length !== 1 ? 's' : ''}
+      {viewMode === 'month' && monthView ? (
+        <ScrollView
+          style={styles.list}
+          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
+        >
+          {monthView.weeks.map((week, weekIndex) => (
+            <View key={weekIndex} style={styles.weekContainer}>
+              <View style={styles.weekHeader}>
+                <Text style={styles.weekHeaderText}>
+                  Week of {new Date(week.startDate).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
+                </Text>
+                <Text style={styles.weekJobCount}>{week.totalJobs} jobs</Text>
+              </View>
+              {week.days.map((day, dayIndex) => {
+                const dayDate = new Date(day.date);
+                const isToday = dayDate.toDateString() === new Date().toDateString();
+                return (
+                  <View key={dayIndex} style={styles.monthDay}>
+                    <View style={[styles.monthDayHeader, isToday && styles.todayHeader]}>
+                      <Text style={[styles.monthDayName, isToday && styles.todayText]}>
+                        {dayDate.toLocaleDateString('en-US', { weekday: 'short' })}
+                      </Text>
+                      <Text style={[styles.monthDayNumber, isToday && styles.todayText]}>
+                        {dayDate.getDate()}
+                      </Text>
+                      {day.totalJobs > 0 && (
+                        <View style={styles.dayJobBadge}>
+                          <Text style={styles.dayJobBadgeText}>{day.totalJobs}</Text>
+                        </View>
+                      )}
+                    </View>
+                    {day.events.length > 0 && (
+                      <View style={styles.monthDayEvents}>
+                        {day.events.slice(0, 3).map((event) => (
+                          <TouchableOpacity
+                            key={event.id}
+                            style={styles.monthEventItem}
+                            onPress={() => navigation.navigate('JobDetail', { jobId: event.jobId })}
+                          >
+                            <Text style={styles.monthEventTime}>
+                              {formatTime(event.startTime)}
+                            </Text>
+                            <Text style={styles.monthEventTitle} numberOfLines={1}>
+                              {event.title || event.jobNumber || 'Job'}
+                            </Text>
+                          </TouchableOpacity>
+                        ))}
+                        {day.events.length > 3 && (
+                          <Text style={styles.moreEventsText}>
+                            +{day.events.length - 3} more
+                          </Text>
+                        )}
+                      </View>
+                    )}
+                  </View>
+                );
+              })}
+            </View>
+          ))}
+        </ScrollView>
+      ) : viewMode === 'week' && weekView ? (
+        <ScrollView
+          style={styles.list}
+          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
+        >
+          {weekView.days.map((day, dayIndex) => {
+            const dayDate = new Date(day.date);
+            const isToday = dayDate.toDateString() === new Date().toDateString();
+            return (
+              <View key={dayIndex} style={styles.weekDaySection}>
+                <View style={[styles.weekDayHeader, isToday && styles.todayHeader]}>
+                  <View>
+                    <Text style={[styles.weekDayName, isToday && styles.todayText]}>
+                      {dayDate.toLocaleDateString('en-US', { weekday: 'long' })}
+                    </Text>
+                    <Text style={[styles.weekDayDate, isToday && styles.todayText]}>
+                      {dayDate.toLocaleDateString('en-US', { month: 'long', day: 'numeric' })}
+                    </Text>
+                  </View>
+                  <View style={styles.weekDayStats}>
+                    <Text style={styles.weekDayJobCount}>{day.totalJobs} jobs</Text>
+                    <Text style={styles.weekDayDuration}>
+                      {formatDuration(day.totalDuration)}
+                    </Text>
+                  </View>
+                </View>
+                {day.events.length > 0 ? (
+                  day.events.map((event) => (
+                    <TouchableOpacity
+                      key={event.id}
+                      style={styles.jobCard}
+                      onPress={() => navigation.navigate('JobDetail', { jobId: event.jobId })}
+                    >
+                      <View style={styles.jobHeader}>
+                        <View style={styles.jobInfo}>
+                          <Text style={styles.jobNumber}>
+                            {event.jobNumber || event.title || 'New Job'}
+                          </Text>
+                          <Text style={styles.customerName}>
+                            {event.customerName || 'Unknown Customer'}
+                          </Text>
+                        </View>
+                        <View style={styles.timeBadge}>
+                          <Text style={styles.timeText}>
+                            {formatTime(event.startTime)}
+                          </Text>
+                        </View>
+                      </View>
+                      {event.location && (
+                        <Text style={styles.jobAddress}>{event.location}</Text>
+                      )}
+                      <View style={styles.jobMeta}>
+                        {event.duration && (
+                          <Text style={styles.metaText}>
+                            ⏱️ {formatDuration(event.duration)}
+                          </Text>
+                        )}
+                        {event.travelTime && (
+                          <Text style={styles.metaText}>
+                            🚗 {formatDuration(event.travelTime)} travel
+                          </Text>
+                        )}
+                      </View>
+                      <TouchableOpacity
+                        style={styles.rescheduleButton}
+                        onPress={() => navigation.navigate('ScheduleJob', { jobId: event.jobId })}
+                      >
+                        <Text style={styles.rescheduleButtonText}>Reschedule</Text>
+                      </TouchableOpacity>
+                    </TouchableOpacity>
+                  ))
+                ) : (
+                  <Text style={styles.noJobsText}>No jobs scheduled</Text>
+                )}
+              </View>
+            );
+          })}
+        </ScrollView>
+      ) : (
+        <FlatList
+          data={sortedDates}
+          keyExtractor={(item) => item}
+          contentContainerStyle={styles.list}
+          refreshControl={
+            <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
+          }
+          renderItem={({ item: dateKey }) => (
+            <View style={styles.dateSection}>
+              <View style={styles.dateHeader}>
+                <Text style={styles.dateHeaderText}>{dateKey}</Text>
+                <Text style={styles.dateJobCount}>
+                  {groupedJobs[dateKey].length} job{groupedJobs[dateKey].length !== 1 ? 's' : ''}
+                </Text>
+              </View>
+              {groupedJobs[dateKey]
+                .sort((a, b) => {
+                  const timeA = a.scheduledFor ? new Date(a.scheduledFor).getTime() : 0;
+                  const timeB = b.scheduledFor ? new Date(b.scheduledFor).getTime() : 0;
+                  return timeA - timeB;
+                })
+                .map((job) => (
+                  <TouchableOpacity
+                    key={job.id}
+                    style={styles.jobCard}
+                    onPress={() => navigation.navigate('JobDetail', { jobId: job.id })}
+                  >
+                    <View style={styles.jobHeader}>
+                      <View style={styles.jobInfo}>
+                        <Text style={styles.jobNumber}>
+                          {job.jobNumber || 'New Job'}
+                        </Text>
+                        <Text style={styles.customerName}>
+                          {job.customer?.name || 'Unknown Customer'}
+                        </Text>
+                      </View>
+                      <View style={styles.timeBadge}>
+                        <Text style={styles.timeText}>
+                          {formatTime(job.scheduledFor!)}
+                        </Text>
+                      </View>
+                    </View>
+                    <Text style={styles.jobAddress}>
+                      {job.jobSiteAddressLine1}, {job.city}, {job.state}
+                    </Text>
+                    <View style={styles.jobMeta}>
+                      {job.scheduledDuration && (
+                        <Text style={styles.metaText}>
+                          ⏱️ {formatDuration(job.scheduledDuration)}
+                        </Text>
+                      )}
+                      {job.estimatedTravelTime && (
+                        <Text style={styles.metaText}>
+                          🚗 {formatDuration(job.estimatedTravelTime)} travel
+                        </Text>
+                      )}
+                      {job.calendarSyncStatus && (
+                        <Text style={[
+                          styles.metaText,
+                          job.calendarSyncStatus === 'synced' && styles.syncedText,
+                          job.calendarSyncStatus === 'error' && styles.errorText,
+                        ]}>
+                          📅 {job.calendarSyncStatus}
+                        </Text>
+                      )}
+                    </View>
+                    {job.scheduledFor && (
+                      <TouchableOpacity
+                        style={styles.rescheduleButton}
+                        onPress={() => navigation.navigate('ScheduleJob', { jobId: job.id })}
+                      >
+                        <Text style={styles.rescheduleButtonText}>Reschedule</Text>
+                      </TouchableOpacity>
+                    )}
+                  </TouchableOpacity>
+                ))}
+            </View>
+          )}
+          ListEmptyComponent={
+            <View style={styles.empty}>
+              <Text style={styles.emptyText}>No scheduled jobs</Text>
+              <Text style={styles.emptySubtext}>
+                Schedule jobs from the job detail screen
               </Text>
             </View>
-            {groupedJobs[dateKey]
-              .sort((a, b) => {
-                const timeA = a.scheduledFor ? new Date(a.scheduledFor).getTime() : 0;
-                const timeB = b.scheduledFor ? new Date(b.scheduledFor).getTime() : 0;
-                return timeA - timeB;
-              })
-              .map((job) => (
-                <TouchableOpacity
-                  key={job.id}
-                  style={styles.jobCard}
-                  onPress={() => navigation.navigate('JobDetail', { jobId: job.id })}
-                >
-                  <View style={styles.jobHeader}>
-                    <View style={styles.jobInfo}>
-                      <Text style={styles.jobNumber}>
-                        {job.jobNumber || 'New Job'}
-                      </Text>
-                      <Text style={styles.customerName}>
-                        {job.customer?.name || 'Unknown Customer'}
-                      </Text>
-                    </View>
-                    <View style={styles.timeBadge}>
-                      <Text style={styles.timeText}>
-                        {formatTime(job.scheduledFor!)}
-                      </Text>
-                    </View>
-                  </View>
-                  <Text style={styles.jobAddress}>
-                    {job.jobSiteAddressLine1}, {job.city}, {job.state}
-                  </Text>
-                  <View style={styles.jobMeta}>
-                    {job.scheduledDuration && (
-                      <Text style={styles.metaText}>
-                        ⏱️ {formatDuration(job.scheduledDuration)}
-                      </Text>
-                    )}
-                    {job.estimatedTravelTime && (
-                      <Text style={styles.metaText}>
-                        🚗 {formatDuration(job.estimatedTravelTime)} travel
-                      </Text>
-                    )}
-                    {job.calendarSyncStatus && (
-                      <Text style={[
-                        styles.metaText,
-                        job.calendarSyncStatus === 'synced' && styles.syncedText,
-                        job.calendarSyncStatus === 'error' && styles.errorText,
-                      ]}>
-                        📅 {job.calendarSyncStatus}
-                      </Text>
-                    )}
-                  </View>
-                  {job.scheduledFor && (
-                    <TouchableOpacity
-                      style={styles.rescheduleButton}
-                      onPress={() => navigation.navigate('ScheduleJob', { jobId: job.id })}
-                    >
-                      <Text style={styles.rescheduleButtonText}>Reschedule</Text>
-                    </TouchableOpacity>
-                  )}
-                </TouchableOpacity>
-              ))}
-          </View>
-        )}
-        ListEmptyComponent={
-          <View style={styles.empty}>
-            <Text style={styles.emptyText}>No scheduled jobs</Text>
-            <Text style={styles.emptySubtext}>
-              Schedule jobs from the job detail screen
-            </Text>
-          </View>
-        }
-      />
+          }
+        />
+      )}
     </View>
   );
 }
@@ -518,5 +703,147 @@ const styles = StyleSheet.create({
   emptySubtext: {
     fontSize: 14,
     color: '#666',
+  },
+  weekContainer: {
+    marginBottom: 24,
+    backgroundColor: '#fff',
+    borderRadius: 12,
+    padding: 16,
+    marginHorizontal: 12,
+  },
+  weekHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 16,
+    paddingBottom: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: '#e0e0e0',
+  },
+  weekHeaderText: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#333',
+  },
+  weekJobCount: {
+    fontSize: 14,
+    color: '#666',
+  },
+  weekDaySection: {
+    marginBottom: 24,
+  },
+  weekDayHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 12,
+    padding: 12,
+    backgroundColor: '#f5f5f5',
+    borderRadius: 8,
+  },
+  todayHeader: {
+    backgroundColor: '#E3F2FD',
+    borderWidth: 2,
+    borderColor: '#007AFF',
+  },
+  weekDayName: {
+    fontSize: 18,
+    fontWeight: '600',
+    color: '#333',
+  },
+  todayText: {
+    color: '#007AFF',
+  },
+  weekDayDate: {
+    fontSize: 14,
+    color: '#666',
+    marginTop: 2,
+  },
+  weekDayStats: {
+    alignItems: 'flex-end',
+  },
+  weekDayJobCount: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#333',
+  },
+  weekDayDuration: {
+    fontSize: 12,
+    color: '#666',
+    marginTop: 2,
+  },
+  monthDay: {
+    marginBottom: 16,
+    padding: 12,
+    backgroundColor: '#f9f9f9',
+    borderRadius: 8,
+  },
+  monthDayHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 8,
+  },
+  monthDayName: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#666',
+    marginRight: 8,
+    minWidth: 40,
+  },
+  monthDayNumber: {
+    fontSize: 18,
+    fontWeight: 'bold',
+    color: '#333',
+    marginRight: 8,
+  },
+  dayJobBadge: {
+    backgroundColor: '#007AFF',
+    borderRadius: 12,
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    marginLeft: 'auto',
+  },
+  dayJobBadgeText: {
+    color: '#fff',
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  monthDayEvents: {
+    marginTop: 8,
+  },
+  monthEventItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 6,
+    paddingHorizontal: 8,
+    backgroundColor: '#fff',
+    borderRadius: 6,
+    marginBottom: 4,
+  },
+  monthEventTime: {
+    fontSize: 12,
+    color: '#007AFF',
+    fontWeight: '600',
+    marginRight: 8,
+    minWidth: 50,
+  },
+  monthEventTitle: {
+    fontSize: 14,
+    color: '#333',
+    flex: 1,
+  },
+  moreEventsText: {
+    fontSize: 12,
+    color: '#666',
+    fontStyle: 'italic',
+    marginTop: 4,
+    textAlign: 'center',
+  },
+  noJobsText: {
+    fontSize: 14,
+    color: '#999',
+    fontStyle: 'italic',
+    textAlign: 'center',
+    padding: 16,
   },
 });
