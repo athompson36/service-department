@@ -33,6 +33,9 @@ export type RootStackParamList = {
   ScheduleJob: { jobId: string };
   IntakeForm: { intakeId?: string } | undefined;
   GenerateIntakeLink: undefined;
+  BillingProfiles: { customerId?: string } | undefined;
+  BillingProfileDetail: { profileId: string; customerId: string };
+  CreateBillingProfile: { customerId: string; profileId?: string };
 };
 
 export type MainTabParamList = {

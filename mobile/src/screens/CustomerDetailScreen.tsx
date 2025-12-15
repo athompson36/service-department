@@ -156,6 +156,16 @@ export default function CustomerDetailScreen() {
         </View>
       )}
 
+      <TouchableOpacity
+        style={styles.section}
+        onPress={() => navigation.navigate('BillingProfiles', { customerId: customer.id })}
+      >
+        <View style={styles.sectionHeader}>
+          <Text style={styles.sectionTitle}>Billing Profiles</Text>
+          <Text style={styles.sectionAction}>View All →</Text>
+        </View>
+      </TouchableOpacity>
+
       <View style={styles.section}>
         <Text style={styles.sectionTitle}>Jobs ({jobs.length})</Text>
         {jobsLoading ? (
@@ -262,6 +272,16 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     color: '#333',
     marginBottom: 16,
+  },
+  sectionHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  sectionAction: {
+    fontSize: 14,
+    color: '#007AFF',
+    fontWeight: '500',
   },
   contactRow: {
     flexDirection: 'row',

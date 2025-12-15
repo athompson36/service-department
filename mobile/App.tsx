@@ -35,6 +35,9 @@ import ScheduleScreen from './src/screens/ScheduleScreen';
 import ScheduleJobScreen from './src/screens/ScheduleJobScreen';
 import IntakeFormScreen from './src/screens/IntakeFormScreen';
 import GenerateIntakeLinkScreen from './src/screens/GenerateIntakeLinkScreen';
+import BillingProfilesScreen from './src/screens/BillingProfilesScreen';
+import BillingProfileDetailScreen from './src/screens/BillingProfileDetailScreen';
+import CreateBillingProfileScreen from './src/screens/CreateBillingProfileScreen';
 import { ActivityIndicator, View, StyleSheet } from 'react-native';
 
 const Stack = createNativeStackNavigator();
@@ -212,6 +215,21 @@ function AppNavigator() {
               name="GenerateIntakeLink" 
               component={GenerateIntakeLinkScreen}
               options={{ title: 'Generate Intake Link' }}
+            />
+            <Stack.Screen 
+              name="BillingProfiles" 
+              component={BillingProfilesScreen}
+              options={{ title: 'Billing Profiles' }}
+            />
+            <Stack.Screen 
+              name="BillingProfileDetail" 
+              component={BillingProfileDetailScreen}
+              options={{ title: 'Billing Profile Details' }}
+            />
+            <Stack.Screen 
+              name="CreateBillingProfile" 
+              component={CreateBillingProfileScreen}
+              options={{ title: 'Billing Profile' }}
             />
           </>
         ) : (
