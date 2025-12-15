@@ -16,6 +16,7 @@ import {
   Share,
 } from 'react-native';
 import { useNavigation, useRoute } from '@react-navigation/native';
+import Clipboard from '@react-native-clipboard/clipboard';
 import { intakeService } from '../services/intakeService';
 import { customerService } from '../services/customerService';
 import { Customer } from '../types';
@@ -92,7 +93,7 @@ export default function GenerateIntakeLinkScreen() {
 
   const handleCopyLink = () => {
     if (!intakeLink) return;
-    // Note: You'll need to install @react-native-clipboard/clipboard for copy functionality
+    Clipboard.setString(intakeLink);
     Alert.alert('Link Copied', 'Intake link copied to clipboard');
   };
 

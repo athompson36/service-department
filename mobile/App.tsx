@@ -27,6 +27,7 @@ import SuppliersScreen from './src/screens/SuppliersScreen';
 import SupplierDetailScreen from './src/screens/SupplierDetailScreen';
 import SupplierPartsScreen from './src/screens/SupplierPartsScreen';
 import CreatePurchaseOrderScreen from './src/screens/CreatePurchaseOrderScreen';
+import PurchaseOrdersScreen from './src/screens/PurchaseOrdersScreen';
 import JobMaterialsScreen from './src/screens/JobMaterialsScreen';
 import AddMaterialScreen from './src/screens/AddMaterialScreen';
 import ScheduleScreen from './src/screens/ScheduleScreen';
@@ -170,6 +171,11 @@ function AppNavigator() {
               name="CreatePurchaseOrder" 
               component={CreatePurchaseOrderScreen}
               options={{ title: 'Create Purchase Order' }}
+            />
+            <Stack.Screen 
+              name="PurchaseOrders" 
+              component={PurchaseOrdersScreen}
+              options={{ title: 'Purchase Orders' }}
             />
             <Stack.Screen 
               name="JobMaterials" 
