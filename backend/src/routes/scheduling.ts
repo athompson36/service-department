@@ -80,7 +80,8 @@ schedulingRouter.post("/jobs/:id/schedule", async (req: Request, res: Response) 
       calculatedTravelTime = await estimateTravelTime("", job.jobSiteAddressLine1);
     }
 
-    // Update job with schedule
+    // PRIMARY: Update job with schedule in database FIRST
+    // This is the source of truth - all scheduling data is stored here
     const updatedJob = await prisma.job.update({
       where: { id },
       data: {
@@ -88,38 +89,62 @@ schedulingRouter.post("/jobs/:id/schedule", async (req: Request, res: Response) 
         scheduledDuration: jobDuration,
         estimatedTravelTime: calculatedTravelTime,
         status: job.status === "lead" || job.status === "estimating" ? "scheduled" : job.status,
+        // Calendar sync status is optional - only set if user requested sync
         calendarSyncStatus: syncToCalendar ? "pending" : null,
+        calendarEventId: null, // Will be set if sync succeeds
       },
       include: {
-        customer: true,
+        customer: {
+          select: {
+            id: true,
+            name: true,
+            phone: true,
+          },
+        },
       },
     });
 
-    // Sync to Google Calendar if requested
+    // SECONDARY: Sync to Google Calendar if requested (OPTIONAL)
+    // This happens AFTER database save and does not block scheduling
     let calendarEvent = null;
+    let calendarSyncError = null;
     if (syncToCalendar) {
       try {
         // Use provided accessToken/calendarId if available, otherwise use stored credentials
         const event = await syncJobToGoogleCalendar(id, calendarId, accessToken);
         calendarEvent = event;
+        
+        // Update job with successful sync status
+        await prisma.job.update({
+          where: { id },
+          data: {
+            calendarSyncStatus: "synced",
+            calendarEventId: event.eventId || null,
+          },
+        });
       } catch (error: any) {
-        console.error("Error syncing to Google Calendar:", error);
-        // Update job with error status
+        console.error("Error syncing to Google Calendar (non-blocking):", error);
+        calendarSyncError = error.message;
+        
+        // Update job with error status, but scheduling still succeeded
         await prisma.job.update({
           where: { id },
           data: {
             calendarSyncStatus: "error",
           },
         });
-        // Don't fail the request, just log the error
+        // Note: We don't fail the request - scheduling in database is the priority
       }
     }
 
     res.json({
       data: updatedJob,
       conflictCheck,
-      calendarEvent,
-      message: "Job scheduled successfully",
+      calendarEvent: calendarEvent || undefined,
+      calendarSyncError: calendarSyncError || undefined,
+      message: calendarSyncError 
+        ? "Job scheduled successfully. Calendar sync failed but job is saved."
+        : "Job scheduled successfully",
     });
   } catch (error: any) {
     console.error("Error scheduling job:", error);
@@ -154,18 +179,8 @@ schedulingRouter.post("/jobs/:id/unschedule", async (req: Request, res: Response
       });
     }
 
-    // Delete from Google Calendar if requested
-    if (deleteFromCalendar && job.calendarEventId) {
-      try {
-        // Use provided accessToken/calendarId if available, otherwise use stored credentials
-        await deleteJobFromGoogleCalendar(id, calendarId, accessToken);
-      } catch (error: any) {
-        console.error("Error deleting from Google Calendar:", error);
-        // Continue with unscheduling even if calendar delete fails
-      }
-    }
-
-    // Update job
+    // PRIMARY: Update job in database FIRST (remove schedule)
+    // This is the source of truth
     const updatedJob = await prisma.job.update({
       where: { id },
       data: {
@@ -177,6 +192,18 @@ schedulingRouter.post("/jobs/:id/unschedule", async (req: Request, res: Response
         status: job.status === "scheduled" ? "estimating" : job.status,
       },
     });
+
+    // SECONDARY: Delete from Google Calendar if requested (OPTIONAL)
+    // This happens AFTER database update and does not block unscheduling
+    if (deleteFromCalendar && job.calendarEventId) {
+      try {
+        // Use provided accessToken/calendarId if available, otherwise use stored credentials
+        await deleteJobFromGoogleCalendar(id, calendarId, accessToken);
+      } catch (error: any) {
+        console.error("Error deleting from Google Calendar (non-blocking):", error);
+        // Continue - unscheduling in database already succeeded
+      }
+    }
 
     res.json({
       data: updatedJob,

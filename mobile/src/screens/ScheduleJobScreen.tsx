@@ -412,9 +412,9 @@ export default function ScheduleJobScreen() {
 
         <View style={styles.switchRow}>
           <View style={styles.switchLabel}>
-            <Text style={styles.switchText}>Sync to Calendar</Text>
+            <Text style={styles.switchText}>Sync to Google Calendar (Optional)</Text>
             <Text style={styles.switchDescription}>
-              Add this job to your Google Calendar
+              Optionally sync to external calendar. All scheduling data is saved to your database regardless.
             </Text>
           </View>
           <Switch value={syncToCalendar} onValueChange={setSyncToCalendar} />

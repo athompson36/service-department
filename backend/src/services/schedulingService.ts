@@ -281,28 +281,51 @@ export async function deleteJobFromGoogleCalendar(
  * Get upcoming scheduled jobs
  */
 export async function getUpcomingScheduledJobs(
-  days: number = 7
+  startDate?: Date,
+  endDate?: Date
 ): Promise<any[]> {
-  const startDate = new Date();
-  const endDate = new Date();
-  endDate.setDate(endDate.getDate() + days);
+  const start = startDate || new Date();
+  const end = endDate || (() => {
+    const date = new Date();
+    date.setDate(date.getDate() + 7);
+    return date;
+  })();
 
+  // Get all scheduled jobs from database (source of truth)
   const jobs = await prisma.job.findMany({
     where: {
       status: {
         in: ['scheduled', 'working'],
       },
       scheduledFor: {
-        gte: startDate,
-        lte: endDate,
+        gte: start,
+        lte: end,
       },
     },
-    include: {
+    select: {
+      id: true,
+      jobNumber: true,
+      customerId: true,
+      status: true,
+      scheduledFor: true,
+      scheduledDuration: true,
+      estimatedTravelTime: true,
+      jobSiteAddressLine1: true,
+      jobSiteAddressLine2: true,
+      city: true,
+      state: true,
+      postalCode: true,
+      contactName: true,
+      contactPhone: true,
+      notes: true,
+      calendarEventId: true,
+      calendarSyncStatus: true,
       customer: {
         select: {
           id: true,
           name: true,
           phone: true,
+          primaryEmail: true,
         },
       },
     },
