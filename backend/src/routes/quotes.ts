@@ -27,10 +27,12 @@ quotesRouter.get("/", async (req: Request, res: Response) => {
           select: {
             id: true,
             jobNumber: true,
+            customerId: true,
             customer: {
               select: {
                 id: true,
                 name: true,
+                phone: true,
               },
             },
           },
@@ -39,6 +41,7 @@ quotesRouter.get("/", async (req: Request, res: Response) => {
           select: {
             id: true,
             billingName: true,
+            billingEmail: true,
           },
         },
       },
@@ -72,16 +75,64 @@ quotesRouter.get("/:id", async (req: Request, res: Response) => {
       where: { id },
       include: {
         job: {
-          include: {
-            customer: true,
+          select: {
+            id: true,
+            jobNumber: true,
+            customerId: true,
+            status: true,
+            contactName: true,
+            contactPhone: true,
+            contactEmail: true,
+            jobSiteAddressLine1: true,
+            jobSiteAddressLine2: true,
+            city: true,
+            state: true,
+            postalCode: true,
+            notes: true,
+            customer: {
+              select: {
+                id: true,
+                name: true,
+                phone: true,
+                primaryEmail: true,
+              },
+            },
             materials: {
-              include: {
-                part: true,
+              select: {
+                id: true,
+                partId: true,
+                quantity: true,
+                unit: true,
+                unitCost: true,
+                unitPrice: true,
+                source: true,
+                notes: true,
+                part: {
+                  select: {
+                    id: true,
+                    name: true,
+                    description: true,
+                    partNumber: true,
+                    category: true,
+                    defaultUnit: true,
+                  },
+                },
               },
             },
           },
         },
-        billingProfile: true,
+        billingProfile: {
+          select: {
+            id: true,
+            billingName: true,
+            billingEmail: true,
+            billingAddressLine1: true,
+            billingAddressLine2: true,
+            billingCity: true,
+            billingState: true,
+            billingPostalCode: true,
+          },
+        },
       },
     });
 
