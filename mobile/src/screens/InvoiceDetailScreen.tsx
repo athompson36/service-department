@@ -43,10 +43,26 @@ export default function InvoiceDetailScreen() {
   const [emailModalVisible, setEmailModalVisible] = useState(false);
   const [emailDraft, setEmailDraft] = useState<Email | null>(null);
   const [creatingEmail, setCreatingEmail] = useState(false);
+  const [emailDrafts, setEmailDrafts] = useState<Email[]>([]);
+  const [editingEmail, setEditingEmail] = useState(false);
+  const [emailTo, setEmailTo] = useState('');
+  const [emailSubject, setEmailSubject] = useState('');
+  const [emailBody, setEmailBody] = useState('');
 
   useEffect(() => {
     loadInvoice();
+    loadEmailDrafts();
   }, [invoiceId]);
+
+  const loadEmailDrafts = async () => {
+    try {
+      const drafts = await emailService.getEmails({ relatedInvoiceId: invoiceId });
+      setEmailDrafts(drafts);
+    } catch (error) {
+      // Silently fail - drafts are optional
+      console.error('Failed to load email drafts:', error);
+    }
+  };
 
   const loadInvoice = async () => {
     try {
@@ -178,14 +194,40 @@ export default function InvoiceDetailScreen() {
       return;
     }
 
+    // Check if there's an existing draft
+    const existingDraft = emailDrafts.find(e => e.status === 'draft' || e.status === 'pending_approval');
+    if (existingDraft) {
+      // Load existing draft
+      try {
+        const draft = await emailService.getEmail(existingDraft.id);
+        setEmailDraft(draft);
+        setEmailTo(draft.to);
+        setEmailSubject(draft.subject);
+        setEmailBody(draft.bodyText || draft.bodyHtml || '');
+        setEditingEmail(false);
+        setEmailModalVisible(true);
+      } catch (error: any) {
+        Alert.alert('Error', 'Failed to load email draft. Creating new draft...');
+        await createNewEmailDraft();
+      }
+    } else {
+      await createNewEmailDraft();
+    }
+  };
+
+  const createNewEmailDraft = async () => {
+    if (!invoice) return;
     setCreatingEmail(true);
     try {
-      // Create email draft
       const draft = await emailService.createInvoiceEmailDraft(invoiceId, {
         includeDocument: true,
         documentFormat: 'pdf',
       });
       setEmailDraft(draft);
+      setEmailTo(draft.to);
+      setEmailSubject(draft.subject);
+      setEmailBody(draft.bodyText || draft.bodyHtml || '');
+      setEditingEmail(false);
       setEmailModalVisible(true);
     } catch (error: any) {
       Alert.alert('Error', error.response?.data?.error?.message || 'Failed to create email draft');
@@ -194,8 +236,38 @@ export default function InvoiceDetailScreen() {
     }
   };
 
+  const handleUpdateEmailDraft = async () => {
+    if (!emailDraft) return;
+
+    setActionLoading(true);
+    try {
+      const updated = await emailService.updateEmail(emailDraft.id, {
+        to: emailTo,
+        subject: emailSubject,
+        bodyText: emailBody,
+        bodyHtml: emailBody, // For simplicity, using same text for HTML
+      });
+      setEmailDraft(updated);
+      setEditingEmail(false);
+      await loadEmailDrafts();
+      Alert.alert('Success', 'Email draft updated');
+    } catch (error: any) {
+      Alert.alert('Error', error.response?.data?.error?.message || 'Failed to update email draft');
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
   const handleSendEmail = async () => {
     if (!emailDraft) return;
+
+    // If editing, save changes first
+    if (editingEmail) {
+      await handleUpdateEmailDraft();
+      // Reload draft to get updated version
+      const updated = await emailService.getEmail(emailDraft.id);
+      setEmailDraft(updated);
+    }
 
     setActionLoading(true);
     try {
@@ -210,7 +282,9 @@ export default function InvoiceDetailScreen() {
       if (result.success) {
         // Also update invoice status to 'sent' if needed
         await loadInvoice();
+        await loadEmailDrafts();
         setEmailModalVisible(false);
+        setEmailDraft(null);
         Alert.alert('Success', 'Invoice email sent successfully');
       } else {
         Alert.alert('Error', result.error || 'Failed to send email');
@@ -467,42 +541,66 @@ export default function InvoiceDetailScreen() {
           {emailDraft ? (
             <ScrollView style={styles.modalContent}>
               <View style={styles.emailSection}>
-                <Text style={styles.emailLabel}>To:</Text>
-                <Text style={styles.emailValue}>{emailDraft.to}</Text>
-                {emailDraft.toName && (
-                  <>
-                    <Text style={styles.emailLabel}>To Name:</Text>
-                    <Text style={styles.emailValue}>{emailDraft.toName}</Text>
-                  </>
+                <View style={styles.emailSectionHeader}>
+                  <Text style={styles.emailLabel}>To:</Text>
+                  {!editingEmail && (
+                    <TouchableOpacity
+                      onPress={() => setEditingEmail(true)}
+                      style={styles.editButton}
+                    >
+                      <Text style={styles.editButtonText}>✏️ Edit</Text>
+                    </TouchableOpacity>
+                  )}
+                </View>
+                {editingEmail ? (
+                  <TextInput
+                    style={styles.emailInput}
+                    value={emailTo}
+                    onChangeText={setEmailTo}
+                    keyboardType="email-address"
+                    autoCapitalize="none"
+                    placeholder="Recipient email"
+                  />
+                ) : (
+                  <Text style={styles.emailValue}>{emailDraft.to}</Text>
                 )}
               </View>
 
               <View style={styles.emailSection}>
                 <Text style={styles.emailLabel}>From:</Text>
-                <Text style={styles.emailValue}>{emailDraft.from}</Text>
-                {emailDraft.fromName && (
-                  <>
-                    <Text style={styles.emailLabel}>From Name:</Text>
-                    <Text style={styles.emailValue}>{emailDraft.fromName}</Text>
-                  </>
-                )}
+                <Text style={styles.emailValue}>{emailDraft.fromName || emailDraft.from}</Text>
               </View>
 
               <View style={styles.emailSection}>
                 <Text style={styles.emailLabel}>Subject:</Text>
-                <Text style={styles.emailValue}>{emailDraft.subject}</Text>
+                {editingEmail ? (
+                  <TextInput
+                    style={styles.emailInput}
+                    value={emailSubject}
+                    onChangeText={setEmailSubject}
+                    placeholder="Email subject"
+                  />
+                ) : (
+                  <Text style={styles.emailValue}>{emailDraft.subject}</Text>
+                )}
               </View>
 
               <View style={styles.emailSection}>
                 <Text style={styles.emailLabel}>Body:</Text>
-                {emailDraft.bodyHtml ? (
-                  <View style={styles.emailBodyContainer}>
-                    <Text style={styles.emailBodyText} selectable>
-                      {emailDraft.bodyText || emailDraft.bodyHtml.replace(/<[^>]*>/g, '')}
-                    </Text>
-                  </View>
+                {editingEmail ? (
+                  <TextInput
+                    style={[styles.emailInput, styles.emailBodyInput]}
+                    value={emailBody}
+                    onChangeText={setEmailBody}
+                    multiline
+                    numberOfLines={10}
+                    placeholder="Email body"
+                    textAlignVertical="top"
+                  />
                 ) : (
-                  <Text style={styles.emailBodyText} selectable>{emailDraft.bodyText}</Text>
+                  <Text style={styles.emailBodyText} selectable>
+                    {emailDraft.bodyText || emailDraft.bodyHtml?.replace(/<[^>]*>/g, '') || 'No body content'}
+                  </Text>
                 )}
               </View>
 
@@ -511,6 +609,34 @@ export default function InvoiceDetailScreen() {
                   <Text style={styles.warningText}>
                     ⚠️ This email requires admin approval before sending.
                   </Text>
+                </View>
+              )}
+
+              {editingEmail && (
+                <View style={styles.emailSection}>
+                  <TouchableOpacity
+                    style={[styles.modalButton, styles.modalSaveButton]}
+                    onPress={handleUpdateEmailDraft}
+                    disabled={actionLoading}
+                  >
+                    {actionLoading ? (
+                      <ActivityIndicator color="#fff" />
+                    ) : (
+                      <Text style={styles.modalSaveButtonText}>Save Changes</Text>
+                    )}
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    style={[styles.modalButton, styles.modalCancelEditButton]}
+                    onPress={() => {
+                      setEditingEmail(false);
+                      setEmailTo(emailDraft.to);
+                      setEmailSubject(emailDraft.subject);
+                      setEmailBody(emailDraft.bodyText || emailDraft.bodyHtml || '');
+                    }}
+                    disabled={actionLoading}
+                  >
+                    <Text style={styles.modalCancelEditButtonText}>Cancel</Text>
+                  </TouchableOpacity>
                 </View>
               )}
             </ScrollView>
@@ -721,6 +847,12 @@ const styles = StyleSheet.create({
   emailSection: {
     marginBottom: 20,
   },
+  emailSectionHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 4,
+  },
   emailLabel: {
     fontSize: 14,
     fontWeight: '600',
@@ -731,6 +863,20 @@ const styles = StyleSheet.create({
     fontSize: 16,
     color: '#333',
     marginBottom: 12,
+  },
+  emailInput: {
+    borderWidth: 1,
+    borderColor: '#e0e0e0',
+    borderRadius: 8,
+    padding: 12,
+    fontSize: 16,
+    color: '#333',
+    backgroundColor: '#fff',
+    marginTop: 4,
+  },
+  emailBodyInput: {
+    minHeight: 150,
+    textAlignVertical: 'top',
   },
   emailBodyContainer: {
     backgroundColor: '#f5f5f5',
