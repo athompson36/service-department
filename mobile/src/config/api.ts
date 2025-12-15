@@ -7,7 +7,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 
 // Change this to your server URL
 const API_BASE_URL = __DEV__ 
-  ? 'http://192.168.4.100:4000' // Development server
+  ? 'http://192.168.4.187:4000' // Development server
   : 'https://api.servicedepartment.com'; // Production server
 
 // Create axios instance
