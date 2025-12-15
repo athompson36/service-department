@@ -86,6 +86,7 @@ model Job {
   invoices       Invoice[]
   purchaseOrders PurchaseOrder[]
   quotes         Quote[]
+  files          JobFile[]
 
   @@map("jobs")
 }
@@ -413,4 +414,27 @@ model User {
   apiKey      ApiKey?  @relation(fields: [apiKeyId], references: [id])
 
   @@map("users")
+}
+
+// ============================================
+// File Management
+// ============================================
+
+model JobFile {
+  id          String   @id @default(cuid())
+  jobId       String   @map("job_id")
+  fileName    String   @map("file_name")
+  originalName String  @map("original_name")
+  mimeType    String   @map("mime_type")
+  fileSize    Int      @map("file_size") // Size in bytes
+  filePath    String   @map("file_path") @db.Text // Path on server filesystem
+  uploadedBy  String?  @map("uploaded_by") // "customer" or user ID for staff/admin
+  uploadedVia String?  @map("uploaded_via") // "intake_form", "mobile_app", "web"
+  description String?  @db.Text
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  job Job @relation(fields: [jobId], references: [id], onDelete: Cascade)
+
+  @@map("job_files")
 }

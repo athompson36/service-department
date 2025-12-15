@@ -13,15 +13,26 @@ import {
   TouchableOpacity,
   Alert,
   ActivityIndicator,
+  Image,
 } from 'react-native';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { RootStackParamList } from '../types/navigation';
+import * as ImagePicker from 'expo-image-picker';
+import * as DocumentPicker from 'expo-document-picker';
 
 type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
 import { intakeService, IntakeFormData } from '../services/intakeService';
 import { customerService } from '../services/customerService';
+import { fileService } from '../services/fileService';
 import { Customer } from '../types';
+
+interface SelectedFile {
+  uri: string;
+  name: string;
+  type: string;
+  size?: number;
+}
 
 export default function IntakeFormScreen() {
   const navigation = useNavigation<NavigationProp>();
@@ -33,6 +44,8 @@ export default function IntakeFormScreen() {
   const [selectedCustomer, setSelectedCustomer] = useState<Customer | null>(null);
   const [showCustomerPicker, setShowCustomerPicker] = useState(false);
   const [useSameAddress, setUseSameAddress] = useState(true);
+  const [selectedFiles, setSelectedFiles] = useState<SelectedFile[]>([]);
+  const [uploadingFiles, setUploadingFiles] = useState(false);
 
   const [formData, setFormData] = useState<IntakeFormData>({
     contactName: '',
@@ -102,6 +115,57 @@ export default function IntakeFormScreen() {
     }
   };
 
+  const handlePickImage = async () => {
+    const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (status !== 'granted') {
+      Alert.alert('Permission Required', 'Please grant camera roll permissions to upload images');
+      return;
+    }
+
+    const result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ImagePicker.MediaTypeOptions.Images,
+      allowsMultipleSelection: true,
+      quality: 0.8,
+    });
+
+    if (!result.canceled && result.assets) {
+      const newFiles = result.assets.map(asset => ({
+        uri: asset.uri,
+        name: asset.fileName || `image_${Date.now()}.jpg`,
+        type: asset.type || 'image/jpeg',
+        size: asset.fileSize,
+      }));
+      setSelectedFiles([...selectedFiles, ...newFiles]);
+    }
+  };
+
+  const handlePickDocument = async () => {
+    try {
+      const result = await DocumentPicker.getDocumentAsync({
+        type: ['application/pdf', 'image/*'],
+        multiple: true,
+        copyToCacheDirectory: true,
+      });
+
+      if (!result.canceled && result.assets) {
+        const newFiles = result.assets.map(asset => ({
+          uri: asset.uri,
+          name: asset.name,
+          type: asset.mimeType || 'application/octet-stream',
+          size: asset.size,
+        }));
+        setSelectedFiles([...selectedFiles, ...newFiles]);
+      }
+    } catch (error) {
+      console.error('Error picking document:', error);
+    }
+  };
+
+  const handleRemoveFile = (index: number) => {
+    const newFiles = selectedFiles.filter((_, i) => i !== index);
+    setSelectedFiles(newFiles);
+  };
+
   const handleSubmit = async () => {
     // Validation
     if (!formData.contactName || !formData.contactPhone) {
@@ -121,10 +185,36 @@ export default function IntakeFormScreen() {
 
     setLoading(true);
     try {
+      // Submit intake form
       const result = await intakeService.submitIntake(formData);
+
+      // Upload files if any
+      if (selectedFiles.length > 0) {
+        setUploadingFiles(true);
+        try {
+          for (const file of selectedFiles) {
+            await fileService.uploadFile(
+              result.job.id,
+              file.uri,
+              file.name,
+              file.type,
+              'Uploaded from intake form'
+            );
+          }
+        } catch (fileError: any) {
+          console.error('Error uploading files:', fileError);
+          Alert.alert(
+            'Warning',
+            'Intake submitted but some files failed to upload. You can upload them later from the job detail screen.'
+          );
+        } finally {
+          setUploadingFiles(false);
+        }
+      }
+
       Alert.alert(
         'Success',
-        `Intake submitted successfully!\n\nJob: ${result.job.jobNumber}\nCustomer: ${result.customer.name}`,
+        `Intake submitted successfully!\n\nJob: ${result.job.jobNumber}\nCustomer: ${result.customer.name}${selectedFiles.length > 0 ? `\n\n${selectedFiles.length} file(s) uploaded` : ''}`,
         [
           {
             text: 'OK',
@@ -378,15 +468,65 @@ export default function IntakeFormScreen() {
         />
       </View>
 
+      <View style={styles.section}>
+        <Text style={styles.sectionTitle}>Upload Files (Prints, Photos, etc.)</Text>
+        <Text style={styles.sectionSubtitle}>
+          You can upload photos, PDFs, or other documents related to this job
+        </Text>
+        
+        <View style={styles.fileButtons}>
+          <TouchableOpacity style={styles.fileButton} onPress={handlePickImage}>
+            <Text style={styles.fileButtonText}>📷 Add Photos</Text>
+          </TouchableOpacity>
+          <TouchableOpacity style={styles.fileButton} onPress={handlePickDocument}>
+            <Text style={styles.fileButtonText}>📄 Add Documents</Text>
+          </TouchableOpacity>
+        </View>
+
+        {selectedFiles.length > 0 && (
+          <View style={styles.filesList}>
+            {selectedFiles.map((file, index) => (
+              <View key={index} style={styles.fileItem}>
+                {file.type.startsWith('image/') ? (
+                  <Image source={{ uri: file.uri }} style={styles.fileThumbnail} />
+                ) : (
+                  <View style={styles.fileIcon}>
+                    <Text style={styles.fileIconText}>📄</Text>
+                  </View>
+                )}
+                <View style={styles.fileInfo}>
+                  <Text style={styles.fileName} numberOfLines={1}>
+                    {file.name}
+                  </Text>
+                  {file.size && (
+                    <Text style={styles.fileSize}>
+                      {(file.size / 1024).toFixed(1)} KB
+                    </Text>
+                  )}
+                </View>
+                <TouchableOpacity
+                  style={styles.removeFileButton}
+                  onPress={() => handleRemoveFile(index)}
+                >
+                  <Text style={styles.removeFileButtonText}>✕</Text>
+                </TouchableOpacity>
+              </View>
+            ))}
+          </View>
+        )}
+      </View>
+
       <TouchableOpacity
-        style={[styles.submitButton, loading && styles.submitButtonDisabled]}
+        style={[styles.submitButton, (loading || uploadingFiles) && styles.submitButtonDisabled]}
         onPress={handleSubmit}
-        disabled={loading}
+        disabled={loading || uploadingFiles}
       >
-        {loading ? (
+        {(loading || uploadingFiles) ? (
           <ActivityIndicator color="#fff" />
         ) : (
-          <Text style={styles.submitButtonText}>Submit Intake</Text>
+          <Text style={styles.submitButtonText}>
+            {uploadingFiles ? 'Uploading Files...' : 'Submit Intake'}
+          </Text>
         )}
       </TouchableOpacity>
     </ScrollView>
@@ -534,6 +674,83 @@ const styles = StyleSheet.create({
     color: '#fff',
     fontSize: 16,
     fontWeight: '600',
+  },
+  sectionSubtitle: {
+    fontSize: 14,
+    color: '#666',
+    marginBottom: 16,
+  },
+  fileButtons: {
+    flexDirection: 'row',
+    gap: 12,
+    marginBottom: 16,
+  },
+  fileButton: {
+    flex: 1,
+    backgroundColor: '#007AFF',
+    padding: 12,
+    borderRadius: 8,
+    alignItems: 'center',
+  },
+  fileButtonText: {
+    color: '#fff',
+    fontSize: 16,
+    fontWeight: '600',
+  },
+  filesList: {
+    marginTop: 8,
+  },
+  fileItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#f5f5f5',
+    padding: 12,
+    borderRadius: 8,
+    marginBottom: 8,
+  },
+  fileThumbnail: {
+    width: 50,
+    height: 50,
+    borderRadius: 4,
+    marginRight: 12,
+  },
+  fileIcon: {
+    width: 50,
+    height: 50,
+    backgroundColor: '#ddd',
+    borderRadius: 4,
+    marginRight: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  fileIconText: {
+    fontSize: 24,
+  },
+  fileInfo: {
+    flex: 1,
+  },
+  fileName: {
+    fontSize: 14,
+    fontWeight: '500',
+    color: '#333',
+    marginBottom: 4,
+  },
+  fileSize: {
+    fontSize: 12,
+    color: '#666',
+  },
+  removeFileButton: {
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    backgroundColor: '#ff3b30',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  removeFileButtonText: {
+    color: '#fff',
+    fontSize: 18,
+    fontWeight: 'bold',
   },
 });
 

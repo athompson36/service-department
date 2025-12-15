@@ -19,8 +19,10 @@ import { RootStackParamList } from '../types/navigation';
 
 type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
 import { jobService } from '../services/jobService';
+import { fileService, JobFile } from '../services/fileService';
 import { Job } from '../types';
 import { useAuth } from '../context/AuthContext';
+import * as WebBrowser from 'expo-web-browser';
 
 const STATUS_OPTIONS = [
   { value: 'lead', label: 'Lead', color: '#FF9500' },
@@ -43,10 +45,57 @@ export default function JobDetailScreen() {
   const [loading, setLoading] = useState(true);
   const [statusModalVisible, setStatusModalVisible] = useState(false);
   const [updating, setUpdating] = useState(false);
+  const [files, setFiles] = useState<JobFile[]>([]);
+  const [loadingFiles, setLoadingFiles] = useState(false);
 
   useEffect(() => {
     loadJob();
+    loadFiles();
   }, [jobId]);
+
+  const loadFiles = async () => {
+    setLoadingFiles(true);
+    try {
+      const jobFiles = await fileService.getJobFiles(jobId);
+      setFiles(jobFiles);
+    } catch (error: any) {
+      console.error('Failed to load files:', error);
+    } finally {
+      setLoadingFiles(false);
+    }
+  };
+
+  const handleViewFile = async (file: JobFile) => {
+    try {
+      const url = fileService.getFileViewUrl(file.id);
+      await WebBrowser.openBrowserAsync(url);
+    } catch (error: any) {
+      Alert.alert('Error', 'Failed to open file');
+    }
+  };
+
+  const handleDeleteFile = (file: JobFile) => {
+    Alert.alert(
+      'Delete File',
+      `Are you sure you want to delete "${file.originalName}"?`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Delete',
+          style: 'destructive',
+          onPress: async () => {
+            try {
+              await fileService.deleteFile(file.id);
+              await loadFiles();
+              Alert.alert('Success', 'File deleted');
+            } catch (error: any) {
+              Alert.alert('Error', 'Failed to delete file');
+            }
+          },
+        },
+      ]
+    );
+  };
 
   const loadJob = async () => {
     try {
@@ -169,7 +218,7 @@ export default function JobDetailScreen() {
         )}
       </View>
 
-      <TouchableOpacity
+        <TouchableOpacity
         style={styles.materialsButton}
         onPress={() => navigation.navigate('JobMaterials', { jobId: job.id })}
       >
@@ -177,6 +226,43 @@ export default function JobDetailScreen() {
           📦 View Materials ({job.materials?.length || 0})
         </Text>
       </TouchableOpacity>
+
+      <View style={styles.section}>
+        <Text style={styles.sectionTitle}>Files ({files.length})</Text>
+        {loadingFiles ? (
+          <ActivityIndicator size="small" color="#007AFF" style={styles.filesLoading} />
+        ) : files.length === 0 ? (
+          <Text style={styles.noFiles}>No files uploaded yet</Text>
+        ) : (
+          files.map((file) => (
+            <View key={file.id} style={styles.fileItem}>
+              <View style={styles.fileInfo}>
+                <Text style={styles.fileName}>{file.originalName}</Text>
+                <Text style={styles.fileMeta}>
+                  {(file.fileSize / 1024).toFixed(1)} KB • {new Date(file.createdAt).toLocaleDateString()}
+                  {file.uploadedBy === 'customer' && ' • Uploaded by customer'}
+                </Text>
+              </View>
+              <View style={styles.fileActions}>
+                <TouchableOpacity
+                  style={styles.fileActionButton}
+                  onPress={() => handleViewFile(file)}
+                >
+                  <Text style={styles.fileActionText}>View</Text>
+                </TouchableOpacity>
+                {isAdmin && (
+                  <TouchableOpacity
+                    style={[styles.fileActionButton, styles.deleteFileButton]}
+                    onPress={() => handleDeleteFile(file)}
+                  >
+                    <Text style={[styles.fileActionText, styles.deleteFileText]}>Delete</Text>
+                  </TouchableOpacity>
+                )}
+              </View>
+            </View>
+          ))
+        )}
+      </View>
 
       {job.scheduledFor ? (
         <View style={styles.scheduleSection}>
