@@ -16,6 +16,7 @@ import {
   Linking,
   Switch,
   RefreshControl,
+  Modal,
 } from 'react-native';
 import { useRoute, useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -23,14 +24,16 @@ import { RootStackParamList } from '../types/navigation';
 
 type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
 import { quoteService } from '../services/quoteService';
+import { emailService, Email } from '../services/emailService';
 import { Quote } from '../types';
 import { useAuth } from '../context/AuthContext';
+import * as WebBrowser from 'expo-web-browser';
 
 export default function QuoteDetailScreen() {
   const route = useRoute();
   const navigation = useNavigation<NavigationProp>();
   const { quoteId } = route.params as { quoteId: string };
-  const { isAdmin } = useAuth();
+  const { isAdmin, user } = useAuth();
 
   const [quote, setQuote] = useState<Quote | null>(null);
   const [loading, setLoading] = useState(true);
@@ -39,6 +42,9 @@ export default function QuoteDetailScreen() {
   const [editing, setEditing] = useState(false);
   const [notes, setNotes] = useState('');
   const [showLineItems, setShowLineItems] = useState(false);
+  const [emailModalVisible, setEmailModalVisible] = useState(false);
+  const [emailDraft, setEmailDraft] = useState<Email | null>(null);
+  const [creatingEmail, setCreatingEmail] = useState(false);
 
   useEffect(() => {
     loadQuote();
@@ -104,13 +110,59 @@ export default function QuoteDetailScreen() {
   };
 
   const handleSend = async () => {
+    if (!quote) return;
+
+    // Check if billing email exists
+    const billingEmail = quote.billingProfile?.billingEmail || quote.job?.customer?.primaryEmail;
+    if (!billingEmail) {
+      Alert.alert(
+        'Missing Email',
+        'Billing email is required to send the quote. Please add a billing email to the customer or billing profile.',
+        [{ text: 'OK' }]
+      );
+      return;
+    }
+
+    setCreatingEmail(true);
+    try {
+      // Create email draft
+      const draft = await emailService.createQuoteEmailDraft(quoteId, {
+        includeDocument: true,
+        documentFormat: 'pdf',
+      });
+      setEmailDraft(draft);
+      setEmailModalVisible(true);
+    } catch (error: any) {
+      Alert.alert('Error', error.response?.data?.error?.message || 'Failed to create email draft');
+    } finally {
+      setCreatingEmail(false);
+    }
+  };
+
+  const handleSendEmail = async () => {
+    if (!emailDraft) return;
+
     setActionLoading(true);
     try {
-      await quoteService.sendQuote(quoteId);
-      await loadQuote();
-      Alert.alert('Success', 'Quote sent');
+      // If email requires approval and user is admin, approve it first
+      if (emailDraft.requiresApproval && isAdmin && user?.id) {
+        await emailService.approveEmail(emailDraft.id, user.id);
+      }
+
+      // Send the email
+      const result = await emailService.sendEmail(emailDraft.id, !emailDraft.requiresApproval || isAdmin);
+
+      if (result.success) {
+        // Also update quote status to 'sent'
+        await quoteService.sendQuote(quoteId);
+        await loadQuote();
+        setEmailModalVisible(false);
+        Alert.alert('Success', 'Quote email sent successfully');
+      } else {
+        Alert.alert('Error', result.error || 'Failed to send email');
+      }
     } catch (error: any) {
-      Alert.alert('Error', error.response?.data?.error?.message || 'Failed to send quote');
+      Alert.alert('Error', error.response?.data?.error?.message || 'Failed to send email');
     } finally {
       setActionLoading(false);
     }
@@ -410,9 +462,9 @@ export default function QuoteDetailScreen() {
           <TouchableOpacity
             style={[styles.actionButton, styles.sendButton]}
             onPress={handleSend}
-            disabled={actionLoading}
+            disabled={actionLoading || creatingEmail}
           >
-            {actionLoading ? (
+            {actionLoading || creatingEmail ? (
               <ActivityIndicator color="#fff" />
             ) : (
               <Text style={styles.actionButtonText}>Send Quote</Text>
@@ -451,6 +503,103 @@ export default function QuoteDetailScreen() {
           <Text style={[styles.actionButtonText, styles.viewJobButtonText]}>View Job</Text>
         </TouchableOpacity>
       </View>
+
+      {/* Email Preview Modal */}
+      <Modal
+        visible={emailModalVisible}
+        animationType="slide"
+        presentationStyle="pageSheet"
+        onRequestClose={() => setEmailModalVisible(false)}
+      >
+        <View style={styles.modalContainer}>
+          <View style={styles.modalHeader}>
+            <Text style={styles.modalTitle}>Email Preview</Text>
+            <TouchableOpacity
+              onPress={() => setEmailModalVisible(false)}
+              style={styles.modalCloseButton}
+            >
+              <Text style={styles.modalCloseText}>✕</Text>
+            </TouchableOpacity>
+          </View>
+
+          {emailDraft ? (
+            <ScrollView style={styles.modalContent}>
+              <View style={styles.emailSection}>
+                <Text style={styles.emailLabel}>To:</Text>
+                <Text style={styles.emailValue}>{emailDraft.to}</Text>
+                {emailDraft.toName && (
+                  <>
+                    <Text style={styles.emailLabel}>To Name:</Text>
+                    <Text style={styles.emailValue}>{emailDraft.toName}</Text>
+                  </>
+                )}
+              </View>
+
+              <View style={styles.emailSection}>
+                <Text style={styles.emailLabel}>From:</Text>
+                <Text style={styles.emailValue}>{emailDraft.from}</Text>
+                {emailDraft.fromName && (
+                  <>
+                    <Text style={styles.emailLabel}>From Name:</Text>
+                    <Text style={styles.emailValue}>{emailDraft.fromName}</Text>
+                  </>
+                )}
+              </View>
+
+              <View style={styles.emailSection}>
+                <Text style={styles.emailLabel}>Subject:</Text>
+                <Text style={styles.emailValue}>{emailDraft.subject}</Text>
+              </View>
+
+              <View style={styles.emailSection}>
+                <Text style={styles.emailLabel}>Body:</Text>
+                {emailDraft.bodyHtml ? (
+                  <View style={styles.emailBodyContainer}>
+                    <Text style={styles.emailBodyText} selectable>
+                      {emailDraft.bodyText || emailDraft.bodyHtml.replace(/<[^>]*>/g, '')}
+                    </Text>
+                  </View>
+                ) : (
+                  <Text style={styles.emailBodyText} selectable>{emailDraft.bodyText}</Text>
+                )}
+              </View>
+
+              {emailDraft.requiresApproval && !isAdmin && (
+                <View style={styles.warningBox}>
+                  <Text style={styles.warningText}>
+                    ⚠️ This email requires admin approval before sending.
+                  </Text>
+                </View>
+              )}
+            </ScrollView>
+          ) : (
+            <View style={styles.modalContent}>
+              <ActivityIndicator size="large" color="#007AFF" />
+              <Text style={styles.loadingText}>Creating email draft...</Text>
+            </View>
+          )}
+
+          <View style={styles.modalActions}>
+            <TouchableOpacity
+              style={[styles.modalButton, styles.modalCancelButton]}
+              onPress={() => setEmailModalVisible(false)}
+            >
+              <Text style={styles.modalCancelButtonText}>Cancel</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={[styles.modalButton, styles.modalSendButton]}
+              onPress={handleSendEmail}
+              disabled={!emailDraft || actionLoading || creatingEmail}
+            >
+              {actionLoading ? (
+                <ActivityIndicator color="#fff" />
+              ) : (
+                <Text style={styles.modalSendButtonText}>Send Email</Text>
+              )}
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
     </ScrollView>
   );
 }
@@ -717,5 +866,103 @@ const styles = StyleSheet.create({
   errorText: {
     fontSize: 16,
     color: '#FF3B30',
+  },
+  modalContainer: {
+    flex: 1,
+    backgroundColor: '#fff',
+  },
+  modalHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    padding: 20,
+    borderBottomWidth: 1,
+    borderBottomColor: '#e0e0e0',
+  },
+  modalTitle: {
+    fontSize: 20,
+    fontWeight: 'bold',
+    color: '#333',
+  },
+  modalCloseButton: {
+    padding: 5,
+  },
+  modalCloseText: {
+    fontSize: 24,
+    color: '#666',
+  },
+  modalContent: {
+    flex: 1,
+    padding: 20,
+  },
+  emailSection: {
+    marginBottom: 20,
+  },
+  emailLabel: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#666',
+    marginBottom: 4,
+  },
+  emailValue: {
+    fontSize: 16,
+    color: '#333',
+    marginBottom: 12,
+  },
+  emailBodyContainer: {
+    backgroundColor: '#f5f5f5',
+    padding: 12,
+    borderRadius: 8,
+    marginTop: 8,
+  },
+  emailBodyText: {
+    fontSize: 16,
+    color: '#333',
+    lineHeight: 24,
+  },
+  warningBox: {
+    backgroundColor: '#FFF3CD',
+    padding: 12,
+    borderRadius: 8,
+    marginTop: 20,
+  },
+  warningText: {
+    fontSize: 14,
+    color: '#856404',
+  },
+  loadingText: {
+    marginTop: 12,
+    fontSize: 16,
+    color: '#666',
+    textAlign: 'center',
+  },
+  modalActions: {
+    flexDirection: 'row',
+    padding: 20,
+    borderTopWidth: 1,
+    borderTopColor: '#e0e0e0',
+    gap: 12,
+  },
+  modalButton: {
+    flex: 1,
+    padding: 16,
+    borderRadius: 8,
+    alignItems: 'center',
+  },
+  modalCancelButton: {
+    backgroundColor: '#f0f0f0',
+  },
+  modalCancelButtonText: {
+    color: '#666',
+    fontSize: 16,
+    fontWeight: '600',
+  },
+  modalSendButton: {
+    backgroundColor: '#34C759',
+  },
+  modalSendButtonText: {
+    color: '#fff',
+    fontSize: 16,
+    fontWeight: '600',
   },
 });
