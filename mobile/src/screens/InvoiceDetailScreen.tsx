@@ -934,6 +934,23 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: '600',
   },
+  modalSaveButton: {
+    backgroundColor: '#007AFF',
+    marginBottom: 8,
+  },
+  modalSaveButtonText: {
+    color: '#fff',
+    fontSize: 16,
+    fontWeight: '600',
+  },
+  modalCancelEditButton: {
+    backgroundColor: '#f0f0f0',
+  },
+  modalCancelEditButtonText: {
+    color: '#666',
+    fontSize: 16,
+    fontWeight: '600',
+  },
   editButton: {
     backgroundColor: '#fff',
     borderWidth: 1,
