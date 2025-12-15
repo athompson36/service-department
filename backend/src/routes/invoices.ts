@@ -21,7 +21,23 @@ invoicesRouter.get("/", async (req: Request, res: Response) => {
 
     const invoices = await prisma.invoice.findMany({
       where,
-      include: {
+      select: {
+        id: true,
+        invoiceNumber: true,
+        jobId: true,
+        billingProfileId: true,
+        status: true,
+        subtotal: true,
+        tax: true,
+        total: true,
+        lineItemsJson: true,
+        showLineItems: true,
+        dueDate: true,
+        issuedAt: true,
+        paidAt: true,
+        notes: true,
+        createdAt: true,
+        updatedAt: true,
         job: {
           select: {
             id: true,
@@ -30,6 +46,7 @@ invoicesRouter.get("/", async (req: Request, res: Response) => {
               select: {
                 id: true,
                 name: true,
+                phone: true,
               },
             },
           },
@@ -38,6 +55,7 @@ invoicesRouter.get("/", async (req: Request, res: Response) => {
           select: {
             id: true,
             billingName: true,
+            billingEmail: true,
           },
         },
       },
@@ -69,18 +87,77 @@ invoicesRouter.get("/:id", async (req: Request, res: Response) => {
 
     const invoice = await prisma.invoice.findUnique({
       where: { id },
-      include: {
+      select: {
+        id: true,
+        invoiceNumber: true,
+        jobId: true,
+        billingProfileId: true,
+        status: true,
+        subtotal: true,
+        tax: true,
+        total: true,
+        lineItemsJson: true,
+        showLineItems: true,
+        dueDate: true,
+        issuedAt: true,
+        paidAt: true,
+        notes: true,
+        createdAt: true,
+        updatedAt: true,
         job: {
-          include: {
-            customer: true,
+          select: {
+            id: true,
+            jobNumber: true,
+            customerId: true,
+            status: true,
+            contactName: true,
+            contactPhone: true,
+            contactEmail: true,
+            jobSiteAddressLine1: true,
+            jobSiteAddressLine2: true,
+            city: true,
+            state: true,
+            postalCode: true,
+            notes: true,
+            customer: {
+              select: {
+                id: true,
+                name: true,
+                phone: true,
+                primaryEmail: true,
+              },
+            },
             materials: {
-              include: {
-                part: true,
+              select: {
+                id: true,
+                partId: true,
+                quantity: true,
+                unit: true,
+                unitPrice: true,
+                unitCost: true,
+                source: true,
+                notes: true,
+                part: {
+                  select: {
+                    id: true,
+                    name: true,
+                    partNumber: true,
+                    defaultUnit: true,
+                  },
+                },
               },
             },
           },
         },
-        billingProfile: true,
+        billingProfile: {
+          select: {
+            id: true,
+            billingName: true,
+            billingEmail: true,
+            billingAddressLine1: true,
+            billingAddressLine2: true,
+          },
+        },
       },
     });
 
