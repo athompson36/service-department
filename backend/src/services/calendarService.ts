@@ -68,7 +68,7 @@ export async function getCalendarEvents(
         lte: endDate,
       },
       status: {
-        in: includeCancelled ? [...statusFilter, 'cancelled'] : statusFilter,
+        in: options?.includeCancelled ? [...statusFilter, 'cancelled'] : statusFilter,
       },
     },
     select: {
