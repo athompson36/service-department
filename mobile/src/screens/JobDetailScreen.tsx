@@ -23,6 +23,8 @@ import { fileService, JobFile } from '../services/fileService';
 import { Job } from '../types';
 import { useAuth } from '../context/AuthContext';
 import * as WebBrowser from 'expo-web-browser';
+import * as ImagePicker from 'expo-image-picker';
+import * as DocumentPicker from 'expo-document-picker';
 
 const STATUS_OPTIONS = [
   { value: 'lead', label: 'Lead', color: '#FF9500' },
@@ -39,7 +41,7 @@ export default function JobDetailScreen() {
   const route = useRoute();
   const navigation = useNavigation<NavigationProp>();
   const { jobId } = route.params as { jobId: string };
-  const { isAdmin } = useAuth();
+  const { isAdmin, isStaff } = useAuth();
 
   const [job, setJob] = useState<Job | null>(null);
   const [loading, setLoading] = useState(true);
@@ -47,6 +49,7 @@ export default function JobDetailScreen() {
   const [updating, setUpdating] = useState(false);
   const [files, setFiles] = useState<JobFile[]>([]);
   const [loadingFiles, setLoadingFiles] = useState(false);
+  const [uploadingFiles, setUploadingFiles] = useState(false);
 
   useEffect(() => {
     loadJob();
@@ -95,6 +98,68 @@ export default function JobDetailScreen() {
         },
       ]
     );
+  };
+
+  const handlePickImage = async () => {
+    const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (status !== 'granted') {
+      Alert.alert('Permission Required', 'Please grant camera roll permissions to upload images');
+      return;
+    }
+
+    const result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ImagePicker.MediaTypeOptions.Images,
+      allowsMultipleSelection: true,
+      quality: 0.8,
+    });
+
+    if (!result.canceled && result.assets) {
+      await handleUploadFiles(result.assets.map(asset => ({
+        uri: asset.uri,
+        fileName: asset.fileName || `image_${Date.now()}.jpg`,
+        mimeType: asset.mimeType || 'image/jpeg',
+      })));
+    }
+  };
+
+  const handlePickDocument = async () => {
+    try {
+      const result = await DocumentPicker.getDocumentAsync({
+        type: '*/*',
+        multiple: true,
+        copyToCacheDirectory: true,
+      });
+
+      if (!result.canceled && result.assets) {
+        await handleUploadFiles(result.assets.map(asset => ({
+          uri: asset.uri,
+          fileName: asset.name,
+          mimeType: asset.mimeType || 'application/octet-stream',
+        })));
+      }
+    } catch (error) {
+      console.error('Error picking document:', error);
+    }
+  };
+
+  const handleUploadFiles = async (filesToUpload: Array<{ uri: string; fileName: string; mimeType: string }>) => {
+    setUploadingFiles(true);
+    try {
+      for (const file of filesToUpload) {
+        await fileService.uploadFile(
+          jobId,
+          file.uri,
+          file.fileName,
+          file.mimeType
+        );
+      }
+      await loadFiles();
+      Alert.alert('Success', `${filesToUpload.length} file(s) uploaded successfully`);
+    } catch (error: any) {
+      Alert.alert('Error', error.response?.data?.error?.message || 'Failed to upload files');
+    } finally {
+      setUploadingFiles(false);
+    }
   };
 
   const loadJob = async () => {
@@ -228,7 +293,33 @@ export default function JobDetailScreen() {
       </TouchableOpacity>
 
       <View style={styles.section}>
-        <Text style={styles.sectionTitle}>Files ({files.length})</Text>
+        <View style={styles.sectionHeader}>
+          <Text style={styles.sectionTitle}>Files ({files.length})</Text>
+          {(isAdmin || isStaff) && (
+            <View style={styles.uploadButtons}>
+              <TouchableOpacity
+                style={[styles.uploadButton, uploadingFiles && styles.uploadButtonDisabled]}
+                onPress={handlePickImage}
+                disabled={uploadingFiles}
+              >
+                <Text style={styles.uploadButtonText}>📷 Photo</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.uploadButton, uploadingFiles && styles.uploadButtonDisabled]}
+                onPress={handlePickDocument}
+                disabled={uploadingFiles}
+              >
+                <Text style={styles.uploadButtonText}>📄 Document</Text>
+              </TouchableOpacity>
+            </View>
+          )}
+        </View>
+        {uploadingFiles && (
+          <View style={styles.uploadingIndicator}>
+            <ActivityIndicator size="small" color="#007AFF" />
+            <Text style={styles.uploadingText}>Uploading files...</Text>
+          </View>
+        )}
         {loadingFiles ? (
           <ActivityIndicator size="small" color="#007AFF" style={styles.filesLoading} />
         ) : files.length === 0 ? (
@@ -250,7 +341,7 @@ export default function JobDetailScreen() {
                 >
                   <Text style={styles.fileActionText}>View</Text>
                 </TouchableOpacity>
-                {isAdmin && (
+                {(isAdmin || isStaff) && (
                   <TouchableOpacity
                     style={[styles.fileActionButton, styles.deleteFileButton]}
                     onPress={() => handleDeleteFile(file)}

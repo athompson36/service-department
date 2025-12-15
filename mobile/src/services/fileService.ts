@@ -21,7 +21,7 @@ export interface JobFile {
 
 export const fileService = {
   /**
-   * Upload a file to a job
+   * Upload a file to a job (for staff/admin)
    */
   async uploadFile(
     jobId: string,
@@ -43,7 +43,7 @@ export const fileService = {
       formData.append('description', description);
     }
     
-    formData.append('uploadedBy', 'customer');
+    formData.append('uploadedBy', 'staff');
     formData.append('uploadedVia', 'mobile_app');
 
     const response = await apiClient.post<ApiResponse<JobFile>>(

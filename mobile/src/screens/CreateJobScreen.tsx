@@ -25,12 +25,14 @@ import { Customer } from '../types';
 export default function CreateJobScreen() {
   const route = useRoute();
   const navigation = useNavigation<NavigationProp>();
-  const { customerId: preSelectedCustomerId } = (route.params as { customerId?: string }) || {};
+  const { customerId: preSelectedCustomerId, jobId } = (route.params as { customerId?: string; jobId?: string }) || {};
   
   const [loading, setLoading] = useState(false);
+  const [loadingJob, setLoadingJob] = useState(false);
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [selectedCustomer, setSelectedCustomer] = useState<Customer | null>(null);
   const [showCustomerPicker, setShowCustomerPicker] = useState(false);
+  const [isEditMode, setIsEditMode] = useState(false);
 
   const [formData, setFormData] = useState<CreateJobData>({
     customerId: '',
@@ -48,17 +50,55 @@ export default function CreateJobScreen() {
 
   useEffect(() => {
     loadCustomers();
-  }, []);
+    if (jobId) {
+      setIsEditMode(true);
+      loadJob();
+    }
+  }, [jobId]);
 
   useEffect(() => {
-    if (preSelectedCustomerId && customers.length > 0) {
+    if (preSelectedCustomerId && customers.length > 0 && !isEditMode) {
       const customer = customers.find(c => c.id === preSelectedCustomerId);
       if (customer) {
         setSelectedCustomer(customer);
         setFormData({ ...formData, customerId: customer.id });
       }
     }
-  }, [preSelectedCustomerId, customers]);
+  }, [preSelectedCustomerId, customers, isEditMode]);
+
+  const loadJob = async () => {
+    if (!jobId) return;
+    
+    setLoadingJob(true);
+    try {
+      const job = await jobService.getJob(jobId);
+      
+      // Find and set customer
+      const customer = customers.find(c => c.id === job.customerId) || 
+        await customerService.getCustomer(job.customerId);
+      setSelectedCustomer(customer);
+      
+      // Populate form with job data
+      setFormData({
+        customerId: job.customerId,
+        jobSiteAddressLine1: job.jobSiteAddressLine1 || '',
+        jobSiteAddressLine2: job.jobSiteAddressLine2 || '',
+        city: job.city || '',
+        state: job.state || '',
+        postalCode: job.postalCode || '',
+        country: job.country || 'USA',
+        contactName: job.contactName || '',
+        contactPhone: job.contactPhone || '',
+        contactEmail: job.contactEmail || '',
+        notes: job.notes || '',
+      });
+    } catch (error: any) {
+      Alert.alert('Error', error.response?.data?.error?.message || 'Failed to load job');
+      navigation.goBack();
+    } finally {
+      setLoadingJob(false);
+    }
+  };
 
   const loadCustomers = async () => {
     try {
@@ -82,17 +122,29 @@ export default function CreateJobScreen() {
 
     setLoading(true);
     try {
-      const job = await jobService.createJob(formData);
-      Alert.alert('Success', 'Job created successfully', [
-        {
-          text: 'OK',
-          onPress: () => navigation.navigate('JobDetail', { jobId: job.id }),
-        },
-      ]);
+      if (isEditMode && jobId) {
+        // Update existing job
+        const job = await jobService.updateJob(jobId, formData);
+        Alert.alert('Success', 'Job updated successfully', [
+          {
+            text: 'OK',
+            onPress: () => navigation.navigate('JobDetail', { jobId: job.id }),
+          },
+        ]);
+      } else {
+        // Create new job
+        const job = await jobService.createJob(formData);
+        Alert.alert('Success', 'Job created successfully', [
+          {
+            text: 'OK',
+            onPress: () => navigation.navigate('JobDetail', { jobId: job.id }),
+          },
+        ]);
+      }
     } catch (error: any) {
       Alert.alert(
         'Error',
-        error.response?.data?.error?.message || 'Failed to create job'
+        error.response?.data?.error?.message || (isEditMode ? 'Failed to update job' : 'Failed to create job')
       );
     } finally {
       setLoading(false);
@@ -197,17 +249,24 @@ export default function CreateJobScreen() {
         />
       </View>
 
-      <TouchableOpacity
-        style={[styles.submitButton, loading && styles.submitButtonDisabled]}
-        onPress={handleSubmit}
-        disabled={loading}
-      >
-        {loading ? (
-          <ActivityIndicator color="#fff" />
-        ) : (
-          <Text style={styles.submitButtonText}>Create Job</Text>
-        )}
-      </TouchableOpacity>
+      {loadingJob ? (
+        <View style={styles.loadingContainer}>
+          <ActivityIndicator size="large" color="#007AFF" />
+          <Text style={styles.loadingText}>Loading job...</Text>
+        </View>
+      ) : (
+        <TouchableOpacity
+          style={[styles.submitButton, loading && styles.submitButtonDisabled]}
+          onPress={handleSubmit}
+          disabled={loading}
+        >
+          {loading ? (
+            <ActivityIndicator color="#fff" />
+          ) : (
+            <Text style={styles.submitButtonText}>{isEditMode ? 'Update Job' : 'Create Job'}</Text>
+          )}
+        </TouchableOpacity>
+      )}
 
       {showCustomerPicker && (
         <View style={styles.modalOverlay}>
@@ -365,6 +424,15 @@ const styles = StyleSheet.create({
     fontSize: 16,
     color: '#007AFF',
     fontWeight: '600',
+  },
+  loadingContainer: {
+    padding: 40,
+    alignItems: 'center',
+  },
+  loadingText: {
+    marginTop: 12,
+    fontSize: 16,
+    color: '#666',
   },
 });
 
