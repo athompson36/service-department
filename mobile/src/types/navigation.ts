@@ -38,6 +38,7 @@ export type RootStackParamList = {
   CreateBillingProfile: { customerId: string; profileId?: string };
   SupplierInvoices: undefined;
   SupplierInvoiceDetail: { invoiceId: string };
+  PaymentSchedule: undefined;
 };
 
 export type MainTabParamList = {
