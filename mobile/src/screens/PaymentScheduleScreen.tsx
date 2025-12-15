@@ -184,7 +184,7 @@ export default function PaymentScheduleScreen() {
             )}
           </View>
           <Text style={[styles.amount, overdue && styles.overdueAmount]}>
-            ${item.amount.toFixed(2)}
+            ${(item.amount || 0).toFixed(2)}
           </Text>
         </View>
         <View style={styles.paymentDetails}>

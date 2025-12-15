@@ -246,3 +246,88 @@ aiAgentsRouter.post('/:id/test', requireAdmin, async (req: AuthenticatedRequest,
   }
 });
 
+/**
+ * POST /api/ai-agents/:id/test/stream
+ * Test an agent with streaming response (admin only)
+ */
+aiAgentsRouter.post('/:id/test/stream', requireAdmin, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const { id } = req.params;
+    const { messages, model, temperature, maxTokens } = req.body;
+
+    if (!Object.values(AI_AGENTS).some((agent: { id: string }) => agent.id === id)) {
+      return res.status(404).json({
+        error: {
+          code: 'NOT_FOUND',
+          message: `Agent ${id} not found`,
+        },
+      });
+    }
+
+    if (!isAgentEnabled(id as AgentId)) {
+      return res.status(400).json({
+        error: {
+          code: 'NOT_CONFIGURED',
+          message: `Agent ${id} is not configured. API key required.`,
+        },
+      });
+    }
+
+    if (!messages || !Array.isArray(messages)) {
+      return res.status(400).json({
+        error: {
+          code: 'VALIDATION_ERROR',
+          message: 'Messages array is required',
+        },
+      });
+    }
+
+    // Set headers for SSE
+    res.setHeader('Content-Type', 'text/event-stream');
+    res.setHeader('Cache-Control', 'no-cache');
+    res.setHeader('Connection', 'keep-alive');
+    res.setHeader('X-Accel-Buffering', 'no');
+
+    try {
+      // Stream the agent response
+      for await (const chunk of executeAgentTaskStream({
+        agentId: id as AgentId,
+        messages,
+        customModel: model,
+        customTemperature: temperature,
+        customMaxTokens: maxTokens,
+      })) {
+        // Send chunk to client
+        res.write(`data: ${JSON.stringify({ type: 'chunk', content: chunk })}\n\n`);
+      }
+
+      // Send completion event
+      res.write(`data: ${JSON.stringify({ type: 'complete' })}\n\n`);
+      res.end();
+    } catch (streamError: any) {
+      console.error('Error streaming agent test:', streamError);
+      res.write(`data: ${JSON.stringify({ 
+        type: 'error', 
+        message: streamError.message || 'Failed to stream response' 
+      })}\n\n`);
+      res.end();
+    }
+  } catch (error: any) {
+    console.error('Error in agent test stream:', error);
+    if (!res.headersSent) {
+      res.status(500).json({
+        error: {
+          code: 'INTERNAL_ERROR',
+          message: error.message || 'Failed to test agent',
+        },
+      });
+    } else {
+      res.write(`data: ${JSON.stringify({ 
+        type: 'error', 
+        message: error.message || 'Failed to test agent' 
+      })}\n\n`);
+      res.end();
+    }
+  }
+});
+

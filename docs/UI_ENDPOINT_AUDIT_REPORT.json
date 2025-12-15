@@ -1,0 +1,1344 @@
+{
+  "mobile": {
+    "screens": [
+      {
+        "name": "AIAgentsSettingsScreen",
+        "path": "/Users/andrew/Documents/fs-tech/the-service-department-app/mobile/src/screens/AIAgentsSettingsScreen.tsx"
+      },
+      {
+        "name": "AddMaterialScreen",
+        "path": "/Users/andrew/Documents/fs-tech/the-service-department-app/mobile/src/screens/AddMaterialScreen.tsx"
+      },
+      {
+        "name": "ApprovalsScreen",
+        "path": "/Users/andrew/Documents/fs-tech/the-service-department-app/mobile/src/screens/ApprovalsScreen.tsx"
+      },
+      {
+        "name": "BillingProfileDetailScreen",
+        "path": "/Users/andrew/Documents/fs-tech/the-service-department-app/mobile/src/screens/BillingProfileDetailScreen.tsx"
+      },
+      {
+        "name": "BillingProfilesScreen",
+        "path": "/Users/andrew/Documents/fs-tech/the-service-department-app/mobile/src/screens/BillingProfilesScreen.tsx"
+      },
+      {
+        "name": "ComplianceItemDetailScreen",
+        "path": "/Users/andrew/Documents/fs-tech/the-service-department-app/mobile/src/screens/ComplianceItemDetailScreen.tsx"
+      },
+      {
+        "name": "ComplianceItemsScreen",
+        "path": "/Users/andrew/Documents/fs-tech/the-service-department-app/mobile/src/screens/ComplianceItemsScreen.tsx"
+      },
+      {
+        "name": "CreateBillingProfileScreen",
+        "path": "/Users/andrew/Documents/fs-tech/the-service-department-app/mobile/src/screens/CreateBillingProfileScreen.tsx"
+      },
+      {
+        "name": "CreateCustomerScreen",
+        "path": "/Users/andrew/Documents/fs-tech/the-service-department-app/mobile/src/screens/CreateCustomerScreen.tsx"
+      },
+      {
+        "name": "CreateEmployeeScreen",
+        "path": "/Users/andrew/Documents/fs-tech/the-service-department-app/mobile/src/screens/CreateEmployeeScreen.tsx"
+      },
+      {
+        "name": "CreateJobScreen",
+        "path": "/Users/andrew/Documents/fs-tech/the-service-department-app/mobile/src/screens/CreateJobScreen.tsx"
+      },
+      {
+        "name": "CreatePurchaseOrderScreen",
+        "path": "/Users/andrew/Documents/fs-tech/the-service-department-app/mobile/src/screens/CreatePurchaseOrderScreen.tsx"
+      },
+      {
+        "name": "CreateSupplierInvoiceScreen",
+        "path": "/Users/andrew/Documents/fs-tech/the-service-department-app/mobile/src/screens/CreateSupplierInvoiceScreen.tsx"
+      },
+      {
+        "name": "CustomerDetailScreen",
+        "path": "/Users/andrew/Documents/fs-tech/the-service-department-app/mobile/src/screens/CustomerDetailScreen.tsx"
+      },
+      {
+        "name": "CustomersScreen",
+        "path": "/Users/andrew/Documents/fs-tech/the-service-department-app/mobile/src/screens/CustomersScreen.tsx"
+      },
+      {
+        "name": "EmployeeDetailScreen",
+        "path": "/Users/andrew/Documents/fs-tech/the-service-department-app/mobile/src/screens/EmployeeDetailScreen.tsx"
+      },
+      {
+        "name": "EmployeesScreen",
+        "path": "/Users/andrew/Documents/fs-tech/the-service-department-app/mobile/src/screens/EmployeesScreen.tsx"
+      },
+      {
+        "name": "GenerateIntakeLinkScreen",
+        "path": "/Users/andrew/Documents/fs-tech/the-service-department-app/mobile/src/screens/GenerateIntakeLinkScreen.tsx"
+      },
+      {
+        "name": "GenerateQuoteScreen",
+        "path": "/Users/andrew/Documents/fs-tech/the-service-department-app/mobile/src/screens/GenerateQuoteScreen.tsx"
+      },
+      {
+        "name": "HomeScreen",
+        "path": "/Users/andrew/Documents/fs-tech/the-service-department-app/mobile/src/screens/HomeScreen.tsx"
+      },
+      {
+        "name": "IntakeFormScreen",
+        "path": "/Users/andrew/Documents/fs-tech/the-service-department-app/mobile/src/screens/IntakeFormScreen.tsx"
+      },
+      {
+        "name": "InvoiceDetailScreen",
+        "path": "/Users/andrew/Documents/fs-tech/the-service-department-app/mobile/src/screens/InvoiceDetailScreen.tsx"
+      },
+      {
+        "name": "InvoicesScreen",
+        "path": "/Users/andrew/Documents/fs-tech/the-service-department-app/mobile/src/screens/InvoicesScreen.tsx"
+      },
+      {
+        "name": "JobDetailScreen",
+        "path": "/Users/andrew/Documents/fs-tech/the-service-department-app/mobile/src/screens/JobDetailScreen.tsx"
+      },
+      {
+        "name": "JobMaterialsScreen",
+        "path": "/Users/andrew/Documents/fs-tech/the-service-department-app/mobile/src/screens/JobMaterialsScreen.tsx"
+      },
+      {
+        "name": "JobsScreen",
+        "path": "/Users/andrew/Documents/fs-tech/the-service-department-app/mobile/src/screens/JobsScreen.tsx"
+      },
+      {
+        "name": "LoginScreen",
+        "path": "/Users/andrew/Documents/fs-tech/the-service-department-app/mobile/src/screens/LoginScreen.tsx"
+      },
+      {
+        "name": "PDFViewerScreen",
+        "path": "/Users/andrew/Documents/fs-tech/the-service-department-app/mobile/src/screens/PDFViewerScreen.tsx"
+      },
+      {
+        "name": "PartDetailScreen",
+        "path": "/Users/andrew/Documents/fs-tech/the-service-department-app/mobile/src/screens/PartDetailScreen.tsx"
+      },
+      {
+        "name": "PartsScreen",
+        "path": "/Users/andrew/Documents/fs-tech/the-service-department-app/mobile/src/screens/PartsScreen.tsx"
+      },
+      {
+        "name": "PaymentHistoryScreen",
+        "path": "/Users/andrew/Documents/fs-tech/the-service-department-app/mobile/src/screens/PaymentHistoryScreen.tsx"
+      },
+      {
+        "name": "PaymentScheduleScreen",
+        "path": "/Users/andrew/Documents/fs-tech/the-service-department-app/mobile/src/screens/PaymentScheduleScreen.tsx"
+      },
+      {
+        "name": "PurchaseOrderDetailScreen",
+        "path": "/Users/andrew/Documents/fs-tech/the-service-department-app/mobile/src/screens/PurchaseOrderDetailScreen.tsx"
+      },
+      {
+        "name": "PurchaseOrdersScreen",
+        "path": "/Users/andrew/Documents/fs-tech/the-service-department-app/mobile/src/screens/PurchaseOrdersScreen.tsx"
+      },
+      {
+        "name": "QuoteDetailScreen",
+        "path": "/Users/andrew/Documents/fs-tech/the-service-department-app/mobile/src/screens/QuoteDetailScreen.tsx"
+      },
+      {
+        "name": "QuotesScreen",
+        "path": "/Users/andrew/Documents/fs-tech/the-service-department-app/mobile/src/screens/QuotesScreen.tsx"
+      },
+      {
+        "name": "ScheduleJobScreen",
+        "path": "/Users/andrew/Documents/fs-tech/the-service-department-app/mobile/src/screens/ScheduleJobScreen.tsx"
+      },
+      {
+        "name": "SchedulePaymentScreen",
+        "path": "/Users/andrew/Documents/fs-tech/the-service-department-app/mobile/src/screens/SchedulePaymentScreen.tsx"
+      },
+      {
+        "name": "ScheduleScreen",
+        "path": "/Users/andrew/Documents/fs-tech/the-service-department-app/mobile/src/screens/ScheduleScreen.tsx"
+      },
+      {
+        "name": "SupplierDetailScreen",
+        "path": "/Users/andrew/Documents/fs-tech/the-service-department-app/mobile/src/screens/SupplierDetailScreen.tsx"
+      },
+      {
+        "name": "SupplierInvoiceDetailScreen",
+        "path": "/Users/andrew/Documents/fs-tech/the-service-department-app/mobile/src/screens/SupplierInvoiceDetailScreen.tsx"
+      },
+      {
+        "name": "SupplierInvoicesScreen",
+        "path": "/Users/andrew/Documents/fs-tech/the-service-department-app/mobile/src/screens/SupplierInvoicesScreen.tsx"
+      },
+      {
+        "name": "SupplierPartsScreen",
+        "path": "/Users/andrew/Documents/fs-tech/the-service-department-app/mobile/src/screens/SupplierPartsScreen.tsx"
+      },
+      {
+        "name": "SuppliersScreen",
+        "path": "/Users/andrew/Documents/fs-tech/the-service-department-app/mobile/src/screens/SuppliersScreen.tsx"
+      }
+    ],
+    "issues": [],
+    "missingEndpoints": [],
+    "brokenLinks": []
+  },
+  "admin": {
+    "pages": [
+      {
+        "name": "AIAgentsPage",
+        "path": "/Users/andrew/Documents/fs-tech/the-service-department-app/admin-app/src/pages/AIAgentsPage.jsx"
+      },
+      {
+        "name": "CustomersPage",
+        "path": "/Users/andrew/Documents/fs-tech/the-service-department-app/admin-app/src/pages/CustomersPage.jsx"
+      },
+      {
+        "name": "DashboardPage",
+        "path": "/Users/andrew/Documents/fs-tech/the-service-department-app/admin-app/src/pages/DashboardPage.jsx"
+      },
+      {
+        "name": "EmployeesPage",
+        "path": "/Users/andrew/Documents/fs-tech/the-service-department-app/admin-app/src/pages/EmployeesPage.jsx"
+      },
+      {
+        "name": "HealthPage",
+        "path": "/Users/andrew/Documents/fs-tech/the-service-department-app/admin-app/src/pages/HealthPage.jsx"
+      },
+      {
+        "name": "JobsPage",
+        "path": "/Users/andrew/Documents/fs-tech/the-service-department-app/admin-app/src/pages/JobsPage.jsx"
+      },
+      {
+        "name": "LoginPage",
+        "path": "/Users/andrew/Documents/fs-tech/the-service-department-app/admin-app/src/pages/LoginPage.jsx"
+      },
+      {
+        "name": "SettingsPage",
+        "path": "/Users/andrew/Documents/fs-tech/the-service-department-app/admin-app/src/pages/SettingsPage.jsx"
+      }
+    ],
+    "issues": [
+      {
+        "page": "LoginPage",
+        "issue": "No API calls detected"
+      },
+      {
+        "page": "SettingsPage",
+        "issue": "No API calls detected"
+      }
+    ],
+    "missingEndpoints": [],
+    "brokenLinks": []
+  },
+  "backend": {
+    "routes": [
+      {
+        "name": "ai-agents",
+        "path": "/Users/andrew/Documents/fs-tech/the-service-department-app/backend/src/routes/ai-agents.ts"
+      },
+      {
+        "name": "api-keys",
+        "path": "/Users/andrew/Documents/fs-tech/the-service-department-app/backend/src/routes/api-keys.ts"
+      },
+      {
+        "name": "bank-accounts",
+        "path": "/Users/andrew/Documents/fs-tech/the-service-department-app/backend/src/routes/bank-accounts.ts"
+      },
+      {
+        "name": "billing-profiles",
+        "path": "/Users/andrew/Documents/fs-tech/the-service-department-app/backend/src/routes/billing-profiles.ts"
+      },
+      {
+        "name": "calendar",
+        "path": "/Users/andrew/Documents/fs-tech/the-service-department-app/backend/src/routes/calendar.ts"
+      },
+      {
+        "name": "compliance",
+        "path": "/Users/andrew/Documents/fs-tech/the-service-department-app/backend/src/routes/compliance.ts"
+      },
+      {
+        "name": "customers",
+        "path": "/Users/andrew/Documents/fs-tech/the-service-department-app/backend/src/routes/customers.ts"
+      },
+      {
+        "name": "emails",
+        "path": "/Users/andrew/Documents/fs-tech/the-service-department-app/backend/src/routes/emails.ts"
+      },
+      {
+        "name": "employees",
+        "path": "/Users/andrew/Documents/fs-tech/the-service-department-app/backend/src/routes/employees.ts"
+      },
+      {
+        "name": "files",
+        "path": "/Users/andrew/Documents/fs-tech/the-service-department-app/backend/src/routes/files.ts"
+      },
+      {
+        "name": "google",
+        "path": "/Users/andrew/Documents/fs-tech/the-service-department-app/backend/src/routes/google.ts"
+      },
+      {
+        "name": "health",
+        "path": "/Users/andrew/Documents/fs-tech/the-service-department-app/backend/src/routes/health.ts"
+      },
+      {
+        "name": "intake",
+        "path": "/Users/andrew/Documents/fs-tech/the-service-department-app/backend/src/routes/intake.ts"
+      },
+      {
+        "name": "invoices",
+        "path": "/Users/andrew/Documents/fs-tech/the-service-department-app/backend/src/routes/invoices.ts"
+      },
+      {
+        "name": "jobs",
+        "path": "/Users/andrew/Documents/fs-tech/the-service-department-app/backend/src/routes/jobs.ts"
+      },
+      {
+        "name": "master-ai",
+        "path": "/Users/andrew/Documents/fs-tech/the-service-department-app/backend/src/routes/master-ai.ts"
+      },
+      {
+        "name": "parts",
+        "path": "/Users/andrew/Documents/fs-tech/the-service-department-app/backend/src/routes/parts.ts"
+      },
+      {
+        "name": "payments",
+        "path": "/Users/andrew/Documents/fs-tech/the-service-department-app/backend/src/routes/payments.ts"
+      },
+      {
+        "name": "purchase-orders",
+        "path": "/Users/andrew/Documents/fs-tech/the-service-department-app/backend/src/routes/purchase-orders.ts"
+      },
+      {
+        "name": "quickbooks",
+        "path": "/Users/andrew/Documents/fs-tech/the-service-department-app/backend/src/routes/quickbooks.ts"
+      },
+      {
+        "name": "quotes",
+        "path": "/Users/andrew/Documents/fs-tech/the-service-department-app/backend/src/routes/quotes.ts"
+      },
+      {
+        "name": "scheduling",
+        "path": "/Users/andrew/Documents/fs-tech/the-service-department-app/backend/src/routes/scheduling.ts"
+      },
+      {
+        "name": "supplier-invoices",
+        "path": "/Users/andrew/Documents/fs-tech/the-service-department-app/backend/src/routes/supplier-invoices.ts"
+      },
+      {
+        "name": "supplier-parts",
+        "path": "/Users/andrew/Documents/fs-tech/the-service-department-app/backend/src/routes/supplier-parts.ts"
+      },
+      {
+        "name": "suppliers",
+        "path": "/Users/andrew/Documents/fs-tech/the-service-department-app/backend/src/routes/suppliers.ts"
+      },
+      {
+        "name": "transcription",
+        "path": "/Users/andrew/Documents/fs-tech/the-service-department-app/backend/src/routes/transcription.ts"
+      },
+      {
+        "name": "users",
+        "path": "/Users/andrew/Documents/fs-tech/the-service-department-app/backend/src/routes/users.ts"
+      }
+    ],
+    "endpoints": [
+      {
+        "method": "GET",
+        "path": "/",
+        "route": "ai-agents"
+      },
+      {
+        "method": "GET",
+        "path": "/:id",
+        "route": "ai-agents"
+      },
+      {
+        "method": "PUT",
+        "path": "/:id/context",
+        "route": "ai-agents"
+      },
+      {
+        "method": "GET",
+        "path": "/:id/status",
+        "route": "ai-agents"
+      },
+      {
+        "method": "POST",
+        "path": "/:id/test",
+        "route": "ai-agents"
+      },
+      {
+        "method": "POST",
+        "path": "/",
+        "route": "api-keys"
+      },
+      {
+        "method": "GET",
+        "path": "/",
+        "route": "api-keys"
+      },
+      {
+        "method": "GET",
+        "path": "/:id",
+        "route": "api-keys"
+      },
+      {
+        "method": "PUT",
+        "path": "/:id",
+        "route": "api-keys"
+      },
+      {
+        "method": "DELETE",
+        "path": "/:id",
+        "route": "api-keys"
+      },
+      {
+        "method": "POST",
+        "path": "/link-token",
+        "route": "bank-accounts"
+      },
+      {
+        "method": "POST",
+        "path": "/exchange-token",
+        "route": "bank-accounts"
+      },
+      {
+        "method": "GET",
+        "path": "/",
+        "route": "bank-accounts"
+      },
+      {
+        "method": "GET",
+        "path": "/:id",
+        "route": "bank-accounts"
+      },
+      {
+        "method": "POST",
+        "path": "/:id/sync",
+        "route": "bank-accounts"
+      },
+      {
+        "method": "GET",
+        "path": "/:id/transactions",
+        "route": "bank-accounts"
+      },
+      {
+        "method": "GET",
+        "path": "/:id/transactions/:transactionId/matches",
+        "route": "bank-accounts"
+      },
+      {
+        "method": "POST",
+        "path": "/:id/transactions/:transactionId/match",
+        "route": "bank-accounts"
+      },
+      {
+        "method": "POST",
+        "path": "/:id/transactions/:transactionId/unmatch",
+        "route": "bank-accounts"
+      },
+      {
+        "method": "POST",
+        "path": "/:id/batch-match",
+        "route": "bank-accounts"
+      },
+      {
+        "method": "PUT",
+        "path": "/:id",
+        "route": "bank-accounts"
+      },
+      {
+        "method": "DELETE",
+        "path": "/:id",
+        "route": "bank-accounts"
+      },
+      {
+        "method": "GET",
+        "path": "/billing-profiles",
+        "route": "billing-profiles"
+      },
+      {
+        "method": "GET",
+        "path": "/customers/:customerId/billing-profiles",
+        "route": "billing-profiles"
+      },
+      {
+        "method": "GET",
+        "path": "/billing-profiles/:id",
+        "route": "billing-profiles"
+      },
+      {
+        "method": "POST",
+        "path": "/customers/:customerId/billing-profiles",
+        "route": "billing-profiles"
+      },
+      {
+        "method": "PUT",
+        "path": "/billing-profiles/:id",
+        "route": "billing-profiles"
+      },
+      {
+        "method": "DELETE",
+        "path": "/billing-profiles/:id",
+        "route": "billing-profiles"
+      },
+      {
+        "method": "GET",
+        "path": "/events",
+        "route": "calendar"
+      },
+      {
+        "method": "GET",
+        "path": "/day",
+        "route": "calendar"
+      },
+      {
+        "method": "GET",
+        "path": "/week",
+        "route": "calendar"
+      },
+      {
+        "method": "GET",
+        "path": "/month",
+        "route": "calendar"
+      },
+      {
+        "method": "GET",
+        "path": "/available-slots",
+        "route": "calendar"
+      },
+      {
+        "method": "GET",
+        "path": "/stats",
+        "route": "calendar"
+      },
+      {
+        "method": "GET",
+        "path": "/",
+        "route": "compliance"
+      },
+      {
+        "method": "GET",
+        "path": "/upcoming",
+        "route": "compliance"
+      },
+      {
+        "method": "GET",
+        "path": "/reminders",
+        "route": "compliance"
+      },
+      {
+        "method": "GET",
+        "path": "/types",
+        "route": "compliance"
+      },
+      {
+        "method": "GET",
+        "path": "/type/:type",
+        "route": "compliance"
+      },
+      {
+        "method": "GET",
+        "path": "/:id",
+        "route": "compliance"
+      },
+      {
+        "method": "POST",
+        "path": "/",
+        "route": "compliance"
+      },
+      {
+        "method": "PUT",
+        "path": "/:id",
+        "route": "compliance"
+      },
+      {
+        "method": "DELETE",
+        "path": "/:id",
+        "route": "compliance"
+      },
+      {
+        "method": "POST",
+        "path": "/:id/attachments",
+        "route": "compliance"
+      },
+      {
+        "method": "DELETE",
+        "path": "/:id/attachments/:attachmentId",
+        "route": "compliance"
+      },
+      {
+        "method": "GET",
+        "path": "/",
+        "route": "customers"
+      },
+      {
+        "method": "GET",
+        "path": "/:id",
+        "route": "customers"
+      },
+      {
+        "method": "POST",
+        "path": "/",
+        "route": "customers"
+      },
+      {
+        "method": "PUT",
+        "path": "/:id",
+        "route": "customers"
+      },
+      {
+        "method": "DELETE",
+        "path": "/:id",
+        "route": "customers"
+      },
+      {
+        "method": "POST",
+        "path": "/configure",
+        "route": "emails"
+      },
+      {
+        "method": "GET",
+        "path": "/status",
+        "route": "emails"
+      },
+      {
+        "method": "POST",
+        "path": "/draft",
+        "route": "emails"
+      },
+      {
+        "method": "POST",
+        "path": "/draft/quote/:quoteId",
+        "route": "emails"
+      },
+      {
+        "method": "POST",
+        "path": "/draft/invoice/:invoiceId",
+        "route": "emails"
+      },
+      {
+        "method": "POST",
+        "path": "/draft/ai",
+        "route": "emails"
+      },
+      {
+        "method": "POST",
+        "path": "/:id/approve",
+        "route": "emails"
+      },
+      {
+        "method": "POST",
+        "path": "/:id/send",
+        "route": "emails"
+      },
+      {
+        "method": "GET",
+        "path": "/",
+        "route": "emails"
+      },
+      {
+        "method": "GET",
+        "path": "/:id",
+        "route": "emails"
+      },
+      {
+        "method": "PUT",
+        "path": "/:id",
+        "route": "emails"
+      },
+      {
+        "method": "DELETE",
+        "path": "/:id",
+        "route": "emails"
+      },
+      {
+        "method": "POST",
+        "path": "/:id/improve",
+        "route": "emails"
+      },
+      {
+        "method": "GET",
+        "path": "/",
+        "route": "employees"
+      },
+      {
+        "method": "GET",
+        "path": "/:id",
+        "route": "employees"
+      },
+      {
+        "method": "POST",
+        "path": "/",
+        "route": "employees"
+      },
+      {
+        "method": "PUT",
+        "path": "/:id",
+        "route": "employees"
+      },
+      {
+        "method": "DELETE",
+        "path": "/:id",
+        "route": "employees"
+      },
+      {
+        "method": "GET",
+        "path": "/:id/licenses",
+        "route": "employees"
+      },
+      {
+        "method": "POST",
+        "path": "/:id/licenses",
+        "route": "employees"
+      },
+      {
+        "method": "PUT",
+        "path": "/:id/licenses/:licenseId",
+        "route": "employees"
+      },
+      {
+        "method": "DELETE",
+        "path": "/:id/licenses/:licenseId",
+        "route": "employees"
+      },
+      {
+        "method": "GET",
+        "path": "/:id/time-cards",
+        "route": "employees"
+      },
+      {
+        "method": "POST",
+        "path": "/:id/time-cards/clock-in",
+        "route": "employees"
+      },
+      {
+        "method": "POST",
+        "path": "/:id/time-cards/:timeCardId/clock-out",
+        "route": "employees"
+      },
+      {
+        "method": "PUT",
+        "path": "/:id/time-cards/:timeCardId/approve",
+        "route": "employees"
+      },
+      {
+        "method": "GET",
+        "path": "/:id/job-assignments",
+        "route": "employees"
+      },
+      {
+        "method": "POST",
+        "path": "/:id/job-assignments",
+        "route": "employees"
+      },
+      {
+        "method": "DELETE",
+        "path": "/:id/job-assignments/:assignmentId",
+        "route": "employees"
+      },
+      {
+        "method": "GET",
+        "path": "/jobs/:jobId",
+        "route": "files"
+      },
+      {
+        "method": "GET",
+        "path": "/:id/download",
+        "route": "files"
+      },
+      {
+        "method": "GET",
+        "path": "/:id/view",
+        "route": "files"
+      },
+      {
+        "method": "DELETE",
+        "path": "/:id",
+        "route": "files"
+      },
+      {
+        "method": "GET",
+        "path": "/callback",
+        "route": "google"
+      },
+      {
+        "method": "POST",
+        "path": "/initialize",
+        "route": "google"
+      },
+      {
+        "method": "GET",
+        "path": "/auth-url",
+        "route": "google"
+      },
+      {
+        "method": "POST",
+        "path": "/tokens",
+        "route": "google"
+      },
+      {
+        "method": "GET",
+        "path": "/access-token",
+        "route": "google"
+      },
+      {
+        "method": "GET",
+        "path": "/calendar-id",
+        "route": "google"
+      },
+      {
+        "method": "POST",
+        "path": "/test/calendar",
+        "route": "google"
+      },
+      {
+        "method": "POST",
+        "path": "/test/email",
+        "route": "google"
+      },
+      {
+        "method": "GET",
+        "path": "/",
+        "route": "health"
+      },
+      {
+        "method": "GET",
+        "path": "/database",
+        "route": "health"
+      },
+      {
+        "method": "GET",
+        "path": "/endpoints",
+        "route": "health"
+      },
+      {
+        "method": "GET",
+        "path": "/endpoints/:method/:path(*)",
+        "route": "health"
+      },
+      {
+        "method": "GET",
+        "path": "/system",
+        "route": "health"
+      },
+      {
+        "method": "GET",
+        "path": "/metrics",
+        "route": "health"
+      },
+      {
+        "method": "POST",
+        "path": "/job",
+        "route": "intake"
+      },
+      {
+        "method": "POST",
+        "path": "/generate-link",
+        "route": "intake"
+      },
+      {
+        "method": "GET",
+        "path": "/sms-status",
+        "route": "intake"
+      },
+      {
+        "method": "POST",
+        "path": "/send-sms",
+        "route": "intake"
+      },
+      {
+        "method": "GET",
+        "path": "/",
+        "route": "invoices"
+      },
+      {
+        "method": "GET",
+        "path": "/:id",
+        "route": "invoices"
+      },
+      {
+        "method": "POST",
+        "path": "/jobs/:id/generate-invoice",
+        "route": "invoices"
+      },
+      {
+        "method": "POST",
+        "path": "/:id/approve",
+        "route": "invoices"
+      },
+      {
+        "method": "POST",
+        "path": "/:id/mark-paid",
+        "route": "invoices"
+      },
+      {
+        "method": "POST",
+        "path": "/:id/void",
+        "route": "invoices"
+      },
+      {
+        "method": "PUT",
+        "path": "/:id",
+        "route": "invoices"
+      },
+      {
+        "method": "DELETE",
+        "path": "/:id",
+        "route": "invoices"
+      },
+      {
+        "method": "GET",
+        "path": "/:id/document",
+        "route": "invoices"
+      },
+      {
+        "method": "GET",
+        "path": "/",
+        "route": "jobs"
+      },
+      {
+        "method": "GET",
+        "path": "/:id",
+        "route": "jobs"
+      },
+      {
+        "method": "POST",
+        "path": "/",
+        "route": "jobs"
+      },
+      {
+        "method": "PUT",
+        "path": "/:id",
+        "route": "jobs"
+      },
+      {
+        "method": "DELETE",
+        "path": "/:id",
+        "route": "jobs"
+      },
+      {
+        "method": "GET",
+        "path": "/:id/materials",
+        "route": "jobs"
+      },
+      {
+        "method": "POST",
+        "path": "/:id/materials",
+        "route": "jobs"
+      },
+      {
+        "method": "POST",
+        "path": "/interpret",
+        "route": "jobs"
+      },
+      {
+        "method": "DELETE",
+        "path": "/:id/materials/:materialId",
+        "route": "jobs"
+      },
+      {
+        "method": "POST",
+        "path": "/chat",
+        "route": "master-ai"
+      },
+      {
+        "method": "POST",
+        "path": "/execute-command",
+        "route": "master-ai"
+      },
+      {
+        "method": "GET",
+        "path": "/",
+        "route": "parts"
+      },
+      {
+        "method": "GET",
+        "path": "/categories",
+        "route": "parts"
+      },
+      {
+        "method": "GET",
+        "path": "/most-used",
+        "route": "parts"
+      },
+      {
+        "method": "GET",
+        "path": "/:id",
+        "route": "parts"
+      },
+      {
+        "method": "POST",
+        "path": "/",
+        "route": "parts"
+      },
+      {
+        "method": "PUT",
+        "path": "/:id",
+        "route": "parts"
+      },
+      {
+        "method": "DELETE",
+        "path": "/:id",
+        "route": "parts"
+      },
+      {
+        "method": "POST",
+        "path": "/customer",
+        "route": "payments"
+      },
+      {
+        "method": "GET",
+        "path": "/supplier/scheduled",
+        "route": "payments"
+      },
+      {
+        "method": "GET",
+        "path": "/cash-flow",
+        "route": "payments"
+      },
+      {
+        "method": "GET",
+        "path": "/supplier/by-job/:jobId",
+        "route": "payments"
+      },
+      {
+        "method": "POST",
+        "path": "/supplier/:id/unschedule",
+        "route": "payments"
+      },
+      {
+        "method": "GET",
+        "path": "/",
+        "route": "purchase-orders"
+      },
+      {
+        "method": "GET",
+        "path": "/:id",
+        "route": "purchase-orders"
+      },
+      {
+        "method": "POST",
+        "path": "/",
+        "route": "purchase-orders"
+      },
+      {
+        "method": "POST",
+        "path": "/:id/issue",
+        "route": "purchase-orders"
+      },
+      {
+        "method": "POST",
+        "path": "/:id/receive",
+        "route": "purchase-orders"
+      },
+      {
+        "method": "POST",
+        "path": "/:id/cancel",
+        "route": "purchase-orders"
+      },
+      {
+        "method": "PUT",
+        "path": "/:id",
+        "route": "purchase-orders"
+      },
+      {
+        "method": "DELETE",
+        "path": "/:id",
+        "route": "purchase-orders"
+      },
+      {
+        "method": "GET",
+        "path": "/:id/materials",
+        "route": "purchase-orders"
+      },
+      {
+        "method": "POST",
+        "path": "/configure",
+        "route": "quickbooks"
+      },
+      {
+        "method": "GET",
+        "path": "/status",
+        "route": "quickbooks"
+      },
+      {
+        "method": "POST",
+        "path": "/invoices/:id/export",
+        "route": "quickbooks"
+      },
+      {
+        "method": "POST",
+        "path": "/supplier-invoices/:id/export",
+        "route": "quickbooks"
+      },
+      {
+        "method": "POST",
+        "path": "/invoices/:id/sync-payment",
+        "route": "quickbooks"
+      },
+      {
+        "method": "GET",
+        "path": "/chart-of-accounts",
+        "route": "quickbooks"
+      },
+      {
+        "method": "GET",
+        "path": "/account-mappings",
+        "route": "quickbooks"
+      },
+      {
+        "method": "GET",
+        "path": "/reconciliation",
+        "route": "quickbooks"
+      },
+      {
+        "method": "GET",
+        "path": "/reconciliation/pending",
+        "route": "quickbooks"
+      },
+      {
+        "method": "POST",
+        "path": "/batch-export",
+        "route": "quickbooks"
+      },
+      {
+        "method": "POST",
+        "path": "/employees/import",
+        "route": "quickbooks"
+      },
+      {
+        "method": "GET",
+        "path": "/",
+        "route": "quotes"
+      },
+      {
+        "method": "GET",
+        "path": "/:id",
+        "route": "quotes"
+      },
+      {
+        "method": "POST",
+        "path": "/jobs/:id/generate-quote",
+        "route": "quotes"
+      },
+      {
+        "method": "POST",
+        "path": "/:id/approve",
+        "route": "quotes"
+      },
+      {
+        "method": "POST",
+        "path": "/:id/send",
+        "route": "quotes"
+      },
+      {
+        "method": "POST",
+        "path": "/:id/accept",
+        "route": "quotes"
+      },
+      {
+        "method": "POST",
+        "path": "/:id/reject",
+        "route": "quotes"
+      },
+      {
+        "method": "PUT",
+        "path": "/:id",
+        "route": "quotes"
+      },
+      {
+        "method": "DELETE",
+        "path": "/:id",
+        "route": "quotes"
+      },
+      {
+        "method": "GET",
+        "path": "/:id/document",
+        "route": "quotes"
+      },
+      {
+        "method": "POST",
+        "path": "/jobs/:id/schedule",
+        "route": "scheduling"
+      },
+      {
+        "method": "POST",
+        "path": "/jobs/:id/unschedule",
+        "route": "scheduling"
+      },
+      {
+        "method": "GET",
+        "path": "/jobs/:id/conflicts",
+        "route": "scheduling"
+      },
+      {
+        "method": "GET",
+        "path": "/scheduling/upcoming",
+        "route": "scheduling"
+      },
+      {
+        "method": "POST",
+        "path": "/jobs/:id/sync-calendar",
+        "route": "scheduling"
+      },
+      {
+        "method": "GET",
+        "path": "/",
+        "route": "supplier-invoices"
+      },
+      {
+        "method": "GET",
+        "path": "/:id",
+        "route": "supplier-invoices"
+      },
+      {
+        "method": "POST",
+        "path": "/",
+        "route": "supplier-invoices"
+      },
+      {
+        "method": "POST",
+        "path": "/:id/schedule",
+        "route": "supplier-invoices"
+      },
+      {
+        "method": "POST",
+        "path": "/:id/mark-paid",
+        "route": "supplier-invoices"
+      },
+      {
+        "method": "PUT",
+        "path": "/:id",
+        "route": "supplier-invoices"
+      },
+      {
+        "method": "DELETE",
+        "path": "/:id",
+        "route": "supplier-invoices"
+      },
+      {
+        "method": "GET",
+        "path": "/",
+        "route": "supplier-parts"
+      },
+      {
+        "method": "GET",
+        "path": "/:id",
+        "route": "supplier-parts"
+      },
+      {
+        "method": "POST",
+        "path": "/",
+        "route": "supplier-parts"
+      },
+      {
+        "method": "PUT",
+        "path": "/:id",
+        "route": "supplier-parts"
+      },
+      {
+        "method": "DELETE",
+        "path": "/:id",
+        "route": "supplier-parts"
+      },
+      {
+        "method": "GET",
+        "path": "/",
+        "route": "suppliers"
+      },
+      {
+        "method": "GET",
+        "path": "/:id",
+        "route": "suppliers"
+      },
+      {
+        "method": "POST",
+        "path": "/",
+        "route": "suppliers"
+      },
+      {
+        "method": "PUT",
+        "path": "/:id",
+        "route": "suppliers"
+      },
+      {
+        "method": "DELETE",
+        "path": "/:id",
+        "route": "suppliers"
+      },
+      {
+        "method": "POST",
+        "path": "/audio",
+        "route": "transcription"
+      },
+      {
+        "method": "POST",
+        "path": "/audio/base64",
+        "route": "transcription"
+      },
+      {
+        "method": "POST",
+        "path": "/ocr",
+        "route": "transcription"
+      },
+      {
+        "method": "POST",
+        "path": "/business-card",
+        "route": "transcription"
+      },
+      {
+        "method": "POST",
+        "path": "/structured",
+        "route": "transcription"
+      },
+      {
+        "method": "POST",
+        "path": "/images/analyze",
+        "route": "transcription"
+      },
+      {
+        "method": "POST",
+        "path": "/images/materials",
+        "route": "transcription"
+      },
+      {
+        "method": "GET",
+        "path": "/status",
+        "route": "transcription"
+      },
+      {
+        "method": "GET",
+        "path": "/me",
+        "route": "users"
+      },
+      {
+        "method": "POST",
+        "path": "/",
+        "route": "users"
+      },
+      {
+        "method": "GET",
+        "path": "/",
+        "route": "users"
+      },
+      {
+        "method": "GET",
+        "path": "/:id",
+        "route": "users"
+      },
+      {
+        "method": "PUT",
+        "path": "/:id",
+        "route": "users"
+      }
+    ],
+    "issues": []
+  },
+  "summary": {
+    "totalScreens": 44,
+    "totalPages": 8,
+    "totalEndpoints": 198,
+    "totalIssues": 0
+  }
+}

@@ -82,7 +82,7 @@ export default function InvoicesScreen() {
 
       <View style={styles.invoiceInfo}>
         <Text style={styles.jobNumber}>Job: {item.job?.jobNumber || 'N/A'}</Text>
-        <Text style={styles.amount}>${item.total.toFixed(2)}</Text>
+        <Text style={styles.amount}>${(item.total || 0).toFixed(2)}</Text>
       </View>
 
       <View style={styles.invoiceFooter}>

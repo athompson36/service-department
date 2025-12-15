@@ -1,6 +1,7 @@
 import { Router, Request, Response } from "express";
 import prisma from "../lib/prisma";
 import { generateJobNumber, isValidStatusTransition, getValidNextStatuses } from "../services/jobService";
+import { interpretJob } from "../services/openaiService";
 
 export const jobsRouter = Router();
 
@@ -567,6 +568,40 @@ jobsRouter.post("/:id/materials", async (req: Request, res: Response) => {
       error: {
         code: "INTERNAL_ERROR",
         message: "Failed to add materials to job",
+      },
+    });
+  }
+});
+
+/**
+ * POST /api/jobs/interpret
+ * Interpret job notes and photos using AI
+ */
+jobsRouter.post("/interpret", async (req: Request, res: Response) => {
+  try {
+    const { notes, imageUrls } = req.body;
+
+    if (!notes && (!imageUrls || imageUrls.length === 0)) {
+      return res.status(400).json({
+        error: {
+          code: "VALIDATION_ERROR",
+          message: "notes or imageUrls are required",
+        },
+      });
+    }
+
+    const interpretation = await interpretJob({
+      notes: notes || "",
+      photoUrls: imageUrls || [],
+    });
+
+    res.json({ data: interpretation });
+  } catch (error: any) {
+    console.error("Error interpreting job:", error);
+    res.status(500).json({
+      error: {
+        code: "INTERNAL_ERROR",
+        message: error.message || "Failed to interpret job",
       },
     });
   }

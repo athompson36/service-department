@@ -432,28 +432,28 @@ export default function QuoteDetailScreen() {
         </View>
         <View style={styles.infoRow}>
           <Text style={styles.infoLabel}>Subtotal:</Text>
-          <Text style={styles.infoValue}>${quote.subtotal.toFixed(2)}</Text>
+          <Text style={styles.infoValue}>${(quote.subtotal || 0).toFixed(2)}</Text>
         </View>
-        {quote.tax > 0 && (
+        {quote.tax && quote.tax > 0 && (
           <View style={styles.infoRow}>
             <Text style={styles.infoLabel}>Tax:</Text>
-            <Text style={styles.infoValue}>${quote.tax.toFixed(2)}</Text>
+            <Text style={styles.infoValue}>${(quote.tax || 0).toFixed(2)}</Text>
           </View>
         )}
         <View style={styles.infoRow}>
           <Text style={styles.infoLabel}>Total:</Text>
-          <Text style={[styles.infoValue, styles.totalAmount]}>${quote.total.toFixed(2)}</Text>
+          <Text style={[styles.infoValue, styles.totalAmount]}>${(quote.total || 0).toFixed(2)}</Text>
         </View>
         {quote.serviceFee && (
           <View style={styles.infoRow}>
             <Text style={styles.infoLabel}>Service Fee:</Text>
-            <Text style={styles.infoValue}>${quote.serviceFee.toFixed(2)}</Text>
+            <Text style={styles.infoValue}>${(quote.serviceFee || 0).toFixed(2)}</Text>
           </View>
         )}
         {quote.laborTotal && quote.laborTotal > 0 && (
           <View style={styles.infoRow}>
             <Text style={styles.infoLabel}>Labor:</Text>
-            <Text style={styles.infoValue}>${quote.laborTotal.toFixed(2)}</Text>
+            <Text style={styles.infoValue}>${(quote.laborTotal || 0).toFixed(2)}</Text>
           </View>
         )}
         {quote.materialMarkup && (
@@ -471,10 +471,10 @@ export default function QuoteDetailScreen() {
             <View key={index} style={styles.lineItem}>
               <View style={styles.lineItemHeader}>
                 <Text style={styles.lineItemDescription}>{item.description}</Text>
-                <Text style={styles.lineItemTotal}>${item.total.toFixed(2)}</Text>
+                <Text style={styles.lineItemTotal}>${(item.total || 0).toFixed(2)}</Text>
               </View>
               <Text style={styles.lineItemDetails}>
-                {item.quantity} {item.unit} @ ${item.unitPrice.toFixed(2)}/{item.unit}
+                {item.quantity} {item.unit} @ ${(item.unitPrice || 0).toFixed(2)}/{item.unit}
               </Text>
               {item.notes && (
                 <Text style={styles.lineItemNotes}>{item.notes}</Text>

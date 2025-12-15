@@ -183,7 +183,7 @@ export default function ApprovalsScreen() {
                     {quote.job?.customer?.name || 'Unknown Customer'}
                   </Text>
                 </View>
-                <Text style={styles.approvalAmount}>${quote.total.toFixed(2)}</Text>
+                <Text style={styles.approvalAmount}>${(quote.total || 0).toFixed(2)}</Text>
               </View>
               <View style={styles.approvalActions}>
                 <TouchableOpacity
@@ -220,7 +220,7 @@ export default function ApprovalsScreen() {
                     {invoice.job?.customer?.name || 'Unknown Customer'}
                   </Text>
                 </View>
-                <Text style={styles.approvalAmount}>${invoice.total.toFixed(2)}</Text>
+                <Text style={styles.approvalAmount}>${(invoice.total || 0).toFixed(2)}</Text>
               </View>
               <View style={styles.approvalActions}>
                 <TouchableOpacity

@@ -1,0 +1,320 @@
+/**
+ * Liquid Glass Theme (Glassmorphism)
+ * Modern translucent glass effect theme for the macOS admin app
+ */
+
+:root {
+  /* Background gradients */
+  --bg-primary: rgba(10, 10, 20, 0.95);
+  --bg-secondary: rgba(15, 15, 25, 0.9);
+  --bg-tertiary: rgba(20, 20, 30, 0.85);
+  
+  /* Glass surfaces */
+  --glass-light: rgba(255, 255, 255, 0.1);
+  --glass-medium: rgba(255, 255, 255, 0.15);
+  --glass-dark: rgba(255, 255, 255, 0.05);
+  --glass-border: rgba(255, 255, 255, 0.2);
+  --glass-border-light: rgba(255, 255, 255, 0.1);
+  
+  /* Accent colors with glass effect */
+  --accent-primary: rgba(0, 122, 255, 0.8);
+  --accent-primary-light: rgba(0, 122, 255, 0.3);
+  --accent-secondary: rgba(52, 199, 89, 0.8);
+  --accent-secondary-light: rgba(52, 199, 89, 0.3);
+  --accent-danger: rgba(255, 59, 48, 0.8);
+  --accent-danger-light: rgba(255, 59, 48, 0.3);
+  --accent-warning: rgba(255, 149, 0, 0.8);
+  --accent-warning-light: rgba(255, 149, 0, 0.3);
+  
+  /* Text colors */
+  --text-primary: rgba(255, 255, 255, 0.95);
+  --text-secondary: rgba(255, 255, 255, 0.7);
+  --text-tertiary: rgba(255, 255, 255, 0.5);
+  --text-inverse: rgba(0, 0, 0, 0.9);
+  
+  /* Shadows with glow */
+  --shadow-light: rgba(0, 0, 0, 0.1);
+  --shadow-medium: rgba(0, 0, 0, 0.2);
+  --shadow-dark: rgba(0, 0, 0, 0.4);
+  --shadow-glow: rgba(0, 122, 255, 0.3);
+  --shadow-glow-secondary: rgba(52, 199, 89, 0.3);
+  
+  /* Spacing */
+  --spacing-xs: 4px;
+  --spacing-sm: 8px;
+  --spacing-md: 16px;
+  --spacing-lg: 24px;
+  --spacing-xl: 32px;
+  --spacing-xxl: 48px;
+  
+  /* Border radius */
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-xl: 20px;
+  --radius-xxl: 24px;
+  --radius-round: 9999px;
+  
+  /* Animation */
+  --animation-fast: 150ms;
+  --animation-normal: 300ms;
+  --animation-slow: 500ms;
+}
+
+/* Base glass effect */
+.glass {
+  background: var(--glass-light);
+  backdrop-filter: blur(20px) saturate(180%);
+  -webkit-backdrop-filter: blur(20px) saturate(180%);
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius-lg);
+  box-shadow: 0 8px 32px var(--shadow-medium);
+}
+
+/* Glass card */
+.glass-card {
+  background: var(--glass-light);
+  backdrop-filter: blur(20px) saturate(180%);
+  -webkit-backdrop-filter: blur(20px) saturate(180%);
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius-lg);
+  box-shadow: 0 8px 32px var(--shadow-medium);
+  padding: var(--spacing-md);
+  transition: all var(--animation-normal) ease;
+}
+
+.glass-card:hover {
+  background: var(--glass-medium);
+  border-color: var(--glass-border);
+  box-shadow: 0 12px 40px var(--shadow-dark);
+  transform: translateY(-2px);
+}
+
+/* Elevated glass card */
+.glass-card-elevated {
+  background: var(--glass-medium);
+  backdrop-filter: blur(30px) saturate(180%);
+  -webkit-backdrop-filter: blur(30px) saturate(180%);
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius-xl);
+  box-shadow: 0 16px 48px var(--shadow-dark), 0 0 0 1px var(--glass-border-light);
+  padding: var(--spacing-lg);
+}
+
+/* Glass button */
+.glass-button {
+  background: var(--accent-primary-light);
+  backdrop-filter: blur(20px) saturate(180%);
+  -webkit-backdrop-filter: blur(20px) saturate(180%);
+  border: 1px solid var(--accent-primary);
+  border-radius: var(--radius-md);
+  color: var(--text-primary);
+  padding: 12px 24px;
+  font-size: 16px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all var(--animation-normal) ease;
+  box-shadow: 0 4px 16px var(--shadow-glow);
+}
+
+.glass-button:hover {
+  background: var(--accent-primary);
+  box-shadow: 0 8px 24px var(--shadow-glow);
+  transform: translateY(-2px);
+}
+
+.glass-button:active {
+  transform: translateY(0);
+  box-shadow: 0 2px 8px var(--shadow-glow);
+}
+
+.glass-button-primary {
+  background: var(--accent-primary-light);
+  border-color: var(--accent-primary);
+  box-shadow: 0 4px 16px var(--shadow-glow);
+}
+
+.glass-button-primary:hover {
+  background: var(--accent-primary);
+}
+
+.glass-button-secondary {
+  background: var(--accent-secondary-light);
+  border-color: var(--accent-secondary);
+  box-shadow: 0 4px 16px var(--shadow-glow-secondary);
+}
+
+.glass-button-secondary:hover {
+  background: var(--accent-secondary);
+}
+
+.glass-button-danger {
+  background: var(--accent-danger-light);
+  border-color: var(--accent-danger);
+}
+
+.glass-button-danger:hover {
+  background: var(--accent-danger);
+}
+
+/* Glass input */
+.glass-input {
+  background: var(--glass-light);
+  backdrop-filter: blur(20px) saturate(180%);
+  -webkit-backdrop-filter: blur(20px) saturate(180%);
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius-md);
+  color: var(--text-primary);
+  padding: 12px 16px;
+  font-size: 16px;
+  transition: all var(--animation-normal) ease;
+}
+
+.glass-input:focus {
+  outline: none;
+  background: var(--glass-medium);
+  border-color: var(--accent-primary);
+  box-shadow: 0 0 0 3px var(--accent-primary-light);
+}
+
+.glass-input::placeholder {
+  color: var(--text-tertiary);
+}
+
+/* Glass header */
+.glass-header {
+  background: var(--bg-primary);
+  backdrop-filter: blur(20px) saturate(180%);
+  -webkit-backdrop-filter: blur(20px) saturate(180%);
+  border-bottom: 1px solid var(--glass-border-light);
+  box-shadow: 0 2px 16px var(--shadow-light);
+  padding: var(--spacing-md) var(--spacing-lg);
+}
+
+/* Glass modal */
+.glass-modal {
+  background: var(--bg-primary);
+  backdrop-filter: blur(30px) saturate(180%);
+  -webkit-backdrop-filter: blur(30px) saturate(180%);
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius-xxl);
+  box-shadow: 0 24px 64px var(--shadow-dark);
+  padding: var(--spacing-xl);
+}
+
+/* Glass sidebar */
+.glass-sidebar {
+  background: var(--bg-secondary);
+  backdrop-filter: blur(20px) saturate(180%);
+  -webkit-backdrop-filter: blur(20px) saturate(180%);
+  border-right: 1px solid var(--glass-border-light);
+  box-shadow: 4px 0 24px var(--shadow-light);
+}
+
+/* Glass widget */
+.glass-widget {
+  background: var(--glass-light);
+  backdrop-filter: blur(20px) saturate(180%);
+  -webkit-backdrop-filter: blur(20px) saturate(180%);
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius-lg);
+  box-shadow: 0 8px 32px var(--shadow-medium);
+  padding: var(--spacing-md);
+  transition: all var(--animation-normal) ease;
+}
+
+.glass-widget:hover {
+  background: var(--glass-medium);
+  box-shadow: 0 12px 40px var(--shadow-dark);
+  transform: translateY(-2px);
+}
+
+/* Text styles */
+.text-primary {
+  color: var(--text-primary);
+}
+
+.text-secondary {
+  color: var(--text-secondary);
+}
+
+.text-tertiary {
+  color: var(--text-tertiary);
+}
+
+.text-heading {
+  font-size: 24px;
+  font-weight: 600;
+  line-height: 32px;
+  color: var(--text-primary);
+}
+
+.text-heading-large {
+  font-size: 32px;
+  font-weight: 700;
+  line-height: 40px;
+  color: var(--text-primary);
+}
+
+/* Background gradient */
+.bg-gradient {
+  background: linear-gradient(135deg, var(--bg-primary) 0%, var(--bg-secondary) 100%);
+}
+
+/* Divider */
+.glass-divider {
+  height: 1px;
+  background: var(--glass-border-light);
+  margin: var(--spacing-md) 0;
+}
+
+/* Scrollbar styling for glass theme */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--bg-secondary);
+  border-radius: var(--radius-sm);
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--glass-medium);
+  border: 1px solid var(--glass-border-light);
+  border-radius: var(--radius-sm);
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--glass-light);
+}
+
+/* Animations */
+@keyframes glass-glow {
+  0%, 100% {
+    box-shadow: 0 0 20px var(--shadow-glow);
+  }
+  50% {
+    box-shadow: 0 0 40px var(--shadow-glow), 0 0 60px var(--shadow-glow);
+  }
+}
+
+.glass-glow {
+  animation: glass-glow 2s ease-in-out infinite;
+}
+
+@keyframes glass-fade-in {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.glass-fade-in {
+  animation: glass-fade-in var(--animation-normal) ease-out;
+}
+

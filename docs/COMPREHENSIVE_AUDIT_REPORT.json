@@ -1,0 +1,123 @@
+{
+  "timestamp": "2025-12-15T13:25:52.529Z",
+  "summary": {
+    "critical": 0,
+    "warnings": 26,
+    "info": 21
+  },
+  "results": {
+    "mobile": {
+      "critical": [],
+      "warnings": [
+        "No error boundary component found"
+      ],
+      "info": [
+        "Mobile app has 44 screens, 27 services, 7 components"
+      ],
+      "stats": {
+        "screens": 44,
+        "services": 27,
+        "components": 7,
+        "hooks": 1
+      }
+    },
+    "admin": {
+      "critical": [],
+      "warnings": [],
+      "info": [
+        "Admin app has 13 pages, 6 components, 3 services"
+      ],
+      "stats": {
+        "pages": 13,
+        "components": 6,
+        "services": 3
+      }
+    },
+    "server": {
+      "critical": [],
+      "warnings": [
+        "Route api-keys.ts may be missing pagination",
+        "Route bank-accounts.ts may not have authentication",
+        "Route billing-profiles.ts may not have authentication",
+        "Route billing-profiles.ts may be missing pagination",
+        "Route calendar.ts may not have authentication",
+        "Route compliance.ts may not have authentication",
+        "Route compliance.ts may be missing pagination",
+        "Route customers.ts may not have authentication",
+        "Route emails.ts may not have authentication",
+        "Route employees.ts may not have authentication",
+        "Route invoices.ts may not have authentication",
+        "Route jobs.ts may not have authentication",
+        "Route parts.ts may not have authentication",
+        "Route payments.ts may not have authentication",
+        "Route purchase-orders.ts may not have authentication",
+        "Route quotes.ts may not have authentication",
+        "Route scheduling.ts may not have authentication",
+        "Route supplier-invoices.ts may not have authentication",
+        "Route supplier-parts.ts may not have authentication",
+        "Route supplier-parts.ts may be missing pagination",
+        "Route suppliers.ts may not have authentication",
+        "Route transcription.ts may not have authentication",
+        "Route users.ts may be missing pagination"
+      ],
+      "info": [
+        "Found 31 route imports in index.ts",
+        "12 routes have authentication, 18 may be missing it",
+        "14 routes have pagination, 5 may be missing it"
+      ],
+      "stats": {
+        "routes": 31,
+        "services": 30,
+        "middleware": 6
+      }
+    },
+    "database": {
+      "critical": [],
+      "warnings": [
+        "Schema may need more indexes (found 2)"
+      ],
+      "info": [
+        "Payment tracking implemented via Invoice.paidAt and BankTransaction",
+        "Schema has 24 relations defined",
+        "Found 9 migration directories",
+        "QuickBooks sync fields present",
+        "Plaid integration fields present"
+      ],
+      "stats": {
+        "models": 21,
+        "migrations": 9
+      }
+    },
+    "security": {
+      "critical": [],
+      "warnings": [],
+      "info": [
+        "Rate limiting middleware found",
+        "29 routes have input validation"
+      ]
+    },
+    "performance": {
+      "critical": [],
+      "warnings": [],
+      "info": [
+        "Database connection pooling configured",
+        "2 services implement caching"
+      ]
+    },
+    "integration": {
+      "critical": [],
+      "warnings": [
+        "plaid routes not found"
+      ],
+      "info": [
+        "Plaid service found",
+        "Plaid access token storage implemented",
+        "QuickBooks service found",
+        "AI agents service found",
+        "quickbooks routes found",
+        "ai-agents routes found",
+        "bank-accounts routes found"
+      ]
+    }
+  }
+}

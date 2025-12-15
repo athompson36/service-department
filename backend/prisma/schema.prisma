@@ -89,6 +89,7 @@ model Job {
   files          JobFile[]
   assignments    JobAssignment[]
   timeCards      TimeCard[]
+  receipts       Receipt[]       @relation("ReceiptJobs")
 
   @@map("jobs")
 }
@@ -218,6 +219,7 @@ model SupplierInvoice {
 
   supplier Supplier       @relation(fields: [supplierId], references: [id], onDelete: Restrict)
   po       PurchaseOrder? @relation(fields: [poId], references: [id], onDelete: SetNull)
+  receipts Receipt[]      @relation("ReceiptSupplierInvoices")
 
   @@map("supplier_invoices")
 }
@@ -279,6 +281,7 @@ model Invoice {
 
   job            Job             @relation(fields: [jobId], references: [id], onDelete: Cascade)
   billingProfile BillingProfile? @relation(fields: [billingProfileId], references: [id], onDelete: SetNull)
+  receipts       Receipt[]       @relation("ReceiptInvoices")
 
   @@map("invoices")
 }
@@ -287,6 +290,7 @@ model BankAccount {
   id              String    @id @default(cuid())
   plaidItemId     String?   @unique @map("plaid_item_id") // Plaid item ID
   plaidAccountId  String?   @unique @map("plaid_account_id") // Plaid account ID
+  plaidAccessToken String?  @map("plaid_access_token") @db.Text // Encrypted Plaid access token
   name            String // Account name/nickname
   institutionName String?   @map("institution_name") // Bank name
   accountType     String?   @map("account_type") // "checking", "savings", etc.
@@ -525,4 +529,85 @@ model JobAssignment {
 
   @@unique([jobId, userId])
   @@map("job_assignments")
+}
+
+// ============================================
+// Receipt Management
+// ============================================
+
+model Receipt {
+  id                    String    @id @default(cuid())
+  imageUrl              String    @map("image_url") @db.Text
+  fileName              String    @map("file_name")
+  originalName          String    @map("original_name")
+  mimeType              String    @map("mime_type")
+  fileSize              Int       @map("file_size")
+  filePath              String    @map("file_path") @db.Text
+  
+  // OCR and AI Extraction
+  ocrText               String?   @map("ocr_text") @db.Text
+  extractedDataJson     Json?     @map("extracted_data_json") // Merchant, date, amount, items, etc.
+  
+  // Categorization
+  category              String? // Expense category
+  accountCode           String?   @map("account_code") // Accounting code
+  taxDeductible         Boolean   @default(true) @map("tax_deductible")
+  categorizationNotes   String?   @map("categorization_notes") @db.Text
+  
+  // Assignment
+  assignedToInvoiceId   String?   @map("assigned_to_invoice_id")
+  assignedToSupplierInvoiceId String? @map("assigned_to_supplier_invoice_id")
+  assignedToJobId       String?   @map("assigned_to_job_id")
+  assignedToExpenseId   String?   @map("assigned_to_expense_id")
+  
+  // Status
+  status                String    @default("pending") // "pending", "processed", "categorized", "assigned", "archived"
+  processedAt           DateTime? @map("processed_at")
+  categorizedAt        DateTime? @map("categorized_at")
+  assignedAt           DateTime? @map("assigned_at")
+  
+  // Metadata
+  uploadedBy           String?   @map("uploaded_by") // User ID
+  uploadedVia          String?   @map("uploaded_via") // "mobile_app", "admin_app", "web"
+  notes                String?   @db.Text
+  createdAt            DateTime  @default(now()) @map("created_at")
+  updatedAt            DateTime  @updatedAt @map("updated_at")
+
+  assignedToInvoice     Invoice?  @relation("ReceiptInvoices", fields: [assignedToInvoiceId], references: [id], onDelete: SetNull)
+  assignedToSupplierInvoice SupplierInvoice? @relation("ReceiptSupplierInvoices", fields: [assignedToSupplierInvoiceId], references: [id], onDelete: SetNull)
+  assignedToJob         Job?      @relation("ReceiptJobs", fields: [assignedToJobId], references: [id], onDelete: SetNull)
+
+  @@index([status])
+  @@index([category])
+  @@index([assignedToInvoiceId])
+  @@index([assignedToSupplierInvoiceId])
+  @@index([assignedToJobId])
+  @@index([createdAt])
+  @@map("receipts")
+}
+
+// ============================================
+// Cost Savings Tracking
+// ============================================
+
+model CostSavings {
+  id                String    @id @default(cuid())
+  category          String    // "overhead", "fees", "automation", "time_savings", "error_reduction"
+  description       String    @db.Text
+  amount            Decimal   @db.Decimal(10, 2) // Monthly savings amount
+  calculationMethod String?   @map("calculation_method") @db.Text // How the savings was calculated
+  source            String?   // "payment_processing", "software_subscriptions", "manual_work", etc.
+  period            String    @default("monthly") // "monthly", "yearly", "one_time"
+  startDate         DateTime  @map("start_date")
+  endDate           DateTime? @map("end_date") // null for ongoing savings
+  isActive          Boolean   @default(true) @map("is_active")
+  notes             String?   @db.Text
+  createdBy         String?   @map("created_by") // User ID
+  createdAt         DateTime  @default(now()) @map("created_at")
+  updatedAt         DateTime  @updatedAt @map("updated_at")
+
+  @@index([category])
+  @@index([isActive])
+  @@index([startDate])
+  @@map("cost_savings")
 }

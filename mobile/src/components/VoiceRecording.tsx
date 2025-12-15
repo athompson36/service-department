@@ -151,10 +151,21 @@ export default function VoiceRecording({
       });
     } catch (error: any) {
       console.error('Transcription error:', error);
-      Alert.alert(
-        'Transcription Error',
-        error.response?.data?.error?.message || 'Failed to transcribe audio. Please try again.'
-      );
+      const errorMessage = error.response?.data?.error?.message || error.message || 'Failed to transcribe audio. Please try again.';
+      
+      // Check if it's a configuration error
+      if (errorMessage.includes('not configured') || errorMessage.includes('API key required')) {
+        Alert.alert(
+          'Transcription Not Configured',
+          'Voice transcription requires an OpenAI API key to be configured on the server. Please contact your administrator to set up the voice-transcription agent.',
+          [{ text: 'OK' }]
+        );
+      } else {
+        Alert.alert(
+          'Transcription Error',
+          errorMessage
+        );
+      }
     } finally {
       setIsTranscribing(false);
       setRecordingDuration(0);

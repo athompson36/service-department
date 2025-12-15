@@ -392,15 +392,17 @@ export default function InvoiceDetailScreen() {
         </View>
         <View style={styles.infoRow}>
           <Text style={styles.infoLabel}>Subtotal:</Text>
-          <Text style={styles.infoValue}>${invoice.subtotal.toFixed(2)}</Text>
+          <Text style={styles.infoValue}>${(invoice.subtotal || 0).toFixed(2)}</Text>
         </View>
-        <View style={styles.infoRow}>
-          <Text style={styles.infoLabel}>Tax:</Text>
-          <Text style={styles.infoValue}>${invoice.tax.toFixed(2)}</Text>
-        </View>
+        {invoice.tax && invoice.tax > 0 && (
+          <View style={styles.infoRow}>
+            <Text style={styles.infoLabel}>Tax:</Text>
+            <Text style={styles.infoValue}>${(invoice.tax || 0).toFixed(2)}</Text>
+          </View>
+        )}
         <View style={styles.infoRow}>
           <Text style={styles.infoLabel}>Total:</Text>
-          <Text style={[styles.infoValue, styles.totalAmount]}>${invoice.total.toFixed(2)}</Text>
+          <Text style={[styles.infoValue, styles.totalAmount]}>${(invoice.total || 0).toFixed(2)}</Text>
         </View>
         {invoice.dueDate && (
           <View style={styles.infoRow}>

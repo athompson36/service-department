@@ -52,6 +52,10 @@ import EmployeesScreen from './src/screens/EmployeesScreen';
 import EmployeeDetailScreen from './src/screens/EmployeeDetailScreen';
 import CreateEmployeeScreen from './src/screens/CreateEmployeeScreen';
 import AIAgentsSettingsScreen from './src/screens/AIAgentsSettingsScreen';
+import ReceiptsScreen from './src/screens/ReceiptsScreen';
+import UploadReceiptScreen from './src/screens/UploadReceiptScreen';
+import ReceiptDetailScreen from './src/screens/ReceiptDetailScreen';
+import MasterAIChat from './src/components/MasterAIChat';
 import { ActivityIndicator, View, StyleSheet } from 'react-native';
 
 const Stack = createNativeStackNavigator();
@@ -101,6 +105,7 @@ function AppNavigator() {
 
   return (
     <NavigationContainer>
+      {Boolean(isAuthenticated) && <MasterAIChat />}
       <Stack.Navigator screenOptions={{ headerShown: Boolean(true) }}>
         {Boolean(isAuthenticated) ? (
           <>
@@ -318,6 +323,21 @@ function AppNavigator() {
               name="AIAgentsSettings" 
               component={AIAgentsSettingsScreen}
               options={{ title: 'AI Agents Settings' }}
+            />
+            <Stack.Screen 
+              name="Receipts" 
+              component={ReceiptsScreen}
+              options={{ title: 'Receipts' }}
+            />
+            <Stack.Screen 
+              name="UploadReceipt" 
+              component={UploadReceiptScreen}
+              options={{ title: 'Upload Receipt' }}
+            />
+            <Stack.Screen 
+              name="ReceiptDetail" 
+              component={ReceiptDetailScreen}
+              options={{ title: 'Receipt Details' }}
             />
           </>
         ) : (

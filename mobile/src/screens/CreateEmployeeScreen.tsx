@@ -29,7 +29,7 @@ export default function CreateEmployeeScreen() {
   const route = useRoute();
   const navigation = useNavigation<NavigationProp>();
   const { isAdmin } = useAuth();
-  const { employeeId } = route.params as { employeeId?: string };
+  const { employeeId } = (route.params as { employeeId?: string }) || {};
   const isEditMode = !!employeeId;
 
   const [loading, setLoading] = useState(false);

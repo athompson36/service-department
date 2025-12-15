@@ -23,6 +23,7 @@ import { apiKeysRouter } from "./routes/api-keys";
 import { usersRouter } from "./routes/users";
 import { employeesRouter } from "./routes/employees";
 import { aiAgentsRouter } from "./routes/ai-agents";
+import { masterAIRouter } from "./routes/master-ai";
 import { googleRouter } from "./routes/google";
 import { calendarRouter } from "./routes/calendar";
 import { filesRouter } from "./routes/files";
@@ -32,6 +33,14 @@ import { mobileOptimization, optimizeResponse } from "./middleware/mobileOptimiz
 import swaggerUi from "swagger-ui-express";
 import { swaggerSpec } from "./config/swagger";
 import { requestLogger, errorLogger } from "./middleware/logging";
+import { healthMonitoringMiddleware } from "./middleware/healthMonitoring";
+import { healthRouter } from "./routes/health";
+import { bookkeepingRouter } from "./routes/bookkeeping";
+import { taxRouter } from "./routes/tax";
+import { complianceScannerRouter } from "./routes/compliance-scanner";
+import { legalAidRouter } from "./routes/legal-aid";
+import { receiptsRouter } from "./routes/receipts";
+import { costSavingsRouter } from "./routes/cost-savings";
 
 dotenv.config();
 
@@ -41,6 +50,9 @@ app.use(express.json());
 
 // Apply logging middleware
 app.use(requestLogger);
+
+// Apply health monitoring middleware (after logging, before routes)
+app.use(healthMonitoringMiddleware);
 
 // Apply mobile optimization middleware globally
 app.use(mobileOptimization);
@@ -104,6 +116,14 @@ v1Router.use("/transcription", transcriptionRouter);
 v1Router.use("/api-keys", apiKeysRouter);
 v1Router.use("/employees", employeesRouter);
 v1Router.use("/ai-agents", aiAgentsRouter);
+v1Router.use("/master-ai", masterAIRouter);
+v1Router.use("/health", healthRouter);
+v1Router.use("/bookkeeping", bookkeepingRouter);
+v1Router.use("/tax", taxRouter);
+v1Router.use("/compliance-scanner", complianceScannerRouter);
+v1Router.use("/legal-aid", legalAidRouter);
+v1Router.use("/receipts", receiptsRouter);
+v1Router.use("/cost-savings", costSavingsRouter);
 // /users is already mounted above, before optionalAuthenticateApiKey
 
 // Mount v1 router at /api/v1
@@ -134,6 +154,14 @@ app.use("/api/api-keys", apiKeysRouter);
 app.use("/api/users", usersRouter);
 app.use("/api/employees", employeesRouter);
 app.use("/api/ai-agents", aiAgentsRouter);
+app.use("/api/master-ai", masterAIRouter);
+app.use("/api/health", healthRouter);
+app.use("/api/bookkeeping", bookkeepingRouter);
+app.use("/api/tax", taxRouter);
+app.use("/api/compliance-scanner", complianceScannerRouter);
+app.use("/api/legal-aid", legalAidRouter);
+app.use("/api/receipts", receiptsRouter);
+app.use("/api/cost-savings", costSavingsRouter);
 // Mount Google router BEFORE optional auth to allow /callback route
 app.use("/api/google", googleRouter);
 

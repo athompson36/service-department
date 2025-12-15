@@ -280,7 +280,7 @@ export default function PurchaseOrderDetailScreen() {
           <View style={styles.sectionHeader}>
             <Text style={styles.sectionTitle}>Line Items ({materials.length})</Text>
             {po.totalCost && (
-              <Text style={styles.sectionTotal}>Total: ${po.totalCost.toFixed(2)}</Text>
+              <Text style={styles.sectionTotal}>Total: ${(po.totalCost || 0).toFixed(2)}</Text>
             )}
           </View>
           {materials.map((material, index) => {
@@ -302,7 +302,7 @@ export default function PurchaseOrderDetailScreen() {
                     )}
                   </View>
                   <Text style={styles.lineItemTotal}>
-                    ${lineTotal.toFixed(2)}
+                    ${(lineTotal || 0).toFixed(2)}
                   </Text>
                 </View>
                 <View style={styles.lineItemDetails}>

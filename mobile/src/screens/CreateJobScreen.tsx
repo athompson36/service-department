@@ -21,6 +21,8 @@ type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
 import { jobService, CreateJobData } from '../services/jobService';
 import { customerService } from '../services/customerService';
 import { Customer } from '../types';
+import JobInterpretationAI from '../components/JobInterpretationAI';
+import PhotoUploadWithAnalysis from '../components/PhotoUploadWithAnalysis';
 
 export default function CreateJobScreen() {
   const route = useRoute();
@@ -246,6 +248,56 @@ export default function CreateJobScreen() {
           onChangeText={(text) => setFormData({ ...formData, notes: text })}
           multiline
           numberOfLines={4}
+        />
+        {formData.notes && (
+          <JobInterpretationAI
+            jobNotes={formData.notes}
+            onInterpretationComplete={(result) => {
+              // Optionally update notes with interpreted scope
+              if (result.scope) {
+                Alert.alert(
+                  'AI Interpretation Complete',
+                  `Scope: ${result.scope}\n\nWould you like to update the notes with the interpreted scope?`,
+                  [
+                    { text: 'Cancel', style: 'cancel' },
+                    {
+                      text: 'Update',
+                      onPress: () => {
+                        setFormData({
+                          ...formData,
+                          notes: `${formData.notes}\n\n--- AI Interpretation ---\n${result.scope}`,
+                        });
+                      },
+                    },
+                  ]
+                );
+              }
+            }}
+            onMaterialsDetected={(materials) => {
+              Alert.alert(
+                'Materials Detected',
+                `AI detected ${materials.length} materials. You can add them after creating the job.`
+              );
+            }}
+          />
+        )}
+      </View>
+
+      <View style={styles.section}>
+        <Text style={styles.label}>Job Photos (Optional)</Text>
+        <PhotoUploadWithAnalysis
+          onAnalysisComplete={(result) => {
+            Alert.alert(
+              'Photo Analysis Complete',
+              `Detected ${result.materials.length} materials and ${result.observations.length} observations.`
+            );
+          }}
+          onMaterialsDetected={(materials) => {
+            Alert.alert(
+              'Materials Detected',
+              `AI detected ${materials.length} materials from photos. You can add them after creating the job.`
+            );
+          }}
         />
       </View>
 

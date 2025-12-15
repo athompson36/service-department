@@ -5,25 +5,31 @@
  */
 
 import OpenAI from 'openai';
-import { env } from '../config/env';
+import { isAgentEnabled, getAgentApiKey } from './aiAgentService';
+import { getAgentConfig } from '../config/aiAgents';
 import fs from 'fs';
 import path from 'path';
 
-let openaiClient: OpenAI | null = null;
+// Store clients per API key
+const clients = new Map<string, OpenAI>();
 
 function getOpenAIClient(): OpenAI | null {
-  if (!env.openaiApiKey) {
-    console.warn('OpenAI API key not configured. Voice transcription disabled.');
+  // Get API key from voice-transcription agent
+  const apiKey = getAgentApiKey('voice-transcription');
+  
+  if (!apiKey) {
+    console.warn('Voice transcription agent API key not configured. Voice transcription disabled.');
     return null;
   }
 
-  if (!openaiClient) {
-    openaiClient = new OpenAI({
-      apiKey: env.openaiApiKey,
-    });
+  // Cache client per API key
+  if (!clients.has(apiKey)) {
+    clients.set(apiKey, new OpenAI({
+      apiKey: apiKey,
+    }));
   }
 
-  return openaiClient;
+  return clients.get(apiKey)!;
 }
 
 export interface TranscriptionResult {
@@ -52,7 +58,7 @@ export async function transcribeAudio(
   const client = getOpenAIClient();
 
   if (!client) {
-    throw new Error('OpenAI API key not configured. Cannot transcribe audio.');
+    throw new Error('Voice transcription agent is not configured. OpenAI API key required.');
   }
 
   try {
@@ -130,7 +136,7 @@ export async function transcribeAudioFromBase64(
   const client = getOpenAIClient();
 
   if (!client) {
-    throw new Error('OpenAI API key not configured. Cannot transcribe audio.');
+    throw new Error('Voice transcription agent is not configured. OpenAI API key required.');
   }
 
   try {
@@ -203,6 +209,6 @@ function getExtensionFromMimeType(mimeType: string): string {
  * Check if voice transcription is configured
  */
 export function isVoiceTranscriptionConfigured(): boolean {
-  return !!env.openaiApiKey;
+  return isAgentEnabled('voice-transcription');
 }
 

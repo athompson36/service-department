@@ -31,7 +31,7 @@ function getOpenAIClient(apiKey?: string): OpenAI | null {
 /**
  * Get API key for an agent (supports per-agent API keys)
  */
-function getAgentApiKey(agentId: AgentId): string | undefined {
+export function getAgentApiKey(agentId: AgentId): string | undefined {
   const config = getAgentConfig(agentId);
   
   // Check for agent-specific API key from env config
@@ -107,6 +107,7 @@ export async function executeAgentTask(options: AgentTaskOptions): Promise<strin
       temperature,
       max_tokens: maxTokens,
       response_format: options.responseFormat ? { type: options.responseFormat } : undefined,
+      stream: false, // Non-streaming for regular execution
     });
 
     const content = response.choices[0]?.message?.content;
@@ -117,6 +118,62 @@ export async function executeAgentTask(options: AgentTaskOptions): Promise<strin
     return content;
   } catch (error: any) {
     console.error(`Error executing agent ${options.agentId}:`, error.message);
+    throw error;
+  }
+}
+
+/**
+ * Execute an AI agent task with streaming
+ * Returns an async generator that yields chunks of the response
+ */
+export async function* executeAgentTaskStream(options: AgentTaskOptions): AsyncGenerator<string, void, unknown> {
+  const config = getAgentConfig(options.agentId);
+  
+  if (!config.enabled) {
+    throw new Error(`Agent ${config.name} is disabled`);
+  }
+
+  const apiKey = options.apiKey || getAgentApiKey(options.agentId);
+  const client = getOpenAIClient(apiKey || undefined);
+  
+  if (!client) {
+    throw new Error(`OpenAI API key not configured for agent ${config.name}`);
+  }
+
+  // Load agent context
+  const context = loadAgentContext(options.agentId);
+  
+  // Build messages with context
+  const systemMessage = {
+    role: 'system' as const,
+    content: context,
+  };
+
+  const messages = [systemMessage, ...options.messages];
+
+  // Get model and parameters
+  const model = options.customModel || config.defaultModel;
+  const temperature = options.customTemperature ?? config.temperature ?? 0.7;
+  const maxTokens = options.customMaxTokens ?? config.maxTokens;
+
+  try {
+    const stream = await client.chat.completions.create({
+      model,
+      messages: messages as any,
+      temperature,
+      max_tokens: maxTokens,
+      response_format: options.responseFormat ? { type: options.responseFormat } : undefined,
+      stream: true, // Enable streaming
+    });
+
+    for await (const chunk of stream) {
+      const content = chunk.choices[0]?.delta?.content;
+      if (content) {
+        yield content;
+      }
+    }
+  } catch (error: any) {
+    console.error(`Error streaming agent ${options.agentId}:`, error.message);
     throw error;
   }
 }

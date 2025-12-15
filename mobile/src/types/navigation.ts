@@ -50,6 +50,9 @@ export type RootStackParamList = {
   CreateEmployee: { employeeId?: string } | undefined;
   TimeCards: { employeeId: string };
   AIAgentsSettings: undefined;
+  Receipts: undefined;
+  UploadReceipt: undefined;
+  ReceiptDetail: { receiptId: string };
 };
 
 export type MainTabParamList = {

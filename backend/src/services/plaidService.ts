@@ -84,29 +84,53 @@ export async function exchangePublicToken(
       ? await getInstitutionName(accountsResponse.data.item.institution_id)
       : null;
 
-    // Store each account
+    // Store each account with access token
     const storedAccounts = [];
     for (const account of accounts) {
-      const bankAccount = await prisma.bankAccount.create({
-        data: {
-          plaidItemId: itemId,
-          plaidAccountId: account.account_id,
-          name: accountName || account.name || `${institution || 'Bank'} - ${account.mask || ''}`,
-          institutionName: institution,
-          accountType: account.type || null,
-          accountSubtype: account.subtype || null,
-          mask: account.mask || null,
-          isActive: true,
-          lastSyncedAt: new Date(),
-        },
+      // Check if account already exists
+      const existing = await prisma.bankAccount.findUnique({
+        where: { plaidAccountId: account.account_id },
       });
 
-      storedAccounts.push(bankAccount);
+      if (existing) {
+        // Update existing account with new access token
+        const updated = await prisma.bankAccount.update({
+          where: { id: existing.id },
+          data: {
+            plaidItemId: itemId,
+            plaidAccessToken: accessToken, // Store access token (should be encrypted in production)
+            name: accountName || account.name || `${institution || 'Bank'} - ${account.mask || ''}`,
+            institutionName: institution,
+            accountType: account.type || null,
+            accountSubtype: account.subtype || null,
+            mask: account.mask || null,
+            isActive: true,
+            lastSyncedAt: new Date(),
+          },
+        });
+        storedAccounts.push(updated);
+      } else {
+        // Create new account
+        const bankAccount = await prisma.bankAccount.create({
+          data: {
+            plaidItemId: itemId,
+            plaidAccountId: account.account_id,
+            plaidAccessToken: accessToken, // Store access token (should be encrypted in production)
+            name: accountName || account.name || `${institution || 'Bank'} - ${account.mask || ''}`,
+            institutionName: institution,
+            accountType: account.type || null,
+            accountSubtype: account.subtype || null,
+            mask: account.mask || null,
+            isActive: true,
+            lastSyncedAt: new Date(),
+          },
+        });
+        storedAccounts.push(bankAccount);
+      }
     }
 
     return {
       accounts: storedAccounts,
-      accessToken, // Note: In production, store this securely (encrypted)
       itemId,
     };
   } catch (error: any) {
@@ -155,13 +179,12 @@ export async function fetchTransactions(
     throw new Error('Bank account not found or not connected via Plaid.');
   }
 
-  // Get access token from stored item (in production, retrieve from secure storage)
-  // For now, this is a placeholder - you'll need to store access tokens securely
-  const accessToken = process.env.PLAID_ACCESS_TOKEN; // TODO: Retrieve from secure storage
-
-  if (!accessToken) {
+  // Get access token from stored account
+  if (!bankAccount.plaidAccessToken) {
     throw new Error('Plaid access token not available. Please reconnect the account.');
   }
+
+  const accessToken = bankAccount.plaidAccessToken;
 
   const start = startDate || new Date(Date.now() - 30 * 24 * 60 * 60 * 1000); // Default: 30 days ago
   const end = endDate || new Date();
