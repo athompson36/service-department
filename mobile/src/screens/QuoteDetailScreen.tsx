@@ -15,6 +15,7 @@ import {
   TextInput,
   Linking,
   Switch,
+  RefreshControl,
 } from 'react-native';
 import { useRoute, useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -33,6 +34,7 @@ export default function QuoteDetailScreen() {
 
   const [quote, setQuote] = useState<Quote | null>(null);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [actionLoading, setActionLoading] = useState(false);
   const [editing, setEditing] = useState(false);
   const [notes, setNotes] = useState('');
@@ -50,10 +52,18 @@ export default function QuoteDetailScreen() {
       setShowLineItems(data.showLineItems || false);
     } catch (error: any) {
       Alert.alert('Error', error.response?.data?.error?.message || 'Failed to load quote');
-      navigation.goBack();
+      if (!quote) {
+        navigation.goBack();
+      }
     } finally {
       setLoading(false);
+      setRefreshing(false);
     }
+  };
+
+  const onRefresh = () => {
+    setRefreshing(true);
+    loadQuote();
   };
 
   const handleSave = async () => {
@@ -111,7 +121,33 @@ export default function QuoteDetailScreen() {
     try {
       await quoteService.acceptQuote(quoteId);
       await loadQuote();
-      Alert.alert('Success', 'Quote accepted');
+      Alert.alert(
+        'Success',
+        'Quote accepted',
+        [
+          {
+            text: 'Create Invoice',
+            onPress: async () => {
+              try {
+                const { invoiceService } = await import('../services/invoiceService');
+                const invoice = await invoiceService.generateInvoice(quote.jobId, {
+                  useQuote: true,
+                  quoteId: quoteId,
+                });
+                Alert.alert('Success', 'Invoice generated from quote', [
+                  {
+                    text: 'OK',
+                    onPress: () => navigation.navigate('InvoiceDetail', { invoiceId: invoice.id }),
+                  },
+                ]);
+              } catch (error: any) {
+                Alert.alert('Error', error.response?.data?.error?.message || 'Failed to generate invoice');
+              }
+            },
+          },
+          { text: 'OK' },
+        ]
+      );
     } catch (error: any) {
       Alert.alert('Error', error.response?.data?.error?.message || 'Failed to accept quote');
     } finally {
@@ -188,8 +224,13 @@ export default function QuoteDetailScreen() {
     ? (Array.isArray(quote.lineItemsJson) ? quote.lineItemsJson : JSON.parse(quote.lineItemsJson as string))
     : [];
 
-  return (
-    <ScrollView style={styles.container}>
+      return (
+        <ScrollView 
+          style={styles.container}
+          refreshControl={
+            <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
+          }
+        >
       <View style={styles.header}>
         <View style={styles.headerTop}>
           <View>

@@ -116,6 +116,8 @@ invoicesRouter.post("/jobs/:id/generate-invoice", async (req: Request, res: Resp
       invoiceConfig,
       dueDateDays,
       notes,
+      useQuote,
+      quoteId,
     } = req.body;
 
     // Verify job exists
@@ -132,11 +134,46 @@ invoicesRouter.post("/jobs/:id/generate-invoice", async (req: Request, res: Resp
       });
     }
 
+    // If generating from quote, verify quote exists and is accepted
+    if (useQuote && quoteId) {
+      const quote = await prisma.quote.findUnique({
+        where: { id: quoteId },
+      });
+
+      if (!quote) {
+        return res.status(404).json({
+          error: {
+            code: "NOT_FOUND",
+            message: "Quote not found",
+          },
+        });
+      }
+
+      if (quote.status !== 'accepted') {
+        return res.status(400).json({
+          error: {
+            code: "INVALID_STATUS",
+            message: `Quote must be accepted before generating invoice. Current status: ${quote.status}`,
+          },
+        });
+      }
+
+      if (quote.jobId !== id) {
+        return res.status(400).json({
+          error: {
+            code: "INVALID_QUOTE",
+            message: "Quote does not belong to this job",
+          },
+        });
+      }
+    }
+
     // Generate invoice
     const invoice = await generateInvoice(id, {
       invoiceConfig: invoiceConfig || {},
       dueDateDays: dueDateDays || 30,
       notes: notes || undefined,
+      quoteId: useQuote && quoteId ? quoteId : undefined,
     });
 
     res.status(201).json({

@@ -66,6 +66,28 @@ export const invoiceService = {
     const response = await apiClient.post<ApiResponse<Invoice>>(`/invoices/${id}/void`);
     return response.data.data;
   },
+
+  /**
+   * Update an invoice (draft only)
+   */
+  async updateInvoice(id: string, data: {
+    notes?: string;
+    showLineItems?: boolean;
+  }): Promise<Invoice> {
+    const response = await apiClient.put<ApiResponse<Invoice>>(`/invoices/${id}`, data);
+    return response.data.data;
+  },
+
+  /**
+   * Get invoice document (HTML or PDF)
+   */
+  async getInvoiceDocument(id: string, format: 'html' | 'pdf' = 'pdf'): Promise<string> {
+    const response = await apiClient.get(`/invoices/${id}/document`, {
+      params: { format },
+      responseType: 'text',
+    });
+    return response.data;
+  },
 };
 
 
