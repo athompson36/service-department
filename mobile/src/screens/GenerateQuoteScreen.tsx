@@ -1,5 +1,6 @@
 /**
  * Generate Quote Screen
+ * Enhanced with editable configuration options
  */
 
 import React, { useState } from 'react';
@@ -12,6 +13,7 @@ import {
   Alert,
   ActivityIndicator,
   Switch,
+  TextInput,
 } from 'react-native';
 import { useRoute, useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -30,6 +32,14 @@ export default function GenerateQuoteScreen() {
   const [loading, setLoading] = useState(false);
   const [useAI, setUseAI] = useState(false);
   const [job, setJob] = useState<Job | null>(null);
+  
+  // Quote configuration
+  const [materialMarkup, setMaterialMarkup] = useState('30');
+  const [laborRate, setLaborRate] = useState('125');
+  const [serviceFee, setServiceFee] = useState('150');
+  const [minimumCharge, setMinimumCharge] = useState('500');
+  const [taxRate, setTaxRate] = useState('0');
+  const [showAdvanced, setShowAdvanced] = useState(false);
 
   React.useEffect(() => {
     loadJob();
@@ -45,14 +55,44 @@ export default function GenerateQuoteScreen() {
   };
 
   const handleGenerate = async () => {
+    // Validate inputs
+    const markup = parseFloat(materialMarkup);
+    const labor = parseFloat(laborRate);
+    const fee = parseFloat(serviceFee);
+    const minimum = parseFloat(minimumCharge);
+    const tax = parseFloat(taxRate);
+
+    if (isNaN(markup) || markup < 0 || markup > 100) {
+      Alert.alert('Error', 'Material markup must be between 0 and 100');
+      return;
+    }
+    if (isNaN(labor) || labor < 0) {
+      Alert.alert('Error', 'Labor rate must be a positive number');
+      return;
+    }
+    if (isNaN(fee) || fee < 0) {
+      Alert.alert('Error', 'Service fee must be a positive number');
+      return;
+    }
+    if (isNaN(minimum) || minimum < 0) {
+      Alert.alert('Error', 'Minimum charge must be a positive number');
+      return;
+    }
+    if (isNaN(tax) || tax < 0 || tax > 100) {
+      Alert.alert('Error', 'Tax rate must be between 0 and 100');
+      return;
+    }
+
     setLoading(true);
     try {
       const quoteData: GenerateQuoteData = {
         useAI,
         quoteConfig: {
-          materialMarkupPercent: 30,
-          serviceFee: 150,
-          minimumCharge: 500,
+          materialMarkupPercent: markup,
+          laborRate: labor,
+          serviceFee: fee,
+          minimumCharge: minimum,
+          taxRate: tax,
         },
       };
 
@@ -95,7 +135,7 @@ export default function GenerateQuoteScreen() {
           <View style={styles.switchLabel}>
             <Text style={styles.switchText}>Use AI for Material Detection</Text>
             <Text style={styles.switchDescription}>
-              Analyze job photos to automatically detect materials
+              Analyze job photos to automatically detect materials and scope
             </Text>
           </View>
           <Switch value={useAI} onValueChange={setUseAI} />
@@ -103,16 +143,74 @@ export default function GenerateQuoteScreen() {
       </View>
 
       <View style={styles.section}>
-        <Text style={styles.sectionTitle}>Quote Configuration</Text>
-        <Text style={styles.configText}>
-          Material Markup: 30%
-        </Text>
-        <Text style={styles.configText}>
-          Service Fee: $150
-        </Text>
-        <Text style={styles.configText}>
-          Minimum Charge: $500
-        </Text>
+        <View style={styles.sectionHeader}>
+          <Text style={styles.sectionTitle}>Quote Configuration</Text>
+          <TouchableOpacity onPress={() => setShowAdvanced(!showAdvanced)}>
+            <Text style={styles.toggleText}>
+              {showAdvanced ? 'Hide' : 'Show'} Advanced
+            </Text>
+          </TouchableOpacity>
+        </View>
+
+        <View style={styles.configRow}>
+          <Text style={styles.configLabel}>Material Markup (%):</Text>
+          <TextInput
+            style={styles.configInput}
+            value={materialMarkup}
+            onChangeText={setMaterialMarkup}
+            keyboardType="numeric"
+            placeholder="30"
+          />
+        </View>
+
+        <View style={styles.configRow}>
+          <Text style={styles.configLabel}>Service Fee ($):</Text>
+          <TextInput
+            style={styles.configInput}
+            value={serviceFee}
+            onChangeText={setServiceFee}
+            keyboardType="numeric"
+            placeholder="150"
+          />
+        </View>
+
+        <View style={styles.configRow}>
+          <Text style={styles.configLabel}>Minimum Charge ($):</Text>
+          <TextInput
+            style={styles.configInput}
+            value={minimumCharge}
+            onChangeText={setMinimumCharge}
+            keyboardType="numeric"
+            placeholder="500"
+          />
+        </View>
+
+        {showAdvanced && (
+          <>
+            <View style={styles.configRow}>
+              <Text style={styles.configLabel}>Labor Rate ($/hr):</Text>
+              <TextInput
+                style={styles.configInput}
+                value={laborRate}
+                onChangeText={setLaborRate}
+                keyboardType="numeric"
+                placeholder="125"
+              />
+            </View>
+
+            <View style={styles.configRow}>
+              <Text style={styles.configLabel}>Tax Rate (%):</Text>
+              <TextInput
+                style={styles.configInput}
+                value={taxRate}
+                onChangeText={setTaxRate}
+                keyboardType="numeric"
+                placeholder="0"
+              />
+            </View>
+          </>
+        )}
+
         <Text style={styles.configNote}>
           These settings can be adjusted after quote generation
         </Text>
@@ -146,11 +244,22 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderColor: '#e0e0e0',
   },
+  sectionHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 16,
+  },
   sectionTitle: {
     fontSize: 18,
     fontWeight: '600',
     color: '#333',
     marginBottom: 16,
+  },
+  toggleText: {
+    fontSize: 16,
+    color: '#007AFF',
+    fontWeight: '500',
   },
   text: {
     fontSize: 16,
@@ -177,10 +286,25 @@ const styles = StyleSheet.create({
     fontSize: 14,
     color: '#666',
   },
-  configText: {
+  configRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 16,
+  },
+  configLabel: {
     fontSize: 16,
-    color: '#666',
-    marginBottom: 8,
+    color: '#333',
+    flex: 1,
+  },
+  configInput: {
+    borderWidth: 1,
+    borderColor: '#e0e0e0',
+    borderRadius: 8,
+    padding: 12,
+    fontSize: 16,
+    width: 120,
+    textAlign: 'right',
   },
   configNote: {
     fontSize: 14,
@@ -204,5 +328,3 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
 });
-
-
