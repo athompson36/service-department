@@ -1,0 +1,248 @@
+/**
+ * AI Agents Routes
+ * 
+ * Manages AI agent configurations, contexts, and settings
+ */
+
+import { Router, Request, Response, NextFunction } from 'express';
+import { authenticateApiKey, AuthenticatedRequest } from '../middleware/auth';
+import {
+  getAllAgentConfigs,
+  getAgentConfig,
+  loadAgentContext,
+  saveAgentContext,
+  AgentId,
+  AI_AGENTS,
+} from '../config/aiAgents';
+import { executeAgentTask, isAgentEnabled, getAgentStatus, getAllAgentStatuses } from '../services/aiAgentService';
+
+/**
+ * Require admin role middleware
+ */
+function requireAdmin(req: AuthenticatedRequest, res: Response, next: NextFunction): void {
+  if (!req.user || req.user.role !== 'admin') {
+    res.status(403).json({
+      error: {
+        code: 'FORBIDDEN',
+        message: 'Admin access required',
+      },
+    });
+    return;
+  }
+  next();
+}
+
+export const aiAgentsRouter = Router();
+
+// All routes require authentication
+aiAgentsRouter.use(authenticateApiKey);
+
+/**
+ * GET /api/ai-agents
+ * List all AI agents with their configurations
+ */
+aiAgentsRouter.get('/', async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const configs = getAllAgentConfigs();
+    const statuses = getAllAgentStatuses();
+
+    // Merge configs with statuses
+    const agents = configs.map(config => {
+      const status = statuses.find((s: { id: string }) => s.id === config.id);
+      return {
+        ...config,
+        configured: status?.configured || false,
+        contextLoaded: status?.contextLoaded || false,
+      };
+    });
+
+    res.json({ data: agents });
+  } catch (error: any) {
+    console.error('Error fetching AI agents:', error);
+    res.status(500).json({
+      error: {
+        code: 'INTERNAL_ERROR',
+        message: 'Failed to fetch AI agents',
+      },
+    });
+  }
+});
+
+/**
+ * GET /api/ai-agents/:id
+ * Get specific agent configuration and status
+ */
+aiAgentsRouter.get('/:id', async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const { id } = req.params;
+
+    if (!Object.values(AI_AGENTS).some((agent: { id: string }) => agent.id === id)) {
+      return res.status(404).json({
+        error: {
+          code: 'NOT_FOUND',
+          message: `Agent ${id} not found`,
+        },
+      });
+    }
+
+    const config = getAgentConfig(id as AgentId);
+    const status = getAgentStatus(id as AgentId);
+    const context = loadAgentContext(id as AgentId);
+
+    res.json({
+      data: {
+        ...config,
+        ...status,
+        context,
+      },
+    });
+  } catch (error: any) {
+    console.error('Error fetching AI agent:', error);
+    res.status(500).json({
+      error: {
+        code: 'INTERNAL_ERROR',
+        message: 'Failed to fetch AI agent',
+      },
+    });
+  }
+});
+
+/**
+ * PUT /api/ai-agents/:id/context
+ * Update agent context (admin only)
+ */
+aiAgentsRouter.put('/:id/context', requireAdmin, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const { id } = req.params;
+    const { context } = req.body;
+
+    if (!Object.values(AI_AGENTS).some((agent: { id: string }) => agent.id === id)) {
+      return res.status(404).json({
+        error: {
+          code: 'NOT_FOUND',
+          message: `Agent ${id} not found`,
+        },
+      });
+    }
+
+    if (!context || typeof context !== 'string') {
+      return res.status(400).json({
+        error: {
+          code: 'VALIDATION_ERROR',
+          message: 'Context is required and must be a string',
+        },
+      });
+    }
+
+    saveAgentContext(id as AgentId, context);
+
+    res.json({
+      data: {
+        id,
+        context,
+      },
+      message: 'Agent context updated successfully',
+    });
+  } catch (error: any) {
+    console.error('Error updating agent context:', error);
+    res.status(500).json({
+      error: {
+        code: 'INTERNAL_ERROR',
+        message: 'Failed to update agent context',
+      },
+    });
+  }
+});
+
+/**
+ * GET /api/ai-agents/:id/status
+ * Get agent status
+ */
+aiAgentsRouter.get('/:id/status', async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const { id } = req.params;
+
+    if (!Object.values(AI_AGENTS).some((agent: { id: string }) => agent.id === id)) {
+      return res.status(404).json({
+        error: {
+          code: 'NOT_FOUND',
+          message: `Agent ${id} not found`,
+        },
+      });
+    }
+
+    const status = getAgentStatus(id as AgentId);
+
+    res.json({ data: status });
+  } catch (error: any) {
+    console.error('Error fetching agent status:', error);
+    res.status(500).json({
+      error: {
+        code: 'INTERNAL_ERROR',
+        message: 'Failed to fetch agent status',
+      },
+    });
+  }
+});
+
+/**
+ * POST /api/ai-agents/:id/test
+ * Test an agent with a sample request (admin only)
+ */
+aiAgentsRouter.post('/:id/test', requireAdmin, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const { id } = req.params;
+    const { messages, model, temperature, maxTokens } = req.body;
+
+    if (!Object.values(AI_AGENTS).some((agent: { id: string }) => agent.id === id)) {
+      return res.status(404).json({
+        error: {
+          code: 'NOT_FOUND',
+          message: `Agent ${id} not found`,
+        },
+      });
+    }
+
+    if (!isAgentEnabled(id as AgentId)) {
+      return res.status(400).json({
+        error: {
+          code: 'NOT_CONFIGURED',
+          message: `Agent ${id} is not configured. API key required.`,
+        },
+      });
+    }
+
+    if (!messages || !Array.isArray(messages)) {
+      return res.status(400).json({
+        error: {
+          code: 'VALIDATION_ERROR',
+          message: 'Messages array is required',
+        },
+      });
+    }
+
+    const result = await executeAgentTask({
+      agentId: id as AgentId,
+      messages,
+      customModel: model,
+      customTemperature: temperature,
+      customMaxTokens: maxTokens,
+    });
+
+    res.json({
+      data: {
+        result,
+      },
+      message: 'Agent test completed successfully',
+    });
+  } catch (error: any) {
+    console.error('Error testing agent:', error);
+    res.status(500).json({
+      error: {
+        code: 'INTERNAL_ERROR',
+        message: error.message || 'Failed to test agent',
+      },
+    });
+  }
+});
+

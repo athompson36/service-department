@@ -51,6 +51,7 @@ import PDFViewerScreen from './src/screens/PDFViewerScreen';
 import EmployeesScreen from './src/screens/EmployeesScreen';
 import EmployeeDetailScreen from './src/screens/EmployeeDetailScreen';
 import CreateEmployeeScreen from './src/screens/CreateEmployeeScreen';
+import AIAgentsSettingsScreen from './src/screens/AIAgentsSettingsScreen';
 import { ActivityIndicator, View, StyleSheet } from 'react-native';
 
 const Stack = createNativeStackNavigator();
@@ -312,6 +313,11 @@ function AppNavigator() {
               name="CreateEmployee" 
               component={CreateEmployeeScreen}
               options={{ title: 'Employee' }}
+            />
+            <Stack.Screen 
+              name="AIAgentsSettings" 
+              component={AIAgentsSettingsScreen}
+              options={{ title: 'AI Agents Settings' }}
             />
           </>
         ) : (

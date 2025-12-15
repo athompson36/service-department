@@ -41,7 +41,8 @@ export default function HomeScreen() {
   if (isAdmin) {
     menuItems.push(
       { title: 'Approvals', icon: '✅', screen: 'Approvals', color: '#FF3B30', tab: false },
-      { title: 'Employees', icon: '👷', screen: 'Employees', color: '#007AFF', tab: false }
+      { title: 'Employees', icon: '👷', screen: 'Employees', color: '#007AFF', tab: false },
+      { title: 'AI Agents', icon: '🤖', screen: 'AIAgentsSettings', color: '#AF52DE', tab: false }
     );
   }
 

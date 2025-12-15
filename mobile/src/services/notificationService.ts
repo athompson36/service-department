@@ -153,6 +153,8 @@ export const notificationService = {
    * Schedule notifications for all upcoming compliance items
    */
   async scheduleComplianceReminders(): Promise<number> {
+    let scheduledIds: string[] = [];
+    
     try {
       // Request permissions first
       const hasPermission = await this.requestPermissions();
@@ -169,71 +171,89 @@ export const notificationService = {
         daysAhead: 90,
       });
 
-      const scheduledIds: string[] = [];
+      // Validate response
+      if (!response || !response.data || !Array.isArray(response.data)) {
+        console.warn('Invalid response from complianceService.getUpcomingComplianceItems');
+        return 0;
+      }
+
+      scheduledIds = [];
       const now = new Date();
 
       for (const reminder of response.data) {
-        const item = reminder.item;
-        const expiresOn = new Date(item.expiresOn);
-        
-        // Skip if already expired
-        if (expiresOn < now) {
-          continue;
-        }
-
-        // Parse reminder days configuration
-        let reminderDays: number[] = [90, 60, 30];
-        if (item.reminderDaysBefore) {
-          try {
-            const config = item.reminderDaysBefore as any;
-            if (Array.isArray(config)) {
-              reminderDays = config;
-            } else if (config.daysBefore && Array.isArray(config.daysBefore)) {
-              reminderDays = config.daysBefore;
-            }
-          } catch (error) {
-            // Use default
+        try {
+          const item = reminder?.item;
+          if (!item || !item.expiresOn) {
+            console.warn('Invalid compliance item, skipping:', reminder);
+            continue;
           }
-        }
 
-        // Schedule notifications for each reminder day
-        for (const daysBefore of reminderDays) {
-          const reminderDate = new Date(expiresOn);
-          reminderDate.setDate(reminderDate.getDate() - daysBefore);
-          reminderDate.setHours(9, 0, 0, 0); // 9 AM
+          const expiresOn = new Date(item.expiresOn);
+          
+          // Skip if already expired
+          if (expiresOn < now || isNaN(expiresOn.getTime())) {
+            continue;
+          }
 
-          // Only schedule if the reminder date is in the future
-          if (reminderDate > now) {
+          // Parse reminder days configuration
+          let reminderDays: number[] = [90, 60, 30];
+          if (item.reminderDaysBefore) {
+            try {
+              const config = item.reminderDaysBefore as any;
+              if (Array.isArray(config)) {
+                reminderDays = config;
+              } else if (config.daysBefore && Array.isArray(config.daysBefore)) {
+                reminderDays = config.daysBefore;
+              }
+            } catch (error) {
+              // Use default
+            }
+          }
+
+          // Schedule notifications for each reminder day
+          for (const daysBefore of reminderDays) {
+            const reminderDate = new Date(expiresOn);
+            reminderDate.setDate(reminderDate.getDate() - daysBefore);
+            reminderDate.setHours(9, 0, 0, 0); // 9 AM
+
+            // Only schedule if the reminder date is in the future
+            if (reminderDate > now) {
+              const notificationId = await this.scheduleNotification(
+                item,
+                daysBefore,
+                reminderDate
+              );
+
+              if (notificationId) {
+                scheduledIds.push(notificationId);
+              }
+            }
+          }
+
+          // Also schedule a notification for the day of expiration
+          const expirationDate = new Date(expiresOn);
+          expirationDate.setHours(9, 0, 0, 0);
+          if (expirationDate > now) {
             const notificationId = await this.scheduleNotification(
               item,
-              daysBefore,
-              reminderDate
+              0,
+              expirationDate
             );
 
             if (notificationId) {
               scheduledIds.push(notificationId);
             }
           }
-        }
-
-        // Also schedule a notification for the day of expiration
-        const expirationDate = new Date(expiresOn);
-        expirationDate.setHours(9, 0, 0, 0);
-        if (expirationDate > now) {
-          const notificationId = await this.scheduleNotification(
-            item,
-            0,
-            expirationDate
-          );
-
-          if (notificationId) {
-            scheduledIds.push(notificationId);
-          }
+        } catch (itemError) {
+          console.warn('Error processing compliance item:', itemError);
+          // Continue with next item
         }
       }
 
       // Store notification IDs
-      await this.storeNotificationIds(scheduledIds);
+      if (scheduledIds.length > 0) {
+        await this.storeNotificationIds(scheduledIds);
+      }
 
       // Store last check time
       await AsyncStorage.setItem(LAST_CHECK_KEY, new Date().toISOString());
@@ -241,7 +261,8 @@ export const notificationService = {
       return scheduledIds.length;
     } catch (error) {
       console.error('Error scheduling compliance reminders:', error);
-      return 0;
+      // Ensure scheduledIds is always an array before returning
+      return Array.isArray(scheduledIds) ? scheduledIds.length : 0;
     }
   },
 
