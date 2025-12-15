@@ -1,5 +1,6 @@
 /**
  * Quote Detail Screen
+ * Enhanced with editing, line items, and document viewing
  */
 
 import React, { useState, useEffect } from 'react';
@@ -11,6 +12,9 @@ import {
   TouchableOpacity,
   ActivityIndicator,
   Alert,
+  TextInput,
+  Linking,
+  Switch,
 } from 'react-native';
 import { useRoute, useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -30,6 +34,9 @@ export default function QuoteDetailScreen() {
   const [quote, setQuote] = useState<Quote | null>(null);
   const [loading, setLoading] = useState(true);
   const [actionLoading, setActionLoading] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const [notes, setNotes] = useState('');
+  const [showLineItems, setShowLineItems] = useState(false);
 
   useEffect(() => {
     loadQuote();
@@ -39,11 +46,32 @@ export default function QuoteDetailScreen() {
     try {
       const data = await quoteService.getQuote(quoteId);
       setQuote(data);
+      setNotes(data.notes || '');
+      setShowLineItems(data.showLineItems || false);
     } catch (error: any) {
       Alert.alert('Error', error.response?.data?.error?.message || 'Failed to load quote');
       navigation.goBack();
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleSave = async () => {
+    if (!quote || quote.status !== 'draft') return;
+
+    setActionLoading(true);
+    try {
+      const updated = await quoteService.updateQuote(quoteId, {
+        notes,
+        showLineItems,
+      });
+      setQuote(updated);
+      setEditing(false);
+      Alert.alert('Success', 'Quote updated');
+    } catch (error: any) {
+      Alert.alert('Error', error.response?.data?.error?.message || 'Failed to update quote');
+    } finally {
+      setActionLoading(false);
     }
   };
 
@@ -117,6 +145,23 @@ export default function QuoteDetailScreen() {
     );
   };
 
+  const handleViewDocument = async (format: 'html' | 'pdf' = 'html') => {
+    try {
+      const html = await quoteService.getQuoteDocument(quoteId, format);
+      // For HTML, we could open in a WebView or browser
+      // For now, just show an alert with instructions
+      Alert.alert(
+        'Quote Document',
+        format === 'html' 
+          ? 'HTML document generated. In a full implementation, this would open in a viewer.'
+          : 'PDF document generated. In a full implementation, this would download.',
+        [{ text: 'OK' }]
+      );
+    } catch (error: any) {
+      Alert.alert('Error', error.response?.data?.error?.message || 'Failed to generate document');
+    }
+  };
+
   if (loading) {
     return (
       <View style={styles.center}>
@@ -133,10 +178,15 @@ export default function QuoteDetailScreen() {
     );
   }
 
+  const canEdit = quote.status === 'draft';
   const canApprove = isAdmin && (quote.status === 'draft' || quote.status === 'pending_approval');
   const canSend = quote.status === 'approved';
   const canAccept = quote.status === 'sent';
   const canReject = quote.status === 'sent';
+
+  const lineItems = quote.lineItemsJson 
+    ? (Array.isArray(quote.lineItemsJson) ? quote.lineItemsJson : JSON.parse(quote.lineItemsJson as string))
+    : [];
 
   return (
     <ScrollView style={styles.container}>
@@ -162,19 +212,145 @@ export default function QuoteDetailScreen() {
           <Text style={styles.infoLabel}>Subtotal:</Text>
           <Text style={styles.infoValue}>${quote.subtotal.toFixed(2)}</Text>
         </View>
+        {quote.tax > 0 && (
+          <View style={styles.infoRow}>
+            <Text style={styles.infoLabel}>Tax:</Text>
+            <Text style={styles.infoValue}>${quote.tax.toFixed(2)}</Text>
+          </View>
+        )}
         <View style={styles.infoRow}>
           <Text style={styles.infoLabel}>Total:</Text>
           <Text style={[styles.infoValue, styles.totalAmount]}>${quote.total.toFixed(2)}</Text>
         </View>
+        {quote.serviceFee && (
+          <View style={styles.infoRow}>
+            <Text style={styles.infoLabel}>Service Fee:</Text>
+            <Text style={styles.infoValue}>${quote.serviceFee.toFixed(2)}</Text>
+          </View>
+        )}
+        {quote.laborTotal && quote.laborTotal > 0 && (
+          <View style={styles.infoRow}>
+            <Text style={styles.infoLabel}>Labor:</Text>
+            <Text style={styles.infoValue}>${quote.laborTotal.toFixed(2)}</Text>
+          </View>
+        )}
+        {quote.materialMarkup && (
+          <View style={styles.infoRow}>
+            <Text style={styles.infoLabel}>Material Markup:</Text>
+            <Text style={styles.infoValue}>{quote.materialMarkup}%</Text>
+          </View>
+        )}
       </View>
+
+      {lineItems.length > 0 && (
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>Line Items</Text>
+          {lineItems.map((item: any, index: number) => (
+            <View key={index} style={styles.lineItem}>
+              <View style={styles.lineItemHeader}>
+                <Text style={styles.lineItemDescription}>{item.description}</Text>
+                <Text style={styles.lineItemTotal}>${item.total.toFixed(2)}</Text>
+              </View>
+              <Text style={styles.lineItemDetails}>
+                {item.quantity} {item.unit} @ ${item.unitPrice.toFixed(2)}/{item.unit}
+              </Text>
+              {item.notes && (
+                <Text style={styles.lineItemNotes}>{item.notes}</Text>
+              )}
+            </View>
+          ))}
+        </View>
+      )}
+
+      {canEdit && (
+        <View style={styles.section}>
+          <View style={styles.sectionHeader}>
+            <Text style={styles.sectionTitle}>Edit Quote</Text>
+            {!editing && (
+              <TouchableOpacity onPress={() => setEditing(true)}>
+                <Text style={styles.editButton}>Edit</Text>
+              </TouchableOpacity>
+            )}
+          </View>
+          
+          {editing ? (
+            <>
+              <View style={styles.switchRow}>
+                <Text style={styles.switchLabel}>Show Line Items to Customer</Text>
+                <Switch value={showLineItems} onValueChange={setShowLineItems} />
+              </View>
+              <Text style={styles.label}>Notes:</Text>
+              <TextInput
+                style={styles.textInput}
+                value={notes}
+                onChangeText={setNotes}
+                multiline
+                numberOfLines={4}
+                placeholder="Add notes..."
+              />
+              <View style={styles.editActions}>
+                <TouchableOpacity
+                  style={[styles.button, styles.cancelButton]}
+                  onPress={() => {
+                    setEditing(false);
+                    setNotes(quote.notes || '');
+                    setShowLineItems(quote.showLineItems || false);
+                  }}
+                >
+                  <Text style={styles.cancelButtonText}>Cancel</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={[styles.button, styles.saveButton]}
+                  onPress={handleSave}
+                  disabled={actionLoading}
+                >
+                  {actionLoading ? (
+                    <ActivityIndicator color="#fff" />
+                  ) : (
+                    <Text style={styles.saveButtonText}>Save</Text>
+                  )}
+                </TouchableOpacity>
+              </View>
+            </>
+          ) : (
+            <>
+              <View style={styles.switchRow}>
+                <Text style={styles.switchLabel}>Show Line Items to Customer</Text>
+                <Text style={styles.switchValue}>{showLineItems ? 'Yes' : 'No'}</Text>
+              </View>
+              {notes ? (
+                <Text style={styles.text}>{notes}</Text>
+              ) : (
+                <Text style={styles.placeholderText}>No notes</Text>
+              )}
+            </>
+          )}
+        </View>
+      )}
 
       <View style={styles.section}>
         <Text style={styles.sectionTitle}>Dates</Text>
         <Text style={styles.text}>Created: {new Date(quote.createdAt).toLocaleString()}</Text>
         <Text style={styles.text}>Updated: {new Date(quote.updatedAt).toLocaleString()}</Text>
+        {quote.expiresAt && (
+          <Text style={styles.text}>Expires: {new Date(quote.expiresAt).toLocaleString()}</Text>
+        )}
+        {quote.approvedAt && (
+          <Text style={styles.text}>Approved: {new Date(quote.approvedAt).toLocaleString()}</Text>
+        )}
+        {quote.sentAt && (
+          <Text style={styles.text}>Sent: {new Date(quote.sentAt).toLocaleString()}</Text>
+        )}
       </View>
 
       <View style={styles.actions}>
+        <TouchableOpacity
+          style={[styles.actionButton, styles.documentButton]}
+          onPress={() => handleViewDocument('html')}
+        >
+          <Text style={[styles.actionButtonText, styles.documentButtonText]}>📄 View Document</Text>
+        </TouchableOpacity>
+
         {canApprove && (
           <TouchableOpacity
             style={[styles.actionButton, styles.approveButton]}
@@ -313,6 +489,12 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderColor: '#e0e0e0',
   },
+  sectionHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 16,
+  },
   sectionTitle: {
     fontSize: 18,
     fontWeight: '600',
@@ -338,10 +520,111 @@ const styles = StyleSheet.create({
     fontWeight: 'bold',
     color: '#007AFF',
   },
+  lineItem: {
+    paddingVertical: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: '#f0f0f0',
+  },
+  lineItemHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginBottom: 4,
+  },
+  lineItemDescription: {
+    fontSize: 16,
+    fontWeight: '500',
+    color: '#333',
+    flex: 1,
+  },
+  lineItemTotal: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#007AFF',
+  },
+  lineItemDetails: {
+    fontSize: 14,
+    color: '#666',
+    marginTop: 4,
+  },
+  lineItemNotes: {
+    fontSize: 12,
+    color: '#999',
+    marginTop: 4,
+    fontStyle: 'italic',
+  },
+  switchRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 16,
+  },
+  switchLabel: {
+    fontSize: 16,
+    color: '#333',
+    flex: 1,
+  },
+  switchValue: {
+    fontSize: 16,
+    color: '#666',
+    fontWeight: '500',
+  },
+  label: {
+    fontSize: 16,
+    fontWeight: '500',
+    color: '#333',
+    marginBottom: 8,
+  },
+  textInput: {
+    borderWidth: 1,
+    borderColor: '#e0e0e0',
+    borderRadius: 8,
+    padding: 12,
+    fontSize: 16,
+    minHeight: 100,
+    textAlignVertical: 'top',
+    marginBottom: 12,
+  },
   text: {
     fontSize: 16,
     color: '#666',
     marginBottom: 8,
+  },
+  placeholderText: {
+    fontSize: 16,
+    color: '#999',
+    fontStyle: 'italic',
+  },
+  editButton: {
+    fontSize: 16,
+    color: '#007AFF',
+    fontWeight: '600',
+  },
+  editActions: {
+    flexDirection: 'row',
+    gap: 12,
+    marginTop: 12,
+  },
+  button: {
+    flex: 1,
+    padding: 12,
+    borderRadius: 8,
+    alignItems: 'center',
+  },
+  cancelButton: {
+    backgroundColor: '#f0f0f0',
+  },
+  cancelButtonText: {
+    color: '#666',
+    fontSize: 16,
+    fontWeight: '600',
+  },
+  saveButton: {
+    backgroundColor: '#007AFF',
+  },
+  saveButtonText: {
+    color: '#fff',
+    fontSize: 16,
+    fontWeight: '600',
   },
   actions: {
     padding: 20,
@@ -351,6 +634,14 @@ const styles = StyleSheet.create({
     padding: 16,
     borderRadius: 8,
     alignItems: 'center',
+  },
+  documentButton: {
+    backgroundColor: '#fff',
+    borderWidth: 1,
+    borderColor: '#007AFF',
+  },
+  documentButtonText: {
+    color: '#007AFF',
   },
   approveButton: {
     backgroundColor: '#007AFF',
@@ -387,5 +678,3 @@ const styles = StyleSheet.create({
     color: '#FF3B30',
   },
 });
-
-

@@ -81,6 +81,29 @@ export const quoteService = {
     const response = await apiClient.post<ApiResponse<Quote>>(`/quotes/${id}/reject`);
     return response.data.data;
   },
+
+  /**
+   * Update a quote (draft only)
+   */
+  async updateQuote(id: string, data: {
+    notes?: string;
+    expiresAt?: string | null;
+    showLineItems?: boolean;
+  }): Promise<Quote> {
+    const response = await apiClient.put<ApiResponse<Quote>>(`/quotes/${id}`, data);
+    return response.data.data;
+  },
+
+  /**
+   * Get quote document (HTML or PDF)
+   */
+  async getQuoteDocument(id: string, format: 'html' | 'pdf' = 'pdf'): Promise<string> {
+    const response = await apiClient.get(`/quotes/${id}/document`, {
+      params: { format },
+      responseType: 'text',
+    });
+    return response.data;
+  },
 };
 
 

@@ -53,12 +53,31 @@ export interface Quote {
   id: string;
   quoteNumber: string;
   jobId: string;
+  billingProfileId?: string;
   status: 'draft' | 'pending_approval' | 'approved' | 'sent' | 'accepted' | 'rejected' | 'expired';
+  version: number;
   subtotal: number;
+  tax: number;
   total: number;
+  lineItemsJson?: any;
+  showLineItems: boolean;
+  laborHours?: number;
+  laborRate?: number;
+  laborTotal?: number;
+  materialMarkup?: number;
+  serviceFee?: number;
+  minimumCharge?: number;
+  expiresAt?: string;
+  sentAt?: string;
+  approvedAt?: string;
+  acceptedAt?: string;
+  rejectedAt?: string;
+  notes?: string;
+  aiInterpretationJson?: any;
   createdAt: string;
   updatedAt: string;
   job?: Job;
+  billingProfile?: any;
 }
 
 export interface Invoice {
