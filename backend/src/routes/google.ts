@@ -15,7 +15,8 @@ import {
   testCalendarSync,
   testGmailSend,
 } from '../services/googleService';
-import { authenticateApiKey, requireAdmin } from '../middleware/auth';
+import { authenticateApiKey } from '../middleware/auth';
+import { requireAdmin } from '../middleware/authorization';
 import { env } from '../config/env';
 
 export const googleRouter = Router();

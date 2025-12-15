@@ -264,16 +264,30 @@ schedulingRouter.get("/jobs/:id/conflicts", async (req: Request, res: Response) 
  */
 schedulingRouter.get("/scheduling/upcoming", async (req: Request, res: Response) => {
   try {
-    const { days } = req.query;
-    const daysCount = days ? parseInt(days as string) : 7;
+    const { days, startDate, endDate } = req.query;
+    
+    let start: Date;
+    let end: Date;
+    
+    if (startDate && endDate) {
+      start = new Date(startDate as string);
+      end = new Date(endDate as string);
+    } else {
+      const daysCount = days ? parseInt(days as string) : 7;
+      start = new Date();
+      end = new Date();
+      end.setDate(end.getDate() + daysCount);
+    }
 
-    const jobs = await getUpcomingScheduledJobs(daysCount);
+    // Get jobs from database (source of truth)
+    const jobs = await getUpcomingScheduledJobs(start, end);
 
     res.json({
       data: jobs,
       summary: {
         count: jobs.length,
-        days: daysCount,
+        startDate: start.toISOString(),
+        endDate: end.toISOString(),
       },
     });
   } catch (error: any) {
