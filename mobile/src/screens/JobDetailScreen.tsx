@@ -607,5 +607,59 @@ const styles = StyleSheet.create({
     color: '#007AFF',
     fontWeight: '600',
   },
+  filesLoading: {
+    marginVertical: 20,
+  },
+  noFiles: {
+    fontSize: 14,
+    color: '#999',
+    fontStyle: 'italic',
+  },
+  fileItem: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    padding: 12,
+    backgroundColor: '#f5f5f5',
+    borderRadius: 8,
+    marginBottom: 8,
+  },
+  fileInfo: {
+    flex: 1,
+    marginRight: 12,
+  },
+  fileName: {
+    fontSize: 16,
+    fontWeight: '500',
+    color: '#333',
+    marginBottom: 4,
+  },
+  fileMeta: {
+    fontSize: 12,
+    color: '#666',
+  },
+  fileActions: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  fileActionButton: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    backgroundColor: '#007AFF',
+    borderRadius: 6,
+  },
+  deleteFileButton: {
+    backgroundColor: '#fff',
+    borderWidth: 1,
+    borderColor: '#FF3B30',
+  },
+  fileActionText: {
+    color: '#fff',
+    fontSize: 14,
+    fontWeight: '600',
+  },
+  deleteFileText: {
+    color: '#FF3B30',
+  },
 });
 
