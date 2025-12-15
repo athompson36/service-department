@@ -143,7 +143,7 @@ export async function generateInvoiceNumber(jobId: string): Promise<string> {
 }
 
 /**
- * Generate invoice from completed job
+ * Generate invoice from completed job or accepted quote
  */
 export async function generateInvoice(
   jobId: string,
@@ -151,6 +151,7 @@ export async function generateInvoice(
     invoiceConfig?: Partial<InvoiceConfig>;
     dueDateDays?: number; // Number of days from now until due date (default 30)
     notes?: string;
+    quoteId?: string; // If provided, use quote data instead of recalculating
   } = {}
 ): Promise<any> {
   const job = await prisma.job.findUnique({
@@ -165,8 +166,51 @@ export async function generateInvoice(
     throw new Error('Job not found');
   }
 
-  // Calculate invoice
-  const calculation = await calculateInvoice(jobId, options.invoiceConfig);
+  let calculation: InvoiceCalculation;
+
+  // If generating from quote, use quote data
+  if (options.quoteId) {
+    const quote = await prisma.quote.findUnique({
+      where: { id: options.quoteId },
+    });
+
+    if (!quote) {
+      throw new Error('Quote not found');
+    }
+
+    if (quote.jobId !== jobId) {
+      throw new Error('Quote does not belong to this job');
+    }
+
+    if (quote.status !== 'accepted') {
+      throw new Error(`Quote must be accepted before generating invoice. Current status: ${quote.status}`);
+    }
+
+    // Use quote line items and totals
+    const lineItems = Array.isArray(quote.lineItemsJson)
+      ? quote.lineItemsJson
+      : JSON.parse(quote.lineItemsJson as string || '[]');
+
+    calculation = {
+      lineItems: lineItems.map((item: any) => ({
+        description: item.description || '',
+        quantity: item.quantity || 0,
+        unit: item.unit || 'each',
+        unitPrice: item.unitPrice || 0,
+        total: item.total || 0,
+        type: item.type || 'material',
+        partId: item.partId,
+        notes: item.notes,
+      })),
+      subtotal: parseFloat(quote.subtotal.toString()),
+      tax: parseFloat(quote.tax.toString()),
+      taxAmount: parseFloat(quote.tax.toString()),
+      total: parseFloat(quote.total.toString()),
+    };
+  } else {
+    // Calculate invoice from job materials
+    calculation = await calculateInvoice(jobId, options.invoiceConfig);
+  }
 
   // Generate invoice number
   const invoiceNumber = await generateInvoiceNumber(jobId);
