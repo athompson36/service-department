@@ -35,7 +35,6 @@ invoicesRouter.get("/", async (req: Request, res: Response) => {
         dueDate: true,
         issuedAt: true,
         paidAt: true,
-        notes: true,
         createdAt: true,
         updatedAt: true,
         job: {
@@ -101,7 +100,6 @@ invoicesRouter.get("/:id", async (req: Request, res: Response) => {
         dueDate: true,
         issuedAt: true,
         paidAt: true,
-        notes: true,
         createdAt: true,
         updatedAt: true,
         job: {
