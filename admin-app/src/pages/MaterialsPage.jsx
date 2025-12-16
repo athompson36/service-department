@@ -5,6 +5,7 @@
 
 import React, { useState, useEffect } from 'react';
 import apiService from '../services/apiService';
+import { apiClient } from '../services/apiService';
 import { exportService } from '../services/exportService';
 import { notificationService } from '../services/notificationService';
 import Modal from '../components/Modal';
@@ -19,6 +20,8 @@ function MaterialsPage({ apiKey }) {
   const [saving, setSaving] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
   const [filters, setFilters] = useState({});
+  const [importing, setImporting] = useState(false);
+  const [showImportModal, setShowImportModal] = useState(false);
 
   useEffect(() => {
     apiService.setApiKey(apiKey);
@@ -27,11 +30,18 @@ function MaterialsPage({ apiKey }) {
 
   const loadParts = async () => {
     try {
+      setLoading(true);
       const data = await apiService.getParts();
       setParts(data || []);
-      setLoading(false);
+      if (!data || data.length === 0) {
+        notificationService.showNotification('No parts found in database', 'info');
+      }
     } catch (error) {
       console.error('Error loading parts:', error);
+      const errorMessage = error.response?.data?.error?.message || error.message || 'Failed to load parts';
+      notificationService.showNotification(`Error loading parts: ${errorMessage}`, 'error');
+      setParts([]);
+    } finally {
       setLoading(false);
     }
   };
@@ -110,14 +120,101 @@ function MaterialsPage({ apiKey }) {
       'Part Number': part.partNumber || '',
       'Category': part.category || '',
       'Unit': part.defaultUnit || '',
-      'Cost': part.cost ? `$${parseFloat(part.cost).toFixed(2)}` : 'N/A',
-      'Price': part.price ? `$${parseFloat(part.price).toFixed(2)}` : 'N/A',
+      'Common': part.isCommon ? 'Yes' : 'No',
+      'Truck Stock': part.isTruckStock ? 'Yes' : 'No',
+      'Description': part.description || '',
     }));
 
     if (format === 'csv') {
       exportService.exportToCsv(exportData, `parts-${Date.now()}.csv`);
     } else if (format === 'json') {
       exportService.exportToJson(exportData, `parts-${Date.now()}.json`);
+    }
+  };
+
+  const handleImportFile = async (event) => {
+    const file = event.target.files[0];
+    if (!file) return;
+
+    setImporting(true);
+    try {
+      const formData = new FormData();
+      formData.append('file', file);
+
+      const apiBaseUrl = apiClient.defaults.baseURL || 'http://192.168.4.100:4000/api/v1';
+      const response = await fetch(`${apiBaseUrl}/parts/import/csv`, {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${apiKey}`,
+        },
+        body: formData,
+      });
+
+      const result = await response.json();
+      
+      if (!response.ok) {
+        throw new Error(result.error?.message || 'Import failed');
+      }
+
+      notificationService.showNotification(
+        `Import complete: ${result.data.created} created, ${result.data.skipped} skipped, ${result.data.errors} errors`,
+        result.data.errors > 0 ? 'warning' : 'success'
+      );
+      
+      loadParts();
+      setShowImportModal(false);
+    } catch (error) {
+      console.error('Error importing file:', error);
+      notificationService.showNotification(
+        `Failed to import file: ${error.message}`,
+        'error'
+      );
+    } finally {
+      setImporting(false);
+      event.target.value = ''; // Reset input
+    }
+  };
+
+  const handleImportImage = async (event) => {
+    const file = event.target.files[0];
+    if (!file) return;
+
+    setImporting(true);
+    try {
+      const formData = new FormData();
+      formData.append('image', file);
+
+      const apiBaseUrl = apiClient.defaults.baseURL || 'http://192.168.4.100:4000/api/v1';
+      const response = await fetch(`${apiBaseUrl}/parts/import/image`, {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${apiKey}`,
+        },
+        body: formData,
+      });
+
+      const result = await response.json();
+      
+      if (!response.ok) {
+        throw new Error(result.error?.message || 'Image analysis failed');
+      }
+
+      notificationService.showNotification(
+        `Extracted ${result.data.total} materials: ${result.data.created} created, ${result.data.skipped} skipped, ${result.data.errors} errors`,
+        result.data.errors > 0 ? 'warning' : 'success'
+      );
+      
+      loadParts();
+      setShowImportModal(false);
+    } catch (error) {
+      console.error('Error analyzing image:', error);
+      notificationService.showNotification(
+        `Failed to analyze image: ${error.message}`,
+        'error'
+      );
+    } finally {
+      setImporting(false);
+      event.target.value = ''; // Reset input
     }
   };
 
@@ -132,6 +229,9 @@ function MaterialsPage({ apiKey }) {
         <div className="header-actions">
           <button onClick={handleAdd} className="glass-button glass-button-primary">
             + Add Part
+          </button>
+          <button onClick={() => setShowImportModal(true)} className="glass-button glass-button-secondary">
+            📥 Import
           </button>
           <div className="export-buttons">
             <button onClick={() => handleExport('csv')} className="glass-button glass-button-secondary">
@@ -163,32 +263,40 @@ function MaterialsPage({ apiKey }) {
               <th>Name</th>
               <th>Category</th>
               <th>Unit</th>
-              <th>Cost</th>
-              <th>Price</th>
+              <th>Common</th>
+              <th>Truck Stock</th>
               <th>Actions</th>
             </tr>
           </thead>
           <tbody>
-            {filteredParts.map((part) => (
-              <tr key={part.id}>
-                <td>{part.partNumber || 'N/A'}</td>
-                <td>{part.name}</td>
-                <td>{part.category || 'N/A'}</td>
-                <td>{part.defaultUnit || 'N/A'}</td>
-                <td>{part.cost ? `$${parseFloat(part.cost).toFixed(2)}` : 'N/A'}</td>
-                <td>{part.price ? `$${parseFloat(part.price).toFixed(2)}` : 'N/A'}</td>
-                <td>
-                  <div className="table-actions">
-                    <button onClick={() => handleEdit(part)} className="icon-button" title="Edit">
-                      ✏️
-                    </button>
-                    <button onClick={() => handleDelete(part)} className="icon-button" title="Delete">
-                      🗑️
-                    </button>
-                  </div>
+            {filteredParts.length === 0 ? (
+              <tr>
+                <td colSpan="7" className="empty-state">
+                  No parts found. Click "Add Part" to create one.
                 </td>
               </tr>
-            ))}
+            ) : (
+              filteredParts.map((part) => (
+                <tr key={part.id}>
+                  <td>{part.partNumber || 'N/A'}</td>
+                  <td>{part.name}</td>
+                  <td>{part.category || 'N/A'}</td>
+                  <td>{part.defaultUnit || 'N/A'}</td>
+                  <td>{part.isCommon ? '✓' : '—'}</td>
+                  <td>{part.isTruckStock ? '✓' : '—'}</td>
+                  <td>
+                    <div className="table-actions">
+                      <button onClick={() => handleEdit(part)} className="icon-button" title="Edit">
+                        ✏️
+                      </button>
+                      <button onClick={() => handleDelete(part)} className="icon-button" title="Delete">
+                        🗑️
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              ))
+            )}
           </tbody>
         </table>
       </div>
@@ -212,6 +320,47 @@ function MaterialsPage({ apiKey }) {
           loading={saving}
         />
       </Modal>
+
+      <Modal
+        isOpen={showImportModal}
+        onClose={() => setShowImportModal(false)}
+        title="Import Materials"
+        size="medium"
+      >
+        <div className="import-options">
+          <div className="import-option">
+            <h3>📄 Import from Spreadsheet</h3>
+            <p>Upload a CSV or Excel file with material data</p>
+            <label className="file-upload-button glass-button glass-button-primary">
+              {importing ? 'Uploading...' : 'Choose CSV/Excel File'}
+              <input
+                type="file"
+                accept=".csv,.xlsx,.xls"
+                onChange={handleImportFile}
+                disabled={importing}
+                style={{ display: 'none' }}
+              />
+            </label>
+            <small>Supports CSV, XLS, and XLSX formats</small>
+          </div>
+          
+          <div className="import-option">
+            <h3>📷 Analyze Material List Photo</h3>
+            <p>Upload a photo of a material list and AI will extract the items</p>
+            <label className="file-upload-button glass-button glass-button-primary">
+              {importing ? 'Analyzing...' : 'Choose Image File'}
+              <input
+                type="file"
+                accept="image/*"
+                onChange={handleImportImage}
+                disabled={importing}
+                style={{ display: 'none' }}
+              />
+            </label>
+            <small>Supports JPEG, PNG, GIF, and WebP images</small>
+          </div>
+        </div>
+      </Modal>
     </div>
   );
 }
@@ -221,10 +370,10 @@ function PartForm({ part, onSave, onCancel, loading }) {
     name: '',
     partNumber: '',
     category: '',
-    defaultUnit: '',
-    cost: '',
-    price: '',
+    defaultUnit: 'each',
     description: '',
+    isCommon: false,
+    isTruckStock: false,
   });
 
   useEffect(() => {
@@ -233,25 +382,28 @@ function PartForm({ part, onSave, onCancel, loading }) {
         name: part.name || '',
         partNumber: part.partNumber || '',
         category: part.category || '',
-        defaultUnit: part.defaultUnit || '',
-        cost: part.cost ? parseFloat(part.cost).toFixed(2) : '',
-        price: part.price ? parseFloat(part.price).toFixed(2) : '',
+        defaultUnit: part.defaultUnit || 'each',
         description: part.description || '',
+        isCommon: part.isCommon || false,
+        isTruckStock: part.isTruckStock || false,
       });
     }
   }, [part]);
 
   const handleChange = (e) => {
-    const { name, value } = e.target;
-    setFormData(prev => ({ ...prev, [name]: value }));
+    const { name, value, type, checked } = e.target;
+    setFormData(prev => ({
+      ...prev,
+      [name]: type === 'checkbox' ? checked : value,
+    }));
   };
 
   const handleSubmit = (e) => {
     e.preventDefault();
     const submitData = {
       ...formData,
-      cost: formData.cost ? parseFloat(formData.cost) : null,
-      price: formData.price ? parseFloat(formData.price) : null,
+      partNumber: formData.partNumber || null,
+      description: formData.description || null,
     };
     onSave(submitData);
   };
@@ -305,29 +457,6 @@ function PartForm({ part, onSave, onCancel, loading }) {
 
       <div className="form-row">
         <div className="form-group">
-          <label>Cost</label>
-          <input
-            type="number"
-            step="0.01"
-            name="cost"
-            value={formData.cost}
-            onChange={handleChange}
-          />
-        </div>
-        <div className="form-group">
-          <label>Price</label>
-          <input
-            type="number"
-            step="0.01"
-            name="price"
-            value={formData.price}
-            onChange={handleChange}
-          />
-        </div>
-      </div>
-
-      <div className="form-row">
-        <div className="form-group">
           <label>Description</label>
           <textarea
             name="description"
@@ -335,6 +464,33 @@ function PartForm({ part, onSave, onCancel, loading }) {
             onChange={handleChange}
             rows={4}
           />
+        </div>
+      </div>
+
+      <div className="form-row">
+        <div className="form-group">
+          <label>
+            <input
+              type="checkbox"
+              name="isCommon"
+              checked={formData.isCommon}
+              onChange={handleChange}
+            />
+            Common Part
+          </label>
+          <small className="form-hint">Mark as commonly used part</small>
+        </div>
+        <div className="form-group">
+          <label>
+            <input
+              type="checkbox"
+              name="isTruckStock"
+              checked={formData.isTruckStock}
+              onChange={handleChange}
+            />
+            Truck Stock
+          </label>
+          <small className="form-hint">Available in truck inventory</small>
         </div>
       </div>
 

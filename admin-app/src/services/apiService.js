@@ -730,5 +730,6 @@ export const apiService = {
   // Add more endpoints as needed...
 };
 
+export { apiClient };
 export default apiService;
 

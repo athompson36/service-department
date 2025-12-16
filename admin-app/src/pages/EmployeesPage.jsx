@@ -15,6 +15,8 @@ function EmployeesPage({ apiKey }) {
   const [employees, setEmployees] = useState([]);
   const [loading, setLoading] = useState(true);
   const [showModal, setShowModal] = useState(false);
+  const [showCredentialsModal, setShowCredentialsModal] = useState(false);
+  const [generatedCredentials, setGeneratedCredentials] = useState(null);
   const [editingEmployee, setEditingEmployee] = useState(null);
   const [saving, setSaving] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
@@ -91,12 +93,28 @@ function EmployeesPage({ apiKey }) {
       if (editingEmployee) {
         await apiService.updateEmployee(editingEmployee.id, formData);
         notificationService.showNotification('Employee updated successfully', 'success');
+        setShowModal(false);
+        setEditingEmployee(null);
       } else {
-        await apiService.createEmployee(formData);
-        notificationService.showNotification('Employee created successfully', 'success');
+        // Create new employee - backend will generate API key
+        const response = await apiService.createEmployee(formData);
+        
+        // Backend returns: { data: { ...employee, apiKey: "..." }, message: "..." }
+        // The apiService returns response.data.data, so response should have apiKey
+        // Check if API key was returned (only on creation)
+        if (response && response.apiKey) {
+          setGeneratedCredentials({
+            name: response.name || formData.name,
+            email: response.email || formData.email,
+            apiKey: response.apiKey,
+          });
+          setShowModal(false);
+          setShowCredentialsModal(true);
+        } else {
+          notificationService.showNotification('Employee created successfully', 'success');
+          setShowModal(false);
+        }
       }
-      setShowModal(false);
-      setEditingEmployee(null);
       loadEmployees();
     } catch (error) {
       console.error('Error saving employee:', error);
@@ -107,6 +125,28 @@ function EmployeesPage({ apiKey }) {
     } finally {
       setSaving(false);
     }
+  };
+
+  const handleCopyApiKey = () => {
+    if (generatedCredentials?.apiKey) {
+      navigator.clipboard.writeText(generatedCredentials.apiKey).then(() => {
+        notificationService.showNotification('API key copied to clipboard', 'success');
+      }).catch(() => {
+        // Fallback for older browsers
+        const textArea = document.createElement('textarea');
+        textArea.value = generatedCredentials.apiKey;
+        document.body.appendChild(textArea);
+        textArea.select();
+        document.execCommand('copy');
+        document.body.removeChild(textArea);
+        notificationService.showNotification('API key copied to clipboard', 'success');
+      });
+    }
+  };
+
+  const handleCloseCredentialsModal = () => {
+    setShowCredentialsModal(false);
+    setGeneratedCredentials(null);
   };
 
   const handleExport = (format) => {
@@ -195,6 +235,25 @@ function EmployeesPage({ apiKey }) {
               {employee.hourlyRate && (
                 <p><strong>Hourly Rate:</strong> ${employee.hourlyRate}</p>
               )}
+              {employee.apiKey && (
+                <div className="api-key-info">
+                  <p><strong>API Key:</strong> 
+                    <span className={employee.apiKey.isActive ? 'api-key-active' : 'api-key-inactive'}>
+                      {employee.apiKey.isActive ? ' ✓ Active' : ' ✗ Inactive'}
+                    </span>
+                  </p>
+                  {employee.apiKey.lastUsedAt && (
+                    <p className="api-key-meta">
+                      <small>Last used: {new Date(employee.apiKey.lastUsedAt).toLocaleDateString()}</small>
+                    </p>
+                  )}
+                  {employee.apiKey && (
+                    <p className="api-key-note">
+                      <small>⚠️ API key is only shown when employee is created</small>
+                    </p>
+                  )}
+                </div>
+              )}
             </div>
           </div>
         ))}
@@ -217,6 +276,19 @@ function EmployeesPage({ apiKey }) {
             setEditingEmployee(null);
           }}
           loading={saving}
+        />
+      </Modal>
+
+      <Modal
+        isOpen={showCredentialsModal}
+        onClose={handleCloseCredentialsModal}
+        title="Employee Credentials Generated"
+        size="medium"
+      >
+        <CredentialsDisplay
+          credentials={generatedCredentials}
+          onCopy={handleCopyApiKey}
+          onClose={handleCloseCredentialsModal}
         />
       </Modal>
     </div>
@@ -326,6 +398,54 @@ function EmployeeForm({ employee, onSave, onCancel, loading }) {
         </button>
       </div>
     </form>
+  );
+}
+
+function CredentialsDisplay({ credentials, onCopy, onClose }) {
+  if (!credentials) return null;
+
+  return (
+    <div className="credentials-display">
+      <div className="credentials-warning">
+        <p>⚠️ <strong>Important:</strong> Save these credentials now. The API key will not be shown again.</p>
+      </div>
+
+      <div className="credentials-info">
+        <div className="credential-item">
+          <label>Employee Name:</label>
+          <span>{credentials.name}</span>
+        </div>
+        <div className="credential-item">
+          <label>Email:</label>
+          <span>{credentials.email}</span>
+        </div>
+        <div className="credential-item">
+          <label>API Key (Login Credential):</label>
+          <div className="api-key-display">
+            <code className="api-key-value">{credentials.apiKey}</code>
+            <button onClick={onCopy} className="copy-button" title="Copy API Key">
+              📋 Copy
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div className="credentials-instructions">
+        <h4>How to use these credentials:</h4>
+        <ol>
+          <li>Share the API key with the employee securely</li>
+          <li>They can use it to log into the admin app</li>
+          <li>The API key should be entered in the "API Key" field on the login page</li>
+          <li>Make sure to save this information - it cannot be retrieved later</li>
+        </ol>
+      </div>
+
+      <div className="form-actions">
+        <button onClick={onClose} className="glass-button glass-button-primary">
+          I've Saved the Credentials
+        </button>
+      </div>
+    </div>
   );
 }
 

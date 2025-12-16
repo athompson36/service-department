@@ -1,0 +1,1177 @@
+[
+  {
+    "itemNumber": "1181",
+    "name": "3/4\" PVC 40 Conduit",
+    "description": "3/4\" PVC 40 Conduit",
+    "category": "Conduit",
+    "defaultUnit": "ft",
+    "metadata": {
+      "originalSource": "material_list_database.pdf",
+      "size": "3/4\"",
+      "type": "PVC 40"
+    }
+  },
+  {
+    "itemNumber": "2415",
+    "name": "1-Gang Bell Box",
+    "description": "1-Gang Bell Box",
+    "category": "Boxes",
+    "defaultUnit": "each",
+    "metadata": {
+      "originalSource": "material_list_database.pdf",
+      "type": "Bell Box",
+      "notes": "1 gang"
+    }
+  },
+  {
+    "itemNumber": "2420",
+    "name": "2-Gang Bell Box",
+    "description": "2-Gang Bell Box",
+    "category": "Boxes",
+    "defaultUnit": "each",
+    "metadata": {
+      "originalSource": "material_list_database.pdf",
+      "type": "Bell Box",
+      "notes": "2 gang"
+    }
+  },
+  {
+    "itemNumber": "2500",
+    "name": "Metal 1-Gang (Gangable) Cut-in Box",
+    "description": "Metal 1-Gang (Gangable) Cut-in Box",
+    "category": "Boxes",
+    "defaultUnit": "each",
+    "metadata": {
+      "originalSource": "material_list_database.pdf",
+      "type": "Cut-in Box",
+      "material": "Metal",
+      "notes": "Gangable"
+    }
+  },
+  {
+    "itemNumber": "2501",
+    "name": "Hold-It Box Support",
+    "description": "Hold-It Box Support",
+    "category": "Boxes",
+    "defaultUnit": "each",
+    "metadata": {
+      "originalSource": "material_list_database.pdf",
+      "type": "Box Support"
+    }
+  },
+  {
+    "itemNumber": "2402",
+    "name": "4\" Sq 1/2\" DP Box Dom KO",
+    "description": "4\" Square 1/2\" Deep Box with Domed Knockout",
+    "category": "Boxes",
+    "defaultUnit": "each",
+    "metadata": {
+      "originalSource": "material_list_database.pdf",
+      "size": "4\" Square",
+      "type": "Deep Box",
+      "notes": "Domed KO"
+    }
+  },
+  {
+    "itemNumber": "2405",
+    "name": "4\" Sq 1/2\" DP Box w/Bracket",
+    "description": "4\" Square 1/2\" Deep Box with Bracket",
+    "category": "Boxes",
+    "defaultUnit": "each",
+    "metadata": {
+      "originalSource": "material_list_database.pdf",
+      "size": "4\" Square",
+      "type": "Deep Box",
+      "notes": "w/Bracket"
+    }
+  },
+  {
+    "itemNumber": "2408",
+    "name": "4-11/16\" Sq 1/2\" DP Box Nema 3R",
+    "description": "4-11/16\" Square 1/2\" Deep Box Nema 3R Rated",
+    "category": "Boxes",
+    "defaultUnit": "each",
+    "metadata": {
+      "originalSource": "material_list_database.pdf",
+      "size": "4-11/16\" Square",
+      "type": "Deep Box",
+      "notes": "Nema 3R"
+    }
+  },
+  {
+    "itemNumber": "2413",
+    "name": "4-11/16\" Sq 1/2\" DP Box Comb KO",
+    "description": "4-11/16\" Square 1/2\" Deep Box with Combination Knockout",
+    "category": "Boxes",
+    "defaultUnit": "each",
+    "metadata": {
+      "originalSource": "material_list_database.pdf",
+      "size": "4-11/16\" Square",
+      "type": "Deep Box",
+      "notes": "Comb KO"
+    }
+  },
+  {
+    "itemNumber": "2415",
+    "name": "4-11/16\" Sq 1/2\" DP Box w/Bracket",
+    "description": "4-11/16\" Square 1/2\" Deep Box with Bracket",
+    "category": "Boxes",
+    "defaultUnit": "each",
+    "metadata": {
+      "originalSource": "material_list_database.pdf",
+      "size": "4-11/16\" Square",
+      "type": "Deep Box",
+      "notes": "w/Bracket"
+    }
+  },
+  {
+    "itemNumber": "2503",
+    "name": "4 Octagon Box DP",
+    "description": "4\" Octagon Deep Box",
+    "category": "Boxes",
+    "defaultUnit": "each",
+    "metadata": {
+      "originalSource": "material_list_database.pdf",
+      "size": "4\"",
+      "type": "Deep Box",
+      "notes": "Octagon"
+    }
+  },
+  {
+    "itemNumber": "2504",
+    "name": "4 Octagon Box w/Nails",
+    "description": "4\" Octagon Box with Nails",
+    "category": "Boxes",
+    "defaultUnit": "each",
+    "metadata": {
+      "originalSource": "material_list_database.pdf",
+      "size": "4\"",
+      "material": "Octagon",
+      "notes": "w/Nails"
+    }
+  },
+  {
+    "itemNumber": "2491",
+    "name": "3-Gang NM Cut-in Box w/Nails",
+    "description": "3-Gang NM Cut-in Box with Nails",
+    "category": "Boxes",
+    "defaultUnit": "each",
+    "metadata": {
+      "originalSource": "material_list_database.pdf",
+      "type": "NM Cut-in Box",
+      "notes": "3 gang w/Nails"
+    }
+  },
+  {
+    "itemNumber": "2493",
+    "name": "2-Gang NM Cut-in Box w/Nails",
+    "description": "2-Gang NM Cut-in Box with Nails",
+    "category": "Boxes",
+    "defaultUnit": "each",
+    "metadata": {
+      "originalSource": "material_list_database.pdf",
+      "type": "NM Cut-in Box",
+      "notes": "2 gang w/Nails"
+    }
+  },
+  {
+    "itemNumber": "2497",
+    "name": "1-Gang NM Cut-in Box w/Nails",
+    "description": "1-Gang NM Cut-in Box with Nails",
+    "category": "Boxes",
+    "defaultUnit": "each",
+    "metadata": {
+      "originalSource": "material_list_database.pdf",
+      "type": "NM Cut-in Box",
+      "notes": "1 gang w/Nails"
+    }
+  },
+  {
+    "itemNumber": "2530",
+    "name": "3-Gang 2-1/2\" DP Box",
+    "description": "3-Gang 2-1/2\" Deep Box",
+    "category": "Boxes",
+    "defaultUnit": "each",
+    "metadata": {
+      "originalSource": "material_list_database.pdf",
+      "type": "Deep Box",
+      "notes": "3 gang 2-1/2\""
+    }
+  },
+  {
+    "itemNumber": "2540",
+    "name": "4-11/16\" Sq 1/2\" DP Box",
+    "description": "4-11/16\" Square 1/2\" Deep Box",
+    "category": "Boxes",
+    "defaultUnit": "each",
+    "metadata": {
+      "originalSource": "material_list_database.pdf",
+      "size": "4-11/16\" Square",
+      "type": "Deep Box"
+    }
+  },
+  {
+    "itemNumber": "2511",
+    "name": "Round Ceiling Box w/ 24\" Hanger",
+    "description": "Round Ceiling Box with 24\" Hanger",
+    "category": "Boxes",
+    "defaultUnit": "each",
+    "metadata": {
+      "originalSource": "material_list_database.pdf",
+      "type": "Ceiling Box",
+      "notes": "Round w/24\" Hanger"
+    }
+  },
+  {
+    "itemNumber": "2570",
+    "name": "1-Gang NM Cut-in Box w/Ears",
+    "description": "1-Gang NM Cut-in Box with Ears",
+    "category": "Boxes",
+    "defaultUnit": "each",
+    "metadata": {
+      "originalSource": "material_list_database.pdf",
+      "type": "NM Cut-in Box",
+      "notes": "1 gang w/Ears"
+    }
+  },
+  {
+    "itemNumber": "2571",
+    "name": "Bar Hanger w/Stud",
+    "description": "Bar Hanger with Stud",
+    "category": "Boxes",
+    "defaultUnit": "each",
+    "metadata": {
+      "originalSource": "material_list_database.pdf",
+      "type": "Bar Hanger",
+      "notes": "w/Stud"
+    }
+  },
+  {
+    "itemNumber": "2755",
+    "name": "1/2\" EMT Set Screw Conn",
+    "description": "1/2\" EMT Set Screw Connector",
+    "category": "Connectors",
+    "defaultUnit": "each",
+    "metadata": {
+      "originalSource": "material_list_database.pdf",
+      "size": "1/2\"",
+      "type": "EMT",
+      "material": "Steel",
+      "notes": "Set Screw"
+    }
+  },
+  {
+    "itemNumber": "2756",
+    "name": "3/4\" EMT Set Screw Conn",
+    "description": "3/4\" EMT Set Screw Connector",
+    "category": "Connectors",
+    "defaultUnit": "each",
+    "metadata": {
+      "originalSource": "material_list_database.pdf",
+      "size": "3/4\"",
+      "type": "EMT",
+      "material": "Steel",
+      "notes": "Set Screw"
+    }
+  },
+  {
+    "itemNumber": "2757",
+    "name": "1\" EMT Set Screw Conn",
+    "description": "1\" EMT Set Screw Connector",
+    "category": "Connectors",
+    "defaultUnit": "each",
+    "metadata": {
+      "originalSource": "material_list_database.pdf",
+      "size": "1\"",
+      "type": "EMT",
+      "material": "Steel",
+      "notes": "Set Screw"
+    }
+  },
+  {
+    "itemNumber": "2758",
+    "name": "1-1/4\" EMT Set Screw Conn",
+    "description": "1-1/4\" EMT Set Screw Connector",
+    "category": "Connectors",
+    "defaultUnit": "each",
+    "metadata": {
+      "originalSource": "material_list_database.pdf",
+      "size": "1-1/4\"",
+      "type": "EMT",
+      "material": "Steel",
+      "notes": "Set Screw"
+    }
+  },
+  {
+    "itemNumber": "2759",
+    "name": "1-1/2\" EMT Set Screw Conn",
+    "description": "1-1/2\" EMT Set Screw Connector",
+    "category": "Connectors",
+    "defaultUnit": "each",
+    "metadata": {
+      "originalSource": "material_list_database.pdf",
+      "size": "1-1/2\"",
+      "type": "EMT",
+      "material": "Steel",
+      "notes": "Set Screw"
+    }
+  },
+  {
+    "itemNumber": "2760",
+    "name": "2\" EMT Set Screw Conn",
+    "description": "2\" EMT Set Screw Connector",
+    "category": "Connectors",
+    "defaultUnit": "each",
+    "metadata": {
+      "originalSource": "material_list_database.pdf",
+      "size": "2\"",
+      "type": "EMT",
+      "material": "Steel",
+      "notes": "Set Screw"
+    }
+  },
+  {
+    "itemNumber": "1512",
+    "name": "1/2\" Steel Comp Conn",
+    "description": "1/2\" Steel Compression Connector",
+    "category": "Connectors",
+    "defaultUnit": "each",
+    "metadata": {
+      "originalSource": "material_list_database.pdf",
+      "size": "1/2\"",
+      "material": "Steel",
+      "notes": "Compression"
+    }
+  },
+  {
+    "itemNumber": "1513",
+    "name": "3/4\" Steel Comp Conn",
+    "description": "3/4\" Steel Compression Connector",
+    "category": "Connectors",
+    "defaultUnit": "each",
+    "metadata": {
+      "originalSource": "material_list_database.pdf",
+      "size": "3/4\"",
+      "material": "Steel",
+      "notes": "Compression"
+    }
+  },
+  {
+    "itemNumber": "1514",
+    "name": "1\" Steel Comp Conn",
+    "description": "1\" Steel Compression Connector",
+    "category": "Connectors",
+    "defaultUnit": "each",
+    "metadata": {
+      "originalSource": "material_list_database.pdf",
+      "size": "1\"",
+      "material": "Steel",
+      "notes": "Compression"
+    }
+  },
+  {
+    "itemNumber": "1515",
+    "name": "1-1/4\" Steel Comp Conn",
+    "description": "1-1/4\" Steel Compression Connector",
+    "category": "Connectors",
+    "defaultUnit": "each",
+    "metadata": {
+      "originalSource": "material_list_database.pdf",
+      "size": "1-1/4\"",
+      "material": "Steel",
+      "notes": "Compression"
+    }
+  },
+  {
+    "itemNumber": "1516",
+    "name": "1-1/2\" Steel Comp Conn",
+    "description": "1-1/2\" Steel Compression Connector",
+    "category": "Connectors",
+    "defaultUnit": "each",
+    "metadata": {
+      "originalSource": "material_list_database.pdf",
+      "size": "1-1/2\"",
+      "material": "Steel",
+      "notes": "Compression"
+    }
+  },
+  {
+    "itemNumber": "1517",
+    "name": "2\" Steel Comp Conn",
+    "description": "2\" Steel Compression Connector",
+    "category": "Connectors",
+    "defaultUnit": "each",
+    "metadata": {
+      "originalSource": "material_list_database.pdf",
+      "size": "2\"",
+      "material": "Steel",
+      "notes": "Compression"
+    }
+  },
+  {
+    "itemNumber": "2521",
+    "name": "4\" Sq Blank Cover",
+    "description": "4\" Square Blank Cover",
+    "category": "Covers",
+    "defaultUnit": "each",
+    "metadata": {
+      "originalSource": "material_list_database.pdf",
+      "size": "4\" Square",
+      "type": "Blank Cover"
+    }
+  },
+  {
+    "itemNumber": "2525",
+    "name": "4-11/16\" Sq Blank Cover",
+    "description": "4-11/16\" Square Blank Cover",
+    "category": "Covers",
+    "defaultUnit": "each",
+    "metadata": {
+      "originalSource": "material_list_database.pdf",
+      "size": "4-11/16\" Square",
+      "type": "Blank Cover"
+    }
+  },
+  {
+    "itemNumber": "2528",
+    "name": "4\" Sq 1-Gang Plaster Ring",
+    "description": "4\" Square 1-Gang Plaster Ring",
+    "category": "Covers",
+    "defaultUnit": "each",
+    "metadata": {
+      "originalSource": "material_list_database.pdf",
+      "size": "4\" Square",
+      "type": "Plaster Ring",
+      "notes": "1 gang"
+    }
+  },
+  {
+    "itemNumber": "2531",
+    "name": "4\" Sq Extsn Ring",
+    "description": "4\" Square Extension Ring",
+    "category": "Covers",
+    "defaultUnit": "each",
+    "metadata": {
+      "originalSource": "material_list_database.pdf",
+      "size": "4\" Square",
+      "type": "Extension Ring"
+    }
+  },
+  {
+    "itemNumber": "2535",
+    "name": "4\" Sq 2-Gang Plaster Ring",
+    "description": "4\" Square 2-Gang Plaster Ring",
+    "category": "Covers",
+    "defaultUnit": "each",
+    "metadata": {
+      "originalSource": "material_list_database.pdf",
+      "size": "4\" Square",
+      "type": "Plaster Ring",
+      "notes": "2 gang"
+    }
+  },
+  {
+    "itemNumber": "2541",
+    "name": "4\" Octagon Blank Cover",
+    "description": "4\" Octagon Blank Cover",
+    "category": "Covers",
+    "defaultUnit": "each",
+    "metadata": {
+      "originalSource": "material_list_database.pdf",
+      "size": "4\"",
+      "type": "Blank Cover",
+      "notes": "Octagon"
+    }
+  },
+  {
+    "itemNumber": "1000",
+    "name": "1/2\" EMT Conduit",
+    "description": "1/2\" EMT Conduit",
+    "category": "Conduit",
+    "defaultUnit": "ft",
+    "metadata": {
+      "originalSource": "material_list_database.pdf",
+      "size": "1/2\"",
+      "type": "EMT"
+    }
+  },
+  {
+    "itemNumber": "1001",
+    "name": "3/4\" EMT Conduit",
+    "description": "3/4\" EMT Conduit",
+    "category": "Conduit",
+    "defaultUnit": "ft",
+    "metadata": {
+      "originalSource": "material_list_database.pdf",
+      "size": "3/4\"",
+      "type": "EMT"
+    }
+  },
+  {
+    "itemNumber": "1002",
+    "name": "1\" EMT Conduit",
+    "description": "1\" EMT Conduit",
+    "category": "Conduit",
+    "defaultUnit": "ft",
+    "metadata": {
+      "originalSource": "material_list_database.pdf",
+      "size": "1\"",
+      "type": "EMT"
+    }
+  },
+  {
+    "itemNumber": "1003",
+    "name": "1-1/4\" EMT Conduit",
+    "description": "1-1/4\" EMT Conduit",
+    "category": "Conduit",
+    "defaultUnit": "ft",
+    "metadata": {
+      "originalSource": "material_list_database.pdf",
+      "size": "1-1/4\"",
+      "type": "EMT"
+    }
+  },
+  {
+    "itemNumber": "1004",
+    "name": "1-1/2\" EMT Conduit",
+    "description": "1-1/2\" EMT Conduit",
+    "category": "Conduit",
+    "defaultUnit": "ft",
+    "metadata": {
+      "originalSource": "material_list_database.pdf",
+      "size": "1-1/2\"",
+      "type": "EMT"
+    }
+  },
+  {
+    "itemNumber": "1005",
+    "name": "2\" EMT Conduit",
+    "description": "2\" EMT Conduit",
+    "category": "Conduit",
+    "defaultUnit": "ft",
+    "metadata": {
+      "originalSource": "material_list_database.pdf",
+      "size": "2\"",
+      "type": "EMT"
+    }
+  },
+  {
+    "itemNumber": "1050",
+    "name": "1/2\" GRC Conduit",
+    "description": "1/2\" GRC Conduit",
+    "category": "Conduit",
+    "defaultUnit": "ft",
+    "metadata": {
+      "originalSource": "material_list_database.pdf",
+      "size": "1/2\"",
+      "type": "GRC"
+    }
+  },
+  {
+    "itemNumber": "1051",
+    "name": "3/4\" GRC Conduit",
+    "description": "3/4\" GRC Conduit",
+    "category": "Conduit",
+    "defaultUnit": "ft",
+    "metadata": {
+      "originalSource": "material_list_database.pdf",
+      "size": "3/4\"",
+      "type": "GRC"
+    }
+  },
+  {
+    "itemNumber": "1052",
+    "name": "1\" GRC Conduit",
+    "description": "1\" GRC Conduit",
+    "category": "Conduit",
+    "defaultUnit": "ft",
+    "metadata": {
+      "originalSource": "material_list_database.pdf",
+      "size": "1\"",
+      "type": "GRC"
+    }
+  },
+  {
+    "itemNumber": "1053",
+    "name": "1-1/4\" GRC Conduit",
+    "description": "1-1/4\" GRC Conduit",
+    "category": "Conduit",
+    "defaultUnit": "ft",
+    "metadata": {
+      "originalSource": "material_list_database.pdf",
+      "size": "1-1/4\"",
+      "type": "GRC"
+    }
+  },
+  {
+    "itemNumber": "1054",
+    "name": "1-1/2\" GRC Conduit",
+    "description": "1-1/2\" GRC Conduit",
+    "category": "Conduit",
+    "defaultUnit": "ft",
+    "metadata": {
+      "originalSource": "material_list_database.pdf",
+      "size": "1-1/2\"",
+      "type": "GRC"
+    }
+  },
+  {
+    "itemNumber": "1055",
+    "name": "2\" GRC Conduit",
+    "description": "2\" GRC Conduit",
+    "category": "Conduit",
+    "defaultUnit": "ft",
+    "metadata": {
+      "originalSource": "material_list_database.pdf",
+      "size": "2\"",
+      "type": "GRC"
+    }
+  },
+  {
+    "itemNumber": "1121",
+    "name": "1/2\" Flex Sl Conduit",
+    "description": "1/2\" Flexible Steel Liquidtight Conduit",
+    "category": "Conduit",
+    "defaultUnit": "ft",
+    "metadata": {
+      "originalSource": "material_list_database.pdf",
+      "size": "1/2\"",
+      "type": "Flex SL"
+    }
+  },
+  {
+    "itemNumber": "1122",
+    "name": "3/4\" Flex Sl Conduit",
+    "description": "3/4\" Flexible Steel Liquidtight Conduit",
+    "category": "Conduit",
+    "defaultUnit": "ft",
+    "metadata": {
+      "originalSource": "material_list_database.pdf",
+      "size": "3/4\"",
+      "type": "Flex SL"
+    }
+  },
+  {
+    "itemNumber": "1123",
+    "name": "1\" Flex Sl Conduit",
+    "description": "1\" Flexible Steel Liquidtight Conduit",
+    "category": "Conduit",
+    "defaultUnit": "ft",
+    "metadata": {
+      "originalSource": "material_list_database.pdf",
+      "size": "1\"",
+      "type": "Flex SL"
+    }
+  },
+  {
+    "itemNumber": "1124",
+    "name": "1-1/4\" Flex Sl Conduit",
+    "description": "1-1/4\" Flexible Steel Liquidtight Conduit",
+    "category": "Conduit",
+    "defaultUnit": "ft",
+    "metadata": {
+      "originalSource": "material_list_database.pdf",
+      "size": "1-1/4\"",
+      "type": "Flex SL"
+    }
+  },
+  {
+    "itemNumber": "1125",
+    "name": "1-1/2\" Flex Sl Conduit",
+    "description": "1-1/2\" Flexible Steel Liquidtight Conduit",
+    "category": "Conduit",
+    "defaultUnit": "ft",
+    "metadata": {
+      "originalSource": "material_list_database.pdf",
+      "size": "1-1/2\"",
+      "type": "Flex SL"
+    }
+  },
+  {
+    "itemNumber": "1126",
+    "name": "2\" Flex Sl Conduit",
+    "description": "2\" Flexible Steel Liquidtight Conduit",
+    "category": "Conduit",
+    "defaultUnit": "ft",
+    "metadata": {
+      "originalSource": "material_list_database.pdf",
+      "size": "2\"",
+      "type": "Flex SL"
+    }
+  },
+  {
+    "itemNumber": "1140",
+    "name": "1/2\" Sealight Conduit",
+    "description": "1/2\" Sealight Conduit",
+    "category": "Conduit",
+    "defaultUnit": "ft",
+    "metadata": {
+      "originalSource": "material_list_database.pdf",
+      "size": "1/2\"",
+      "type": "Sealight"
+    }
+  },
+  {
+    "itemNumber": "1141",
+    "name": "3/4\" Sealight Conduit",
+    "description": "3/4\" Sealight Conduit",
+    "category": "Conduit",
+    "defaultUnit": "ft",
+    "metadata": {
+      "originalSource": "material_list_database.pdf",
+      "size": "3/4\"",
+      "type": "Sealight"
+    }
+  },
+  {
+    "itemNumber": "1142",
+    "name": "1\" Sealight Conduit",
+    "description": "1\" Sealight Conduit",
+    "category": "Conduit",
+    "defaultUnit": "ft",
+    "metadata": {
+      "originalSource": "material_list_database.pdf",
+      "size": "1\"",
+      "type": "Sealight"
+    }
+  },
+  {
+    "itemNumber": "1145",
+    "name": "1-1/4\" Sealight Conduit",
+    "description": "1-1/4\" Sealight Conduit",
+    "category": "Conduit",
+    "defaultUnit": "ft",
+    "metadata": {
+      "originalSource": "material_list_database.pdf",
+      "size": "1-1/4\"",
+      "type": "Sealight"
+    }
+  },
+  {
+    "itemNumber": "1146",
+    "name": "1-1/2\" Sealight Conduit",
+    "description": "1-1/2\" Sealight Conduit",
+    "category": "Conduit",
+    "defaultUnit": "ft",
+    "metadata": {
+      "originalSource": "material_list_database.pdf",
+      "size": "1-1/2\"",
+      "type": "Sealight"
+    }
+  },
+  {
+    "itemNumber": "1147",
+    "name": "2\" Sealight Conduit",
+    "description": "2\" Sealight Conduit",
+    "category": "Conduit",
+    "defaultUnit": "ft",
+    "metadata": {
+      "originalSource": "material_list_database.pdf",
+      "size": "2\"",
+      "type": "Sealight"
+    }
+  },
+  {
+    "itemNumber": "1180",
+    "name": "1/2\" PVC 40 Nipple",
+    "description": "1/2\" PVC 40 Nipple",
+    "category": "Fittings",
+    "defaultUnit": "each",
+    "metadata": {
+      "originalSource": "material_list_database.pdf",
+      "size": "1/2\"",
+      "type": "PVC 40 Nipple"
+    }
+  },
+  {
+    "itemNumber": "1813",
+    "name": "3/8\" Steel Sq 90 Flex Conn",
+    "description": "3/8\" Steel Square 90 Degree Flex Connector",
+    "category": "Connectors",
+    "defaultUnit": "each",
+    "metadata": {
+      "originalSource": "material_list_database.pdf",
+      "size": "3/8\"",
+      "type": "Square 90 Flex Connector",
+      "material": "Steel"
+    }
+  },
+  {
+    "itemNumber": "1814",
+    "name": "1/2\" Steel Sq 90 Flex Conn",
+    "description": "1/2\" Steel Square 90 Degree Flex Connector",
+    "category": "Connectors",
+    "defaultUnit": "each",
+    "metadata": {
+      "originalSource": "material_list_database.pdf",
+      "size": "1/2\"",
+      "type": "Square 90 Flex Connector",
+      "material": "Steel"
+    }
+  },
+  {
+    "itemNumber": "1815",
+    "name": "3/4\" Steel Sq 90 Flex Conn",
+    "description": "3/4\" Steel Square 90 Degree Flex Connector",
+    "category": "Connectors",
+    "defaultUnit": "each",
+    "metadata": {
+      "originalSource": "material_list_database.pdf",
+      "size": "3/4\"",
+      "type": "Square 90 Flex Connector",
+      "material": "Steel"
+    }
+  },
+  {
+    "itemNumber": "1816",
+    "name": "1\" Steel Sq 90 Flex Conn",
+    "description": "1\" Steel Square 90 Degree Flex Connector",
+    "category": "Connectors",
+    "defaultUnit": "each",
+    "metadata": {
+      "originalSource": "material_list_database.pdf",
+      "size": "1\"",
+      "type": "Square 90 Flex Connector",
+      "material": "Steel"
+    }
+  },
+  {
+    "itemNumber": "1817",
+    "name": "1-1/4\" Steel Sq 90 Flex Conn",
+    "description": "1-1/4\" Steel Square 90 Degree Flex Connector",
+    "category": "Connectors",
+    "defaultUnit": "each",
+    "metadata": {
+      "originalSource": "material_list_database.pdf",
+      "size": "1-1/4\"",
+      "type": "Square 90 Flex Connector",
+      "material": "Steel"
+    }
+  },
+  {
+    "itemNumber": "1818",
+    "name": "1-1/2\" Steel Sq 90 Flex Conn",
+    "description": "1-1/2\" Steel Square 90 Degree Flex Connector",
+    "category": "Connectors",
+    "defaultUnit": "each",
+    "metadata": {
+      "originalSource": "material_list_database.pdf",
+      "size": "1-1/2\"",
+      "type": "Square 90 Flex Connector",
+      "material": "Steel"
+    }
+  },
+  {
+    "itemNumber": "1819",
+    "name": "2\" Steel Sq 90 Flex Conn",
+    "description": "2\" Steel Square 90 Degree Flex Connector",
+    "category": "Connectors",
+    "defaultUnit": "each",
+    "metadata": {
+      "originalSource": "material_list_database.pdf",
+      "size": "2\"",
+      "type": "Square 90 Flex Connector",
+      "material": "Steel"
+    }
+  },
+  {
+    "itemNumber": "1833",
+    "name": "3/8\" Straight Sealight Conn",
+    "description": "3/8\" Straight Sealight Connector",
+    "category": "Connectors",
+    "defaultUnit": "each",
+    "metadata": {
+      "originalSource": "material_list_database.pdf",
+      "size": "3/8\"",
+      "type": "Straight Sealight Connector"
+    }
+  },
+  {
+    "itemNumber": "1834",
+    "name": "1/2\" Straight Sealight Conn",
+    "description": "1/2\" Straight Sealight Connector",
+    "category": "Connectors",
+    "defaultUnit": "each",
+    "metadata": {
+      "originalSource": "material_list_database.pdf",
+      "size": "1/2\"",
+      "type": "Straight Sealight Connector"
+    }
+  },
+  {
+    "itemNumber": "1835",
+    "name": "3/4\" Straight Sealight Conn",
+    "description": "3/4\" Straight Sealight Connector",
+    "category": "Connectors",
+    "defaultUnit": "each",
+    "metadata": {
+      "originalSource": "material_list_database.pdf",
+      "size": "3/4\"",
+      "type": "Straight Sealight Connector"
+    }
+  },
+  {
+    "itemNumber": "1836",
+    "name": "1\" Straight Sealight Conn",
+    "description": "1\" Straight Sealight Connector",
+    "category": "Connectors",
+    "defaultUnit": "each",
+    "metadata": {
+      "originalSource": "material_list_database.pdf",
+      "size": "1\"",
+      "type": "Straight Sealight Connector"
+    }
+  },
+  {
+    "itemNumber": "1837",
+    "name": "1-1/4\" Straight Sealight Conn",
+    "description": "1-1/4\" Straight Sealight Connector",
+    "category": "Connectors",
+    "defaultUnit": "each",
+    "metadata": {
+      "originalSource": "material_list_database.pdf",
+      "size": "1-1/4\"",
+      "type": "Straight Sealight Connector"
+    }
+  },
+  {
+    "itemNumber": "1838",
+    "name": "1-1/2\" Straight Sealight Conn",
+    "description": "1-1/2\" Straight Sealight Connector",
+    "category": "Connectors",
+    "defaultUnit": "each",
+    "metadata": {
+      "originalSource": "material_list_database.pdf",
+      "size": "1-1/2\"",
+      "type": "Straight Sealight Connector"
+    }
+  },
+  {
+    "itemNumber": "1839",
+    "name": "2\" Straight Sealight Conn",
+    "description": "2\" Straight Sealight Connector",
+    "category": "Connectors",
+    "defaultUnit": "each",
+    "metadata": {
+      "originalSource": "material_list_database.pdf",
+      "size": "2\"",
+      "type": "Straight Sealight Connector"
+    }
+  },
+  {
+    "itemNumber": "1703",
+    "name": "1/2\" Chase Nipple",
+    "description": "1/2\" Chase Nipple",
+    "category": "Fittings",
+    "defaultUnit": "each",
+    "metadata": {
+      "originalSource": "material_list_database.pdf",
+      "size": "1/2\"",
+      "type": "Chase Nipple"
+    }
+  },
+  {
+    "itemNumber": "1704",
+    "name": "3/4\" Chase Nipple",
+    "description": "3/4\" Chase Nipple",
+    "category": "Fittings",
+    "defaultUnit": "each",
+    "metadata": {
+      "originalSource": "material_list_database.pdf",
+      "size": "3/4\"",
+      "type": "Chase Nipple"
+    }
+  },
+  {
+    "itemNumber": "1705",
+    "name": "1\" Chase Nipple",
+    "description": "1\" Chase Nipple",
+    "category": "Fittings",
+    "defaultUnit": "each",
+    "metadata": {
+      "originalSource": "material_list_database.pdf",
+      "size": "1\"",
+      "type": "Chase Nipple"
+    }
+  },
+  {
+    "itemNumber": "1706",
+    "name": "1-1/4\" Chase Nipple",
+    "description": "1-1/4\" Chase Nipple",
+    "category": "Fittings",
+    "defaultUnit": "each",
+    "metadata": {
+      "originalSource": "material_list_database.pdf",
+      "size": "1-1/4\"",
+      "type": "Chase Nipple"
+    }
+  },
+  {
+    "itemNumber": "1707",
+    "name": "1-1/2\" Chase Nipple",
+    "description": "1-1/2\" Chase Nipple",
+    "category": "Fittings",
+    "defaultUnit": "each",
+    "metadata": {
+      "originalSource": "material_list_database.pdf",
+      "size": "1-1/2\"",
+      "type": "Chase Nipple"
+    }
+  },
+  {
+    "itemNumber": "1708",
+    "name": "2\" Chase Nipple",
+    "description": "2\" Chase Nipple",
+    "category": "Fittings",
+    "defaultUnit": "each",
+    "metadata": {
+      "originalSource": "material_list_database.pdf",
+      "size": "2\"",
+      "type": "Chase Nipple"
+    }
+  },
+  {
+    "itemNumber": "1773",
+    "name": "1/2\" GRC Coup",
+    "description": "1/2\" GRC Coupling",
+    "category": "Fittings",
+    "defaultUnit": "each",
+    "metadata": {
+      "originalSource": "material_list_database.pdf",
+      "size": "1/2\"",
+      "type": "GRC Coupling"
+    }
+  },
+  {
+    "itemNumber": "1774",
+    "name": "3/4\" GRC Coup",
+    "description": "3/4\" GRC Coupling",
+    "category": "Fittings",
+    "defaultUnit": "each",
+    "metadata": {
+      "originalSource": "material_list_database.pdf",
+      "size": "3/4\"",
+      "type": "GRC Coupling"
+    }
+  },
+  {
+    "itemNumber": "1775",
+    "name": "1\" GRC Coup",
+    "description": "1\" GRC Coupling",
+    "category": "Fittings",
+    "defaultUnit": "each",
+    "metadata": {
+      "originalSource": "material_list_database.pdf",
+      "size": "1\"",
+      "type": "GRC Coupling"
+    }
+  },
+  {
+    "itemNumber": "1776",
+    "name": "1-1/4\" GRC Coup",
+    "description": "1-1/4\" GRC Coupling",
+    "category": "Fittings",
+    "defaultUnit": "each",
+    "metadata": {
+      "originalSource": "material_list_database.pdf",
+      "size": "1-1/4\"",
+      "type": "GRC Coupling"
+    }
+  },
+  {
+    "itemNumber": "1777",
+    "name": "1-1/2\" GRC Coup",
+    "description": "1-1/2\" GRC Coupling",
+    "category": "Fittings",
+    "defaultUnit": "each",
+    "metadata": {
+      "originalSource": "material_list_database.pdf",
+      "size": "1-1/2\"",
+      "type": "GRC Coupling"
+    }
+  },
+  {
+    "itemNumber": "1778",
+    "name": "2\" GRC Coup",
+    "description": "2\" GRC Coupling",
+    "category": "Fittings",
+    "defaultUnit": "each",
+    "metadata": {
+      "originalSource": "material_list_database.pdf",
+      "size": "2\"",
+      "type": "GRC Coupling"
+    }
+  },
+  {
+    "itemNumber": "2769",
+    "name": "1/2\" Romex Box Conn",
+    "description": "1/2\" Romex Box Connector",
+    "category": "Connectors",
+    "defaultUnit": "each",
+    "metadata": {
+      "originalSource": "material_list_database.pdf",
+      "size": "1/2\"",
+      "type": "Romex Box Connector"
+    }
+  },
+  {
+    "itemNumber": "2770",
+    "name": "3/4\" Romex Box Conn",
+    "description": "3/4\" Romex Box Connector",
+    "category": "Connectors",
+    "defaultUnit": "each",
+    "metadata": {
+      "originalSource": "material_list_database.pdf",
+      "size": "3/4\"",
+      "type": "Romex Box Connector"
+    }
+  },
+  {
+    "itemNumber": "2771",
+    "name": "1\" Romex Box Conn",
+    "description": "1\" Romex Box Connector",
+    "category": "Connectors",
+    "defaultUnit": "each",
+    "metadata": {
+      "originalSource": "material_list_database.pdf",
+      "size": "1\"",
+      "type": "Romex Box Connector"
+    }
+  },
+  {
+    "itemNumber": "2772",
+    "name": "1-1/4\" Romex Box Conn",
+    "description": "1-1/4\" Romex Box Connector",
+    "category": "Connectors",
+    "defaultUnit": "each",
+    "metadata": {
+      "originalSource": "material_list_database.pdf",
+      "size": "1-1/4\"",
+      "type": "Romex Box Connector"
+    }
+  },
+  {
+    "itemNumber": "2773",
+    "name": "1-1/2\" Romex Box Conn",
+    "description": "1-1/2\" Romex Box Connector",
+    "category": "Connectors",
+    "defaultUnit": "each",
+    "metadata": {
+      "originalSource": "material_list_database.pdf",
+      "size": "1-1/2\"",
+      "type": "Romex Box Connector"
+    }
+  },
+  {
+    "itemNumber": "2774",
+    "name": "2\" Romex Box Conn",
+    "description": "2\" Romex Box Connector",
+    "category": "Connectors",
+    "defaultUnit": "each",
+    "metadata": {
+      "originalSource": "material_list_database.pdf",
+      "size": "2\"",
+      "type": "Romex Box Connector"
+    }
+  }
+]
