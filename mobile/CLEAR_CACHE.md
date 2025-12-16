@@ -47,3 +47,7 @@ React Native/Expo caches the JavaScript bundle. When you fix code, the old cache
 The code is fixed - you just need to clear the cache!
 
 
+
+
+
+

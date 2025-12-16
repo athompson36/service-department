@@ -4,4 +4,9 @@ dist/
 *.log
 .env
 .env.local
+public/app.bundle.js
+public/app.bundle.js.map
+
+
+
 

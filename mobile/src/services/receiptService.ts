@@ -174,3 +174,7 @@ export function getReceiptImageUrl(receiptId: string): string {
   return `${baseUrl}/api/receipts/${receiptId}/image`;
 }
 
+
+
+
+

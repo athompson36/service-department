@@ -1,0 +1,119 @@
+.time-cards-page {
+  padding: 0;
+}
+
+.date-range-selector {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+
+.date-range-selector label {
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+.date-range-selector input {
+  padding: 8px 12px;
+  background: var(--glass-dark);
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius-sm);
+  color: var(--text-primary);
+  font-size: 14px;
+}
+
+.time-cards-table-container {
+  margin-top: 24px;
+  overflow-x: auto;
+}
+
+.time-cards-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.time-cards-table th,
+.time-cards-table td {
+  padding: 12px 16px;
+  text-align: left;
+  border-bottom: 1px solid var(--glass-border-light);
+}
+
+.time-cards-table th {
+  background: var(--glass-medium);
+  color: var(--text-primary);
+  font-weight: 600;
+  font-size: 13px;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.time-cards-table td {
+  color: var(--text-secondary);
+  font-size: 14px;
+}
+
+.time-cards-table tr:hover {
+  background: var(--glass-dark);
+}
+
+.time-card-form {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.form-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 16px;
+}
+
+.form-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.form-group label {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-secondary);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.form-group input,
+.form-group textarea {
+  padding: 10px 12px;
+  background: var(--glass-dark);
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius-sm);
+  color: var(--text-primary);
+  font-size: 14px;
+  font-family: inherit;
+  transition: border-color var(--animation-fast) ease;
+}
+
+.form-group input:focus,
+.form-group textarea:focus {
+  outline: none;
+  border-color: var(--accent-primary);
+  background: var(--glass-medium);
+}
+
+.form-group textarea {
+  resize: vertical;
+  min-height: 80px;
+}
+
+.form-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+  margin-top: 10px;
+  padding-top: 20px;
+  border-top: 1px solid var(--glass-border-light);
+}
+
+

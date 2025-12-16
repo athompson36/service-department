@@ -356,7 +356,7 @@ emailsRouter.post("/draft/ai", async (req: Request, res: Response) => {
  * Approve email for sending
  * Requires admin role
  */
-emailsRouter.post("/:id/approve", requireAdmin, async (req: AuthenticatedRequest, res: Response) => {
+emailsRouter.post("/:id/approve", authenticateApiKey, requireAdmin, async (req: AuthenticatedRequest, res: Response) => {
   try {
     const { id } = req.params;
     const { approvedBy } = req.body;

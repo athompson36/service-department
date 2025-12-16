@@ -137,7 +137,7 @@ export default function CreateSupplierInvoiceScreen() {
   };
 
   const formatCurrency = (amount: number): string => {
-    return `$${amount.toFixed(2)}`;
+    return `$${(Number(amount) || 0).toFixed(2)}`;
   };
 
   const handleSubmit = async () => {
@@ -208,7 +208,7 @@ export default function CreateSupplierInvoiceScreen() {
               <View style={styles.poInfo}>
                 <Text style={styles.poInfoText}>
                   PO Status: {selectedPO.status} | 
-                  {selectedPO.totalCost && ` Total: ${formatCurrency(parseFloat(selectedPO.totalCost.toString()))}`}
+                  {selectedPO.totalCost !== undefined && selectedPO.totalCost !== null && ` Total: ${formatCurrency(Number(selectedPO.totalCost))}`}
                 </Text>
               </View>
             )}
@@ -385,7 +385,7 @@ export default function CreateSupplierInvoiceScreen() {
                     <Text style={styles.modalItemText}>{item.poNumber}</Text>
                     <Text style={styles.modalItemSubtext}>
                       Status: {item.status}
-                      {item.totalCost && ` | ${formatCurrency(parseFloat(item.totalCost.toString()))}`}
+                      {item.totalCost !== undefined && item.totalCost !== null && ` | ${formatCurrency(Number(item.totalCost))}`}
                     </Text>
                   </TouchableOpacity>
                 )}

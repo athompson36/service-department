@@ -45,9 +45,28 @@ function HealthPage({ apiKey }) {
     <div className="health-page">
       <div className="page-header">
         <h1>Health Monitor</h1>
-        <div className="refresh-indicator">
-          <span className="status-dot"></span>
-          Live
+        <div style={{ display: 'flex', gap: '15px', alignItems: 'center' }}>
+          <button
+            className="glass-button glass-button-secondary"
+            onClick={async () => {
+              if (window.confirm('Reset all health metrics? This will clear historical data and start fresh.')) {
+                try {
+                  await apiService.resetHealthMetrics();
+                  alert('Metrics reset successfully! Refreshing...');
+                  loadHealthData();
+                } catch (error) {
+                  alert('Error resetting metrics: ' + (error.response?.data?.error?.message || error.message));
+                }
+              }
+            }}
+            style={{ fontSize: '12px', padding: '6px 12px' }}
+          >
+            Reset Metrics
+          </button>
+          <div className="refresh-indicator">
+            <span className="status-dot"></span>
+            Live
+          </div>
         </div>
       </div>
 
@@ -68,6 +87,12 @@ function HealthPage({ apiKey }) {
           </div>
           <p>Response: {health?.database?.responseTime?.toFixed(0)}ms</p>
           <p>Connections: {health?.database?.connectionCount}</p>
+          {health?.database?.poolStats && (
+            <>
+              <p>Pool: {health.database.poolStats.active}/{health.database.poolStats.total} active</p>
+              <p>Usage: {health.database.poolStats.usagePercentage.toFixed(1)}%</p>
+            </>
+          )}
         </div>
 
         <div className="overview-card">
@@ -154,4 +179,7 @@ function HealthPage({ apiKey }) {
 }
 
 export default HealthPage;
+
+
+
 

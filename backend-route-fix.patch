@@ -1,0 +1,25 @@
+--- a/backend/src/index.ts
++++ b/backend/src/index.ts
+@@ -130,6 +130,9 @@ app.use("/api/v1", v1Router);
+ 
+ // Backward compatibility: also mount at /api (without version)
++// IMPORTANT: Mount specific routes BEFORE generic /api routes to prevent route interception
++app.use("/api/master-ai", masterAIRouter);
++app.use("/api/cost-savings", costSavingsRouter);
+ app.use("/api/jobs", jobsRouter);
+ app.use("/api/customers", customersRouter);
+ app.use("/api", billingProfilesRouter);
+@@ -155,8 +158,6 @@ app.use("/api/employees", employeesRouter);
+-app.use("/api/ai-agents", aiAgentsRouter);
+-app.use("/api/master-ai", masterAIRouter);
+ app.use("/api/health", healthRouter);
+ app.use("/api/bookkeeping", bookkeepingRouter);
+ app.use("/api/tax", taxRouter);
+@@ -163,7 +164,9 @@ app.use("/api/compliance-scanner", complianceScannerRouter);
+ app.use("/api/legal-aid", legalAidRouter);
+ app.use("/api/receipts", receiptsRouter);
+-app.use("/api/cost-savings", costSavingsRouter);
++app.use("/api/ai-agents", aiAgentsRouter);
++// Mount generic /api routes LAST (after all specific routes)
+ app.use("/api", billingProfilesRouter);
+ app.use("/api", schedulingRouter);

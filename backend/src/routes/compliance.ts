@@ -8,8 +8,12 @@ import {
   removeAttachmentFromComplianceItem,
 } from "../services/complianceService";
 import { Prisma } from "@prisma/client";
+import { authenticateApiKey } from "../middleware/auth";
 
 export const complianceRouter = Router();
+
+// Apply authentication to all compliance routes (sensitive compliance data)
+complianceRouter.use(authenticateApiKey);
 
 /**
  * GET /api/compliance

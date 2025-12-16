@@ -4,7 +4,7 @@
  */
 
 import prisma from '../lib/prisma';
-import { Decimal } from '@prisma/client/runtime/library';
+import { Decimal } from 'decimal.js';
 
 export interface CostSavingsCategory {
   category: string;

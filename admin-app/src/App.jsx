@@ -18,10 +18,19 @@ import TaxPage from './pages/TaxPage';
 import CompliancePage from './pages/CompliancePage';
 import LegalAidPage from './pages/LegalAidPage';
 import SyncManagementPage from './pages/SyncManagementPage';
+import MaterialsPage from './pages/MaterialsPage';
+import QuotesPage from './pages/QuotesPage';
+import TimeCardsPage from './pages/TimeCardsPage';
+import EmailsPage from './pages/EmailsPage';
+import SchedulingPage from './pages/SchedulingPage';
 import Sidebar from './components/Sidebar';
 import MasterAIChat from './components/MasterAIChat';
+import ErrorBoundary from './components/ErrorBoundary';
+import NotificationContainer from './components/NotificationContainer';
+import { themeService } from './services/themeService';
 import './App.css';
 import './theme/glassTheme.css';
+import './theme/lightTheme.css';
 
 function App() {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
@@ -29,6 +38,9 @@ function App() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    // Initialize theme
+    themeService.init();
+    
     // Check for stored API key
     const storedKey = localStorage.getItem('admin_api_key');
     if (storedKey) {
@@ -64,29 +76,39 @@ function App() {
   }
 
   return (
-    <Router>
-      <div className="app-container">
-        {isAuthenticated && <MasterAIChat apiKey={apiKey} />}
-        <Sidebar onLogout={handleLogout} />
-        <div className="main-content">
-          <Routes>
-            <Route path="/" element={<DashboardPage apiKey={apiKey} />} />
-            <Route path="/health" element={<HealthPage apiKey={apiKey} />} />
-            <Route path="/jobs" element={<JobsPage apiKey={apiKey} />} />
-            <Route path="/customers" element={<CustomersPage apiKey={apiKey} />} />
-            <Route path="/employees" element={<EmployeesPage apiKey={apiKey} />} />
-            <Route path="/ai-agents" element={<AIAgentsPage apiKey={apiKey} />} />
-            <Route path="/bookkeeping" element={<BookkeepingPage apiKey={apiKey} />} />
-            <Route path="/tax" element={<TaxPage apiKey={apiKey} />} />
-            <Route path="/compliance" element={<CompliancePage apiKey={apiKey} />} />
-            <Route path="/legal" element={<LegalAidPage apiKey={apiKey} />} />
-            <Route path="/sync" element={<SyncManagementPage apiKey={apiKey} />} />
-            <Route path="/settings" element={<SettingsPage apiKey={apiKey} />} />
-            <Route path="*" element={<Navigate to="/" replace />} />
-          </Routes>
+    <ErrorBoundary>
+      <Router>
+        <div className="app-container">
+          <NotificationContainer />
+          {isAuthenticated && <MasterAIChat apiKey={apiKey} />}
+          <Sidebar onLogout={handleLogout} />
+          <div className="main-content">
+            <ErrorBoundary>
+              <Routes>
+                <Route path="/" element={<DashboardPage apiKey={apiKey} />} />
+                <Route path="/health" element={<HealthPage apiKey={apiKey} />} />
+                <Route path="/jobs" element={<JobsPage apiKey={apiKey} />} />
+                <Route path="/customers" element={<CustomersPage apiKey={apiKey} />} />
+                <Route path="/employees" element={<EmployeesPage apiKey={apiKey} />} />
+                <Route path="/ai-agents" element={<AIAgentsPage apiKey={apiKey} />} />
+                <Route path="/bookkeeping" element={<BookkeepingPage apiKey={apiKey} />} />
+                <Route path="/tax" element={<TaxPage apiKey={apiKey} />} />
+                <Route path="/compliance" element={<CompliancePage apiKey={apiKey} />} />
+                <Route path="/legal" element={<LegalAidPage apiKey={apiKey} />} />
+                <Route path="/sync" element={<SyncManagementPage apiKey={apiKey} />} />
+                    <Route path="/settings" element={<SettingsPage apiKey={apiKey} />} />
+                    <Route path="/materials" element={<MaterialsPage apiKey={apiKey} />} />
+                    <Route path="/quotes" element={<QuotesPage apiKey={apiKey} />} />
+                    <Route path="/time-cards" element={<TimeCardsPage apiKey={apiKey} />} />
+                    <Route path="/emails" element={<EmailsPage apiKey={apiKey} />} />
+                    <Route path="/scheduling" element={<SchedulingPage apiKey={apiKey} />} />
+                    <Route path="*" element={<Navigate to="/" replace />} />
+              </Routes>
+            </ErrorBoundary>
+          </div>
         </div>
-      </div>
-    </Router>
+      </Router>
+    </ErrorBoundary>
   );
 }
 

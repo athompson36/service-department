@@ -37,8 +37,8 @@ export class MasterAIService {
           .map(a => a.id);
       }
 
-      // Use email-ai agent as the master coordinator (GPT-4o-mini for cost efficiency)
-      const masterAgentId = 'email-ai';
+      // Use master-ai agent as the master coordinator (GPT-4o)
+      const masterAgentId = 'master-ai';
       
       // Build system prompt for master AI
       const systemPrompt = `You are the Master AI Assistant for The Service Department. You coordinate with specialized AI agents to help users.

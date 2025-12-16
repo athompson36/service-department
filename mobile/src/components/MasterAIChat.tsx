@@ -22,7 +22,15 @@ import {
 import apiClient from '../config/api';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
-const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
+const getScreenDimensions = () => {
+  const { width, height } = Dimensions.get('window');
+  return {
+    width: width || 375, // Default to iPhone width if undefined
+    height: height || 667, // Default to iPhone height if undefined
+  };
+};
+
+const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = getScreenDimensions();
 
 interface Message {
   id: string;
@@ -43,25 +51,39 @@ export default function MasterAIChat() {
   ]);
   const [inputText, setInputText] = useState('');
   const [sending, setSending] = useState(false);
-  const [buttonPosition, setButtonPosition] = useState({ x: SCREEN_WIDTH - 80, y: SCREEN_HEIGHT - 200 });
-  const [chatPosition, setChatPosition] = useState({ x: SCREEN_WIDTH - 360, y: 100 });
-  const pan = useRef(new Animated.ValueXY({ x: buttonPosition.x, y: buttonPosition.y })).current;
-  const chatPan = useRef(new Animated.ValueXY({ x: chatPosition.x, y: chatPosition.y })).current;
+  const [buttonPosition, setButtonPosition] = useState({ 
+    x: Math.max(0, SCREEN_WIDTH - 80), 
+    y: Math.max(0, SCREEN_HEIGHT - 200) 
+  });
+  const [chatPosition, setChatPosition] = useState({ 
+    x: Math.max(0, SCREEN_WIDTH - 360), 
+    y: Math.max(0, 100) 
+  });
+  const pan = useRef(new Animated.ValueXY({ 
+    x: Math.max(0, SCREEN_WIDTH - 80), 
+    y: Math.max(0, SCREEN_HEIGHT - 200) 
+  })).current;
+  const chatPan = useRef(new Animated.ValueXY({ 
+    x: Math.max(0, SCREEN_WIDTH - 360), 
+    y: Math.max(0, 100) 
+  })).current;
   const scrollViewRef = useRef<ScrollView>(null);
 
-  // Load saved positions
-  useEffect(() => {
-    loadPositions();
-  }, []);
-
-  // Save positions when they change
-  useEffect(() => {
-    if (visible) {
-      saveChatPosition();
-    } else {
-      saveButtonPosition();
+  const saveButtonPosition = async () => {
+    try {
+      await AsyncStorage.setItem('master_ai_button_position', JSON.stringify(buttonPosition));
+    } catch (error) {
+      console.error('Error saving button position:', error);
     }
-  }, [visible, chatPosition, buttonPosition]);
+  };
+
+  const saveChatPosition = async () => {
+    try {
+      await AsyncStorage.setItem('master_ai_chat_position', JSON.stringify(chatPosition));
+    } catch (error) {
+      console.error('Error saving chat position:', error);
+    }
+  };
 
   const loadPositions = async () => {
     try {
@@ -84,21 +106,19 @@ export default function MasterAIChat() {
     }
   };
 
-  const saveButtonPosition = async () => {
-    try {
-      await AsyncStorage.setItem('master_ai_button_position', JSON.stringify(buttonPosition));
-    } catch (error) {
-      console.error('Error saving button position:', error);
-    }
-  };
+  // Load saved positions
+  useEffect(() => {
+    loadPositions();
+  }, []);
 
-  const saveChatPosition = async () => {
-    try {
-      await AsyncStorage.setItem('master_ai_chat_position', JSON.stringify(chatPosition));
-    } catch (error) {
-      console.error('Error saving chat position:', error);
+  // Save positions when they change
+  useEffect(() => {
+    if (visible) {
+      saveChatPosition();
+    } else {
+      saveButtonPosition();
     }
-  };
+  }, [visible, chatPosition, buttonPosition]);
 
   // Pan responder for button
   const buttonPanResponder = useRef(
@@ -183,78 +203,117 @@ export default function MasterAIChat() {
         return await getApiBaseUrl();
       })();
 
-      const response = await fetch(`${baseURL}/master-ai/chat/stream`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'x-api-key': apiKey,
-        },
-        body: JSON.stringify({
-          messages: [
-            ...messages.map(m => ({ role: m.role, content: m.content })),
-            { role: 'user', content: userMessage.content },
-          ],
-        }),
-      });
+      const url = `${baseURL}/api/master-ai/chat/stream`;
+      console.log('[Master AI] Sending request to:', url);
+      
+      const requestBody = {
+        messages: [
+          ...messages.map(m => ({ role: m.role, content: m.content })),
+          { role: 'user', content: userMessage.content },
+        ],
+      };
+      
+      // Use XMLHttpRequest for streaming in React Native (fetch doesn't support ReadableStream)
+      const xhr = new XMLHttpRequest();
+      xhr.open('POST', url, true);
+      xhr.setRequestHeader('Content-Type', 'application/json');
+      xhr.setRequestHeader('x-api-key', apiKey);
+      xhr.responseType = 'text';
 
-      if (!response.ok) {
-        throw new Error(`HTTP error! status: ${response.status}`);
-      }
-
-      const reader = response.body?.getReader();
-      const decoder = new TextDecoder();
-      let buffer = '';
       let fullResponse = '';
       let commands: any[] = [];
+      let buffer = '';
 
-      if (!reader) {
-        throw new Error('Response body is not readable');
-      }
-
-      while (true) {
-        const { done, value } = await reader.read();
-        if (done) break;
-
-        buffer += decoder.decode(value, { stream: true });
-        const lines = buffer.split('\n\n');
-        buffer = lines.pop() || '';
-
-        for (const line of lines) {
-          if (line.startsWith('data: ')) {
-            try {
-              const data = JSON.parse(line.slice(6));
+      // Handle streaming response
+      await new Promise<void>((resolve, reject) => {
+        xhr.onreadystatechange = () => {
+          if (xhr.readyState === XMLHttpRequest.LOADING || xhr.readyState === XMLHttpRequest.DONE) {
+            // Get new data since last read
+            const newData = xhr.responseText.substring(buffer.length);
+            if (newData) {
+              buffer += newData;
               
-              if (data.type === 'chunk') {
-                fullResponse += data.content;
-                // Update the assistant message with streaming content
-                setMessages(prev => prev.map(msg => 
-                  msg.id === assistantMessageId 
-                    ? { ...msg, content: fullResponse }
-                    : msg
-                ));
-                // Auto-scroll to bottom
-                setTimeout(() => {
-                  scrollViewRef.current?.scrollToEnd({ animated: true });
-                }, 50);
-              } else if (data.type === 'complete') {
-                fullResponse = data.response || fullResponse;
-                commands = data.commands || [];
-                
-                // Final update
-                setMessages(prev => prev.map(msg => 
-                  msg.id === assistantMessageId 
-                    ? { ...msg, content: fullResponse }
-                    : msg
-                ));
-              } else if (data.type === 'error') {
-                throw new Error(data.message);
+              // Parse SSE format (data: {...}\n\n)
+              const lines = buffer.split('\n\n');
+              buffer = lines.pop() || '';
+
+              for (const line of lines) {
+                if (line.startsWith('data: ')) {
+                  try {
+                    const data = JSON.parse(line.slice(6));
+                    
+                    if (data.type === 'chunk') {
+                      fullResponse += data.content;
+                      // Update the assistant message with streaming content
+                      setMessages(prev => prev.map(msg => 
+                        msg.id === assistantMessageId 
+                          ? { ...msg, content: fullResponse }
+                          : msg
+                      ));
+                      // Auto-scroll to bottom
+                      setTimeout(() => {
+                        scrollViewRef.current?.scrollToEnd({ animated: true });
+                      }, 50);
+                    } else if (data.type === 'complete') {
+                      fullResponse = data.response || fullResponse;
+                      commands = data.commands || [];
+                      
+                      // Final update
+                      setMessages(prev => prev.map(msg => 
+                        msg.id === assistantMessageId 
+                          ? { ...msg, content: fullResponse }
+                          : msg
+                      ));
+                    } else if (data.type === 'error') {
+                      throw new Error(data.message);
+                    }
+                  } catch (parseError) {
+                    console.error('Error parsing SSE data:', parseError);
+                  }
+                }
               }
-            } catch (parseError) {
-              console.error('Error parsing SSE data:', parseError);
             }
           }
-        }
-      }
+
+          if (xhr.readyState === XMLHttpRequest.DONE) {
+            if (xhr.status >= 200 && xhr.status < 300) {
+              // Process any remaining buffer
+              if (buffer) {
+                const lines = buffer.split('\n\n');
+                for (const line of lines) {
+                  if (line.startsWith('data: ')) {
+                    try {
+                      const data = JSON.parse(line.slice(6));
+                      if (data.type === 'complete') {
+                        fullResponse = data.response || fullResponse;
+                        commands = data.commands || [];
+                        setMessages(prev => prev.map(msg => 
+                          msg.id === assistantMessageId 
+                            ? { ...msg, content: fullResponse }
+                            : msg
+                        ));
+                      }
+                    } catch (parseError) {
+                      console.error('Error parsing final SSE data:', parseError);
+                    }
+                  }
+                }
+              }
+              resolve();
+            } else {
+              const errorText = xhr.responseText || 'No error details';
+              console.error('[Master AI] Request failed:', xhr.status, errorText);
+              reject(new Error(`HTTP error! status: ${xhr.status} - ${errorText}`));
+            }
+          }
+        };
+
+        xhr.onerror = () => {
+          reject(new Error('Network error'));
+        };
+
+        xhr.send(JSON.stringify(requestBody));
+      });
 
       // Execute agent commands if any (with streaming)
       if (commands && commands.length > 0) {
@@ -269,66 +328,74 @@ export default function MasterAIChat() {
             };
             setMessages(prev => [...prev, commandMessage]);
 
-            // Stream command execution
-            const commandResponse = await fetch(`${baseURL}/master-ai/execute-command/stream`, {
-              method: 'POST',
-              headers: {
-                'Content-Type': 'application/json',
-                'x-api-key': apiKey,
-              },
-              body: JSON.stringify({
-                agentId: command.agentId,
-                task: command.task,
-              }),
-            });
-
-            if (!commandResponse.ok) {
-              throw new Error(`HTTP error! status: ${commandResponse.status}`);
-            }
-
-            const commandReader = commandResponse.body?.getReader();
-            if (!commandReader) continue;
+            // Stream command execution using XMLHttpRequest
+            const commandXhr = new XMLHttpRequest();
+            commandXhr.open('POST', `${baseURL}/api/master-ai/execute-command/stream`, true);
+            commandXhr.setRequestHeader('Content-Type', 'application/json');
+            commandXhr.setRequestHeader('x-api-key', apiKey);
+            commandXhr.responseType = 'text';
 
             let commandBuffer = '';
             let commandResult = '';
 
-            while (true) {
-              const { done, value } = await commandReader.read();
-              if (done) break;
+            await new Promise<void>((resolve, reject) => {
+              commandXhr.onreadystatechange = () => {
+                if (commandXhr.readyState === XMLHttpRequest.LOADING || commandXhr.readyState === XMLHttpRequest.DONE) {
+                  const newData = commandXhr.responseText.substring(commandBuffer.length);
+                  if (newData) {
+                    commandBuffer += newData;
+                    const commandLines = commandBuffer.split('\n\n');
+                    commandBuffer = commandLines.pop() || '';
 
-              commandBuffer += decoder.decode(value, { stream: true });
-              const lines = commandBuffer.split('\n\n');
-              commandBuffer = lines.pop() || '';
-
-              for (const line of lines) {
-                if (line.startsWith('data: ')) {
-                  try {
-                    const data = JSON.parse(line.slice(6));
-                    
-                    if (data.type === 'chunk') {
-                      commandResult += data.content;
-                      setMessages(prev => prev.map(msg => 
-                        msg.id === commandMessageId 
-                          ? { ...msg, content: `[${command.agentId}]: ${commandResult}` }
-                          : msg
-                      ));
-                      setTimeout(() => {
-                        scrollViewRef.current?.scrollToEnd({ animated: true });
-                      }, 50);
-                    } else if (data.type === 'complete') {
-                      commandResult = data.result || commandResult;
-                      setMessages(prev => prev.map(msg => 
-                        msg.id === commandMessageId 
-                          ? { ...msg, content: `[${command.agentId}]: ${commandResult}` }
-                          : msg
-                      ));
+                    for (const commandLine of commandLines) {
+                      if (commandLine.startsWith('data: ')) {
+                        try {
+                          const commandData = JSON.parse(commandLine.slice(6));
+                          if (commandData.type === 'chunk') {
+                            commandResult += commandData.content;
+                            setMessages(prev => prev.map(msg => 
+                              msg.id === commandMessageId 
+                                ? { ...msg, content: `[${command.agentId}]: ${commandResult}` }
+                                : msg
+                            ));
+                            setTimeout(() => {
+                              scrollViewRef.current?.scrollToEnd({ animated: true });
+                            }, 50);
+                          } else if (commandData.type === 'complete') {
+                            commandResult = commandData.result || commandResult;
+                            setMessages(prev => prev.map(msg => 
+                              msg.id === commandMessageId 
+                                ? { ...msg, content: `[${command.agentId}]: ${commandResult}` }
+                                : msg
+                            ));
+                          }
+                        } catch (parseError) {
+                          console.error('Error parsing command SSE data:', parseError);
+                        }
+                      }
                     }
-                  } catch (parseError) {
-                    console.error('Error parsing command SSE data:', parseError);
                   }
                 }
-              }
-            }
+
+                if (commandXhr.readyState === XMLHttpRequest.DONE) {
+                  if (commandXhr.status >= 200 && commandXhr.status < 300) {
+                    resolve();
+                  } else {
+                    reject(new Error(`Command failed: ${commandXhr.status}`));
+                  }
+                }
+              };
+
+              commandXhr.onerror = () => {
+                reject(new Error('Command network error'));
+              };
+
+              commandXhr.send(JSON.stringify({
+                agentId: command.agentId,
+                task: command.task,
+                context: command.context,
+              }));
+            });
           } catch (error) {
             console.error('Error executing agent command:', error);
             setMessages(prev => prev.map(msg => 

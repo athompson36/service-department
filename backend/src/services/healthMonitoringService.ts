@@ -4,7 +4,7 @@
  * Comprehensive health monitoring for all endpoints and database
  */
 
-import prisma from '../lib/prisma';
+import prisma, { getPoolStats } from '../lib/prisma';
 import { performance } from 'perf_hooks';
 
 export interface EndpointHealth {
@@ -26,6 +26,13 @@ export interface DatabaseHealth {
   queryTime: number;
   lastChecked: Date;
   error?: string;
+  poolStats?: {
+    total: number;
+    idle: number;
+    waiting: number;
+    active: number;
+    usagePercentage: number;
+  };
 }
 
 export interface SystemHealth {
@@ -181,12 +188,23 @@ export async function checkDatabaseHealth(forceRefresh = false): Promise<Databas
       status = 'down';
     }
 
+    // Get connection pool statistics
+    const poolStats = getPoolStats();
+    
+    // Check if pool is near exhaustion (>80% usage)
+    if (poolStats.usagePercentage > 80) {
+      if (status === 'healthy') {
+        status = 'degraded';
+      }
+    }
+
     const result: DatabaseHealth = {
       status,
       responseTime: queryTime,
       connectionCount: connections,
       queryTime,
       lastChecked: new Date(),
+      poolStats,
     };
 
     // Cache the result
@@ -197,6 +215,14 @@ export async function checkDatabaseHealth(forceRefresh = false): Promise<Databas
 
     return result;
   } catch (error: any) {
+    // Try to get pool stats even on error
+    let poolStats;
+    try {
+      poolStats = getPoolStats();
+    } catch {
+      poolStats = undefined;
+    }
+
     const result: DatabaseHealth = {
       status: 'down',
       responseTime: performance.now() - startTime,
@@ -204,9 +230,10 @@ export async function checkDatabaseHealth(forceRefresh = false): Promise<Databas
       queryTime: performance.now() - startTime,
       lastChecked: new Date(),
       error: error.message,
+      poolStats,
     };
 
-    // Cache error result too (shorter TTL)
+    // Cache error result (shorter TTL for errors)
     databaseHealthCache = {
       data: result,
       timestamp: Date.now(),
@@ -242,10 +269,17 @@ export function getEndpointHealth(): EndpointHealth[] {
       : 0;
 
     let status: 'healthy' | 'degraded' | 'down' = 'healthy';
+    // More lenient thresholds - auth errors (401/403) shouldn't mark endpoint as down
+    // Only mark as down if there are actual server errors (5xx) or very high error rate
+    
     if (successRate < 95 || avgResponseTime > 1000) {
       status = 'degraded';
     }
-    if (successRate < 80 || avgResponseTime > 5000) {
+    // Only mark as down if:
+    // - Success rate < 70% (more lenient than 80%)
+    // - OR response time > 5000ms
+    // - AND we have enough requests to be statistically significant (at least 5 requests)
+    if (metrics.requests >= 5 && (successRate < 70 || avgResponseTime > 5000)) {
       status = 'down';
     }
 
@@ -301,9 +335,15 @@ export async function getSystemHealth(forceRefresh = false): Promise<SystemHealt
     const degradedEndpoints = endpoints.filter(e => e.status === 'degraded').length;
     const downEndpoints = endpoints.filter(e => e.status === 'down').length;
 
-    if (downEndpoints > 0) {
+    // More lenient: only mark system as down if >30% of endpoints are down
+    // or if critical endpoints (database, health) are down
+    const criticalDown = endpoints.some(e => 
+      e.path.includes('/health') && e.status === 'down'
+    );
+    
+    if (criticalDown || (downEndpoints > endpoints.length * 0.3)) {
       overall = 'down';
-    } else if (degradedEndpoints > endpoints.length * 0.2) {
+    } else if (degradedEndpoints > endpoints.length * 0.3) {
       overall = 'degraded';
     }
   }
@@ -338,31 +378,15 @@ export async function getSystemHealth(forceRefresh = false): Promise<SystemHealt
  */
 export function getEndpointMetrics(path: string, method: string): any {
   const key = `${method}:${path}`;
-  return endpointMetrics.get(key) || null;
+  return endpointMetrics.get(key);
 }
 
 /**
- * Clear old metrics
+ * Clear all metrics (useful for testing or reset)
  */
-export function clearOldMetrics(): void {
-  const now = new Date();
-  endpointMetrics.forEach((metrics, key) => {
-    if (now.getTime() - metrics.lastChecked.getTime() > MAX_METRICS_AGE) {
-      endpointMetrics.delete(key);
-    }
-  });
+export function clearMetrics(): void {
+  endpointMetrics.clear();
+  endpointUpdateThrottle.clear();
+  databaseHealthCache = null;
+  systemHealthCache = null;
 }
-
-// Clean up old metrics every hour
-setInterval(clearOldMetrics, 60 * 60 * 1000);
-
-// Clean up throttle map periodically
-setInterval(() => {
-  const now = Date.now();
-  endpointUpdateThrottle.forEach((timestamp, key) => {
-    if (now - timestamp > 60000) { // Remove entries older than 1 minute
-      endpointUpdateThrottle.delete(key);
-    }
-  });
-}, 5 * 60 * 1000); // Every 5 minutes
-

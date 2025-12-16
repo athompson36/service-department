@@ -3,6 +3,7 @@ import multer from "multer";
 import {
   transcribeAudio,
   transcribeAudioFromBase64,
+  transcribeText,
   isVoiceTranscriptionConfigured,
 } from "../services/voiceTranscriptionService";
 import {
@@ -75,8 +76,47 @@ transcriptionRouter.post("/audio", upload.single("audio"), async (req: Request, 
 });
 
 /**
+ * POST /api/transcription/text
+ * Verify and improve text transcription from Apple Speech Recognition using ChatGPT
+ * This is the new primary method for iOS devices
+ */
+transcriptionRouter.post("/text", async (req: Request, res: Response) => {
+  try {
+    const { text, language, context, verify } = req.body;
+
+    if (!text || typeof text !== 'string') {
+      return res.status(400).json({
+        error: {
+          code: "VALIDATION_ERROR",
+          message: "text is required and must be a string",
+        },
+      });
+    }
+
+    const result = await transcribeText(text, {
+      language,
+      context,
+      verify: verify !== false, // Default to true
+    });
+
+    res.json({
+      data: result,
+      message: "Text transcription verified and improved successfully",
+    });
+  } catch (error: any) {
+    console.error("Error processing text transcription:", error);
+    res.status(500).json({
+      error: {
+        code: "INTERNAL_ERROR",
+        message: error.message || "Failed to process text transcription",
+      },
+    });
+  }
+});
+
+/**
  * POST /api/transcription/audio/base64
- * Transcribe audio from base64 data
+ * Transcribe audio from base64 data (fallback for non-Apple devices)
  */
 transcriptionRouter.post("/audio/base64", async (req: Request, res: Response) => {
   try {

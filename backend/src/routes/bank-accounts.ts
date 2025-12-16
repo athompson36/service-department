@@ -11,8 +11,12 @@ import {
   unmatchTransaction,
   batchMatchTransactions,
 } from "../services/bankMatchingService";
+import { authenticateApiKey } from "../middleware/auth";
 
 export const bankAccountsRouter = Router();
+
+// Apply authentication to all bank account routes (sensitive financial data)
+bankAccountsRouter.use(authenticateApiKey);
 
 /**
  * POST /api/bank-accounts/link-token

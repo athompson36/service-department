@@ -161,3 +161,7 @@ The AI Agents system is **fully operational** in Docker. All components are in p
 
 All endpoints require authentication via API key in the `Authorization: Bearer` header.
 
+
+
+
+

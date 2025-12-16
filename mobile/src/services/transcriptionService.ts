@@ -147,6 +147,31 @@ export const transcriptionService = {
   },
 
   /**
+   * Transcribe text using Apple Speech Recognition with ChatGPT verification
+   * This is the new primary method for iOS devices
+   */
+  async transcribeText(
+    text: string,
+    options?: {
+      language?: string;
+      context?: string;
+      verify?: boolean;
+    }
+  ): Promise<TranscriptionResult> {
+    const response = await apiClient.post<ApiResponse<TranscriptionResult>>(
+      '/transcription/text',
+      {
+        text,
+        language: options?.language,
+        context: options?.context,
+        verify: options?.verify !== false, // Default to true
+      }
+    );
+
+    return response.data.data;
+  },
+
+  /**
    * Analyze job images for materials and work scope
    */
   async analyzeJobImages(imageUrls: string[]): Promise<{

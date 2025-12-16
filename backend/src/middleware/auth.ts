@@ -335,33 +335,33 @@ export async function authenticateApiKey(
       rateLimit: matchedKey.rateLimit,
     };
 
-    // If API key is linked to a user, attach user info
-    if (matchedKey.userId) {
-      try {
-        const user = await prisma.user.findUnique({
-          where: { id: matchedKey.userId },
-          select: {
-            id: true,
-            email: true,
-            name: true,
-            role: true,
-            isActive: true,
-          },
-        });
+    // Look up user by API key ID (user has apiKeyId, not the other way around)
+    try {
+      const user = await prisma.user.findFirst({
+        where: { apiKeyId: matchedKey.id },
+        select: {
+          id: true,
+          email: true,
+          name: true,
+          role: true,
+          isActive: true,
+        },
+      });
 
-        if (user && user.isActive) {
-          req.user = {
-            id: user.id,
-            email: user.email,
-            name: user.name,
-            role: user.role as 'admin' | 'staff',
-          };
-        }
-      } catch (userError: any) {
-        // Log error but don't fail authentication
-        console.error('[AUTH] User lookup error:', userError.message);
-        // API key is still valid, continue without user info
+      if (user && user.isActive) {
+        req.user = {
+          id: user.id,
+          email: user.email,
+          name: user.name,
+          role: user.role as 'admin' | 'staff',
+        };
+        // Also update apiKey.userId for backwards compatibility
+        req.apiKey.userId = user.id;
       }
+    } catch (userError: any) {
+      // Log error but don't fail authentication
+      console.error('[AUTH] User lookup error:', userError.message);
+      // API key is still valid, continue without user info
     }
 
     // Log successful authentication (only in development)
@@ -448,31 +448,31 @@ export async function optionalAuthenticateApiKey(
         rateLimit: matchedKey.rateLimit,
       };
 
-      // Load user if linked
-      if (matchedKey.userId) {
-        try {
-          const user = await prisma.user.findUnique({
-            where: { id: matchedKey.userId },
-            select: {
-              id: true,
-              email: true,
-              name: true,
-              role: true,
-              isActive: true,
-            },
-          });
+      // Look up user by API key ID (user has apiKeyId, not the other way around)
+      try {
+        const user = await prisma.user.findFirst({
+          where: { apiKeyId: matchedKey.id },
+          select: {
+            id: true,
+            email: true,
+            name: true,
+            role: true,
+            isActive: true,
+          },
+        });
 
-          if (user && user.isActive) {
-            req.user = {
-              id: user.id,
-              email: user.email,
-              name: user.name,
-              role: user.role as 'admin' | 'staff',
-            };
-          }
-        } catch (userError: any) {
-          // Continue without user info
+        if (user && user.isActive) {
+          req.user = {
+            id: user.id,
+            email: user.email,
+            name: user.name,
+            role: user.role as 'admin' | 'staff',
+          };
+          // Also update apiKey.userId for backwards compatibility
+          req.apiKey.userId = user.id;
         }
+      } catch (userError: any) {
+        // Continue without user info
       }
     }
 

@@ -11,7 +11,7 @@ export const aiLayoutService = {
    */
   async suggestLayout(preferences = {}) {
     try {
-      const response = await apiService.testAgent('email-ai', {
+      const response = await apiService.testAgent('master-ai', {
         messages: [
           {
             role: 'system',
@@ -53,7 +53,7 @@ export const aiLayoutService = {
    */
   async createWidgetFromDescription(description) {
     try {
-      const response = await apiService.testAgent('email-ai', {
+      const response = await apiService.testAgent('master-ai', {
         messages: [
           {
             role: 'system',
@@ -88,7 +88,7 @@ export const aiLayoutService = {
    */
   async optimizeLayout(currentLayout) {
     try {
-      const response = await apiService.testAgent('email-ai', {
+      const response = await apiService.testAgent('master-ai', {
         messages: [
           {
             role: 'system',

@@ -12,9 +12,62 @@ import {
   ActivityIndicator,
   Alert,
   TextInput,
+  Platform,
 } from 'react-native';
 import { Audio } from 'expo-av';
 import { transcriptionService, TranscriptionResult } from '../services/transcriptionService';
+
+// Conditionally import Voice - only available in development builds, not Expo Go
+// Use lazy loading to avoid crashes in Expo Go
+let Voice: any = null;
+let voiceModuleChecked = false;
+
+// Check if we're in Expo Go (where native modules don't work)
+const isExpoGo = (): boolean => {
+  try {
+    // Expo Go has Constants.expoConfig, development builds don't
+    const Constants = require('expo-constants');
+    // In Expo Go, Constants.executionEnvironment === 'storeClient'
+    // In development builds, it's 'standalone' or 'bare'
+    return Constants.executionEnvironment === 'storeClient';
+  } catch {
+    // If we can't determine, assume we're not in Expo Go
+    return false;
+  }
+};
+
+const getVoiceModule = (): any => {
+  if (voiceModuleChecked) {
+    return Voice;
+  }
+  
+  voiceModuleChecked = true;
+  
+  // Don't try to load in Expo Go - native modules won't work there
+  if (isExpoGo()) {
+    console.log('[VoiceRecording] Running in Expo Go - Voice module not available. Using server transcription.');
+    Voice = null;
+    return Voice;
+  }
+  
+  // Try to require the module - only in development builds
+  try {
+    const VoiceModule = require('@react-native-voice/voice');
+    Voice = VoiceModule.default || VoiceModule;
+    
+    // Verify it has the methods we need
+    if (Voice && typeof Voice.start === 'function' && typeof Voice.stop === 'function') {
+      console.log('[VoiceRecording] @react-native-voice/voice loaded successfully');
+      return Voice;
+    }
+  } catch (error: any) {
+    // Module not available - fall back to server transcription
+    console.log('[VoiceRecording] @react-native-voice/voice not available. Using server transcription.');
+    Voice = null;
+  }
+  
+  return Voice;
+};
 
 export interface VoiceRecordingProps {
   onTranscriptionComplete?: (transcription: string) => void;
@@ -37,17 +90,96 @@ export default function VoiceRecording({
   const [transcription, setTranscription] = useState<string>(initialTranscription);
   const [recordingDuration, setRecordingDuration] = useState(0);
   const [hasPermission, setHasPermission] = useState<boolean | null>(null);
+  const [hasSpeechPermission, setHasSpeechPermission] = useState<boolean | null>(null);
   const durationInterval = useRef<NodeJS.Timeout | null>(null);
+  const voiceRecognitionActive = useRef<boolean>(false);
+  const isRecordingRef = useRef<boolean>(false);
 
   useEffect(() => {
     requestPermissions();
+    // Only setup voice recognition if Voice module is available
+    // This prevents crashes in Expo Go
+    try {
+      setupVoiceRecognition();
+    } catch (error: any) {
+      console.log('[VoiceRecording] Voice recognition setup skipped (not available in Expo Go)');
+    }
     return () => {
       if (durationInterval.current) {
         clearInterval(durationInterval.current);
       }
       stopRecording();
+      cleanupVoiceRecognition();
     };
   }, []);
+
+  const setupVoiceRecognition = () => {
+    const VoiceModule = getVoiceModule();
+    if (Platform.OS === 'ios' && VoiceModule) {
+      VoiceModule.onSpeechStart = () => {
+        console.log('[VoiceRecording] Speech recognition started');
+      };
+      
+      VoiceModule.onSpeechEnd = () => {
+        console.log('[VoiceRecording] Speech recognition ended');
+        voiceRecognitionActive.current = false;
+      };
+      
+      VoiceModule.onSpeechError = async (e: any) => {
+        console.warn('[VoiceRecording] Speech recognition error:', e);
+        voiceRecognitionActive.current = false;
+      };
+      
+      VoiceModule.onSpeechResults = async (e: any) => {
+        if (e.value && e.value.length > 0) {
+          const appleTranscription = e.value[0];
+          console.log('[VoiceRecording] Apple transcription received:', appleTranscription);
+          
+          // Only process if we're not currently recording (i.e., after stop)
+          if (!isRecordingRef.current && voiceRecognitionActive.current) {
+            voiceRecognitionActive.current = false;
+            setIsTranscribing(true);
+            
+            // Verify with ChatGPT
+            try {
+              const result = await transcriptionService.transcribeText(appleTranscription);
+              const verifiedText = result.text || appleTranscription;
+              
+              setTranscription(prev => {
+                const newText = prev ? `${prev}\n${verifiedText}` : verifiedText;
+                if (onTranscriptionComplete) {
+                  onTranscriptionComplete(newText);
+                }
+                return newText;
+              });
+            } catch (error: any) {
+              console.error('[VoiceRecording] ChatGPT verification error:', error);
+              // Use Apple transcription as-is if verification fails
+              setTranscription(prev => {
+                const newText = prev ? `${prev}\n${appleTranscription}` : appleTranscription;
+                if (onTranscriptionComplete) {
+                  onTranscriptionComplete(newText);
+                }
+                return newText;
+              });
+            } finally {
+              setIsTranscribing(false);
+              setRecordingDuration(0);
+            }
+          }
+        }
+      };
+    }
+  };
+
+  const cleanupVoiceRecognition = () => {
+    const VoiceModule = getVoiceModule();
+    if (Platform.OS === 'ios' && VoiceModule && voiceRecognitionActive.current) {
+      VoiceModule.stop().catch(() => {});
+      VoiceModule.cancel().catch(() => {});
+      voiceRecognitionActive.current = false;
+    }
+  };
 
   useEffect(() => {
     setTranscription(initialTranscription);
@@ -61,17 +193,39 @@ export default function VoiceRecording({
 
   const requestPermissions = async () => {
     try {
-      const { status } = await Audio.requestPermissionsAsync();
-      setHasPermission(status === 'granted');
-      if (status !== 'granted') {
+      // Request microphone permission
+      const { status: audioStatus } = await Audio.requestPermissionsAsync();
+      setHasPermission(audioStatus === 'granted');
+      
+      // Request speech recognition permission (iOS only, if Voice is available)
+      const VoiceModule = getVoiceModule();
+      if (Platform.OS === 'ios' && VoiceModule) {
+        try {
+          const speechStatus = await VoiceModule.requestSpeechRecognitionAuthorization();
+          setHasSpeechPermission(speechStatus === 'authorized');
+          
+          if (speechStatus !== 'authorized') {
+            console.warn('[VoiceRecording] Speech recognition permission not granted:', speechStatus);
+          }
+        } catch (speechError: any) {
+          console.error('[VoiceRecording] Error requesting speech permission:', speechError);
+          setHasSpeechPermission(false);
+        }
+      } else {
+        // Android doesn't need separate speech permission, or Voice not available
+        setHasSpeechPermission(Platform.OS !== 'ios' || !VoiceModule);
+      }
+      
+      if (audioStatus !== 'granted') {
         Alert.alert(
           'Permission Required',
           'Microphone permission is required to record voice notes.'
         );
       }
     } catch (error) {
-      console.error('Error requesting audio permissions:', error);
+      console.error('Error requesting permissions:', error);
       setHasPermission(false);
+      setHasSpeechPermission(false);
     }
   };
 
@@ -95,7 +249,21 @@ export default function VoiceRecording({
 
       setRecording(newRecording);
       setIsRecording(true);
+      isRecordingRef.current = true;
       setRecordingDuration(0);
+
+      // Start Apple Speech Recognition on iOS (if Voice is available)
+      const VoiceModule = getVoiceModule();
+      if (Platform.OS === 'ios' && VoiceModule && hasSpeechPermission) {
+        try {
+          await VoiceModule.start('en-US');
+          voiceRecognitionActive.current = true;
+          console.log('[VoiceRecording] Started Apple Speech Recognition');
+        } catch (voiceError: any) {
+          console.warn('[VoiceRecording] Failed to start voice recognition:', voiceError);
+          // Continue with audio recording even if voice recognition fails
+        }
+      }
 
       // Start duration timer
       durationInterval.current = setInterval(() => {
@@ -112,6 +280,7 @@ export default function VoiceRecording({
 
     try {
       setIsRecording(false);
+      isRecordingRef.current = false;
       if (durationInterval.current) {
         clearInterval(durationInterval.current);
         durationInterval.current = null;
@@ -125,51 +294,75 @@ export default function VoiceRecording({
       const uri = recording.getURI();
       setRecording(null);
 
-      if (uri) {
+      // Stop Apple Speech Recognition if active (and Voice is available)
+      let usingVoiceRecognition = false;
+      const VoiceModule = getVoiceModule();
+      if (Platform.OS === 'ios' && VoiceModule && voiceRecognitionActive.current && uri) {
+        try {
+          await VoiceModule.stop();
+          console.log('[VoiceRecording] Stopped Apple Speech Recognition, waiting for results...');
+          // VoiceModule.onSpeechResults will handle the transcription
+          setIsTranscribing(true);
+          usingVoiceRecognition = true;
+          
+          // Store uri in a variable accessible to the timeout
+          const audioUri = uri;
+          
+          // Set a timeout in case Voice doesn't call onSpeechResults
+          setTimeout(() => {
+            if (voiceRecognitionActive.current) {
+              console.warn('[VoiceRecording] Voice recognition timeout, falling back to server transcription');
+              voiceRecognitionActive.current = false;
+              transcribeAudio(audioUri);
+            }
+          }, 5000); // 5 second timeout
+        } catch (voiceError: any) {
+          console.warn('[VoiceRecording] Error stopping voice recognition:', voiceError);
+          voiceRecognitionActive.current = false;
+          // Fall through to server transcription
+        }
+      }
+
+      // Only use server transcription if voice recognition didn't work or isn't available
+      if (!usingVoiceRecognition && uri) {
         await transcribeAudio(uri);
       }
     } catch (error: any) {
       console.error('Failed to stop recording:', error);
       Alert.alert('Error', 'Failed to stop recording.');
+      setIsTranscribing(false);
     }
   };
 
   const transcribeAudio = async (audioUri: string) => {
+    // This function is called as a fallback if Voice recognition didn't provide results
     setIsTranscribing(true);
     try {
-      const result = await transcriptionService.transcribeAudio(audioUri, {
-        responseFormat: 'verbose_json',
-      });
-
-      const transcribedText = result.text || '';
-      setTranscription(prev => {
-        const newText = prev ? `${prev}\n${transcribedText}` : transcribedText;
-        if (onTranscriptionComplete) {
-          onTranscriptionComplete(newText);
-        }
-        return newText;
-      });
+      await transcribeAudioOnServer(audioUri);
     } catch (error: any) {
       console.error('Transcription error:', error);
       const errorMessage = error.response?.data?.error?.message || error.message || 'Failed to transcribe audio. Please try again.';
-      
-      // Check if it's a configuration error
-      if (errorMessage.includes('not configured') || errorMessage.includes('API key required')) {
-        Alert.alert(
-          'Transcription Not Configured',
-          'Voice transcription requires an OpenAI API key to be configured on the server. Please contact your administrator to set up the voice-transcription agent.',
-          [{ text: 'OK' }]
-        );
-      } else {
-        Alert.alert(
-          'Transcription Error',
-          errorMessage
-        );
-      }
+      Alert.alert('Transcription Error', errorMessage);
     } finally {
       setIsTranscribing(false);
       setRecordingDuration(0);
     }
+  };
+
+  const transcribeAudioOnServer = async (audioUri: string) => {
+    // Use server-based transcription (Whisper fallback)
+    const result = await transcriptionService.transcribeAudio(audioUri, {
+      responseFormat: 'verbose_json',
+    });
+
+    const transcribedText = result.text || '';
+    setTranscription(prev => {
+      const newText = prev ? `${prev}\n${transcribedText}` : transcribedText;
+      if (onTranscriptionComplete) {
+        onTranscriptionComplete(newText);
+      }
+      return newText;
+    });
   };
 
   const formatDuration = (seconds: number): string => {

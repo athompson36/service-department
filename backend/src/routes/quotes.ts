@@ -1,7 +1,7 @@
 import { Router, Request, Response } from "express";
 import prisma from "../lib/prisma";
 import { requireAdmin } from "../middleware/authorization";
-import { AuthenticatedRequest } from "../middleware/auth";
+import { authenticateApiKey, AuthenticatedRequest } from "../middleware/auth";
 import { generateQuoteWithAI, calculateQuote, generateQuoteNumber } from "../services/quoteService";
 import { QuoteConfig } from "../services/quoteService";
 import { generateQuoteDocument } from "../services/documentService";
@@ -237,7 +237,7 @@ quotesRouter.post("/jobs/:id/generate-quote", async (req: Request, res: Response
  * Approve a quote (moves it to approved status)
  * Requires admin role
  */
-quotesRouter.post("/:id/approve", requireAdmin, async (req: AuthenticatedRequest, res: Response) => {
+quotesRouter.post("/:id/approve", authenticateApiKey, requireAdmin, async (req: AuthenticatedRequest, res: Response) => {
   try {
     const { id } = req.params;
 
@@ -412,7 +412,7 @@ quotesRouter.post("/:id/accept", async (req: Request, res: Response) => {
  * POST /api/quotes/:id/reject
  * Mark quote as rejected by customer
  */
-quotesRouter.post("/:id/reject", async (req: Request, res: Response) => {
+quotesRouter.post("/:id/reject", authenticateApiKey, requireAdmin, async (req: AuthenticatedRequest, res: Response) => {
   try {
     const { id } = req.params;
 

@@ -177,3 +177,7 @@ The macOS admin dashboard is now completely editable and configurable, with full
 - Custom widget scripting
 - Widget marketplace
 
+
+
+
+

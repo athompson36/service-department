@@ -13,27 +13,30 @@ import {
   getEndpointHealth,
   checkDatabaseHealth,
   getEndpointMetrics,
+  clearMetrics,
   SystemHealth,
   EndpointHealth,
 } from '../services/healthMonitoringService';
 
 export const healthRouter = Router();
 
-// Rate limiting for health endpoints
+// Rate limiting for health endpoints (more lenient for monitoring)
 const healthRateLimiter = rateLimit({
   windowMs: 60 * 1000, // 1 minute
-  max: 60, // 60 requests per minute
+  max: 120, // Increased from 60 to 120 requests per minute for health monitoring
   message: 'Too many health check requests, please try again later.',
   standardHeaders: true,
   legacyHeaders: false,
+  skipSuccessfulRequests: false,
 });
 
 const adminHealthRateLimiter = rateLimit({
   windowMs: 60 * 1000, // 1 minute
-  max: 30, // 30 requests per minute for admin endpoints
+  max: 60, // Increased from 30 to 60 requests per minute for admin endpoints
   message: 'Too many health check requests, please try again later.',
   standardHeaders: true,
   legacyHeaders: false,
+  skipSuccessfulRequests: false,
 });
 
 /**
@@ -224,6 +227,31 @@ healthRouter.get('/metrics', adminHealthRateLimiter, authenticateApiKey, require
           .filter(e => e.errorRate > 0)
           .sort((a, b) => b.errorRate - a.errorRate)
           .slice(0, 10),
+      },
+    });
+  } catch (error: any) {
+    res.status(500).json({
+      error: {
+        code: 'HEALTH_CHECK_ERROR',
+        message: error.message,
+      },
+    });
+  }
+});
+
+/**
+ * POST /api/health/reset-metrics
+ * Reset all health metrics (admin only)
+ * Useful for clearing old metrics after code changes
+ */
+healthRouter.post('/reset-metrics', adminHealthRateLimiter, authenticateApiKey, requireAdmin, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    clearMetrics();
+    
+    res.json({
+      data: {
+        message: 'All health metrics have been reset',
+        timestamp: new Date().toISOString(),
       },
     });
   } catch (error: any) {

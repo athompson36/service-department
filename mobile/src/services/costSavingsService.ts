@@ -51,7 +51,9 @@ export async function getMonthlySavingsSummary(): Promise<CostSavingsSummary> {
 export async function getTotalMonthlySavings(): Promise<number> {
   try {
     const response = await apiClient.get('/cost-savings/monthly');
-    return response.data.data.totalMonthly;
+    // Handle both response formats: { success: true, data: { totalMonthly } } or { data: { totalMonthly } }
+    const data = response.data?.data || response.data;
+    return data?.totalMonthly || data?.total || 0;
   } catch (error: any) {
     console.error('Error fetching monthly savings:', error);
     throw new Error(error.response?.data?.error?.message || 'Failed to fetch monthly savings');

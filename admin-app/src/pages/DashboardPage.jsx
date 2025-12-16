@@ -7,6 +7,8 @@ import React, { useState, useEffect } from 'react';
 import { LineChart, Line, BarChart, Bar, PieChart, Pie, Cell, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from 'recharts';
 import EditableWidget from '../components/EditableWidget';
 import WidgetBuilder from '../components/WidgetBuilder';
+import ChartWidget from '../components/ChartWidget';
+import BackendServiceControl from '../components/BackendServiceControl';
 import apiService from '../services/apiService';
 import { dashboardService, widgetTypes, dataSources } from '../services/dashboardService';
 import { aiLayoutService } from '../services/aiLayoutService';
@@ -165,6 +167,14 @@ function DashboardPage({ apiKey }) {
   const handleMoveWidget = (widgetId, newPosition) => {
     const newWidgets = widgets.map(w =>
       w.id === widgetId ? { ...w, position: newPosition } : w
+    );
+    setWidgets(newWidgets);
+    saveConfig({ ...config, widgets: newWidgets });
+  };
+
+  const handleResizeWidget = (widgetId, newSize) => {
+    const newWidgets = widgets.map(w =>
+      w.id === widgetId ? { ...w, size: newSize } : w
     );
     setWidgets(newWidgets);
     saveConfig({ ...config, widgets: newWidgets });
@@ -361,6 +371,23 @@ function DashboardPage({ apiKey }) {
           const value = getWidgetValue(widget);
           const subtitle = getWidgetSubtitle(widget);
 
+          // Render backend service control widget
+          if (widget.type === widgetTypes.BACKEND_SERVICE) {
+            return (
+              <EditableWidget
+                key={widget.id}
+                widget={widget}
+                isEditMode={editMode}
+                onEdit={handleEditWidget}
+                onDelete={handleDeleteWidget}
+                onMove={handleMoveWidget}
+                onResize={handleResizeWidget}
+              >
+                <BackendServiceControl apiKey={apiKey} />
+              </EditableWidget>
+            );
+          }
+
           // Render chart widgets
           if (widget.type === widgetTypes.CHART_PIE || widget.type === widgetTypes.CHART_BAR || widget.type === widgetTypes.CHART_LINE) {
             const chartData = dataCache[widget.dataSource];
@@ -410,6 +437,7 @@ function DashboardPage({ apiKey }) {
                 onEdit={handleEditWidget}
                 onDelete={handleDeleteWidget}
                 onMove={handleMoveWidget}
+                onResize={handleResizeWidget}
               >
                 <div style={{ height: '200px', width: '100%', minHeight: '200px' }}>
                   <ChartWidget

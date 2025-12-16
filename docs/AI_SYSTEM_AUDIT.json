@@ -1,0 +1,141 @@
+{
+  "timestamp": "2025-12-15T23:14:32.913Z",
+  "routeFiles": [
+    "backend/src/routes/ai-agents.ts",
+    "backend/src/routes/cost-savings.ts",
+    "backend/src/routes/master-ai.ts"
+  ],
+  "imports": [
+    {
+      "routerName": "aiAgentsRouter",
+      "from": "./routes/ai-agents"
+    },
+    {
+      "routerName": "masterAIRouter",
+      "from": "./routes/master-ai"
+    },
+    {
+      "routerName": "costSavingsRouter",
+      "from": "./routes/cost-savings"
+    }
+  ],
+  "registrations": [
+    {
+      "type": "v1Router",
+      "mountPath": "/ai-agents",
+      "routerName": "aiAgentsRouter"
+    },
+    {
+      "type": "v1Router",
+      "mountPath": "/master-ai",
+      "routerName": "masterAIRouter"
+    },
+    {
+      "type": "v1Router",
+      "mountPath": "/cost-savings",
+      "routerName": "costSavingsRouter"
+    },
+    {
+      "type": "app",
+      "mountPath": "/api/ai-agents",
+      "routerName": "aiAgentsRouter"
+    },
+    {
+      "type": "app",
+      "mountPath": "/api/master-ai",
+      "routerName": "masterAIRouter"
+    },
+    {
+      "type": "app",
+      "mountPath": "/api/cost-savings",
+      "routerName": "costSavingsRouter"
+    }
+  ],
+  "routes": {
+    "masterAI": [
+      {
+        "router": "masterAIRouter",
+        "method": "GET",
+        "path": "/test",
+        "file": "backend/src/routes/master-ai.ts"
+      },
+      {
+        "router": "masterAIRouter",
+        "method": "GET",
+        "path": "/health",
+        "file": "backend/src/routes/master-ai.ts"
+      },
+      {
+        "router": "masterAIRouter",
+        "method": "POST",
+        "path": "/chat",
+        "file": "backend/src/routes/master-ai.ts"
+      },
+      {
+        "router": "masterAIRouter",
+        "method": "POST",
+        "path": "/chat/stream",
+        "file": "backend/src/routes/master-ai.ts"
+      },
+      {
+        "router": "masterAIRouter",
+        "method": "POST",
+        "path": "/execute-command",
+        "file": "backend/src/routes/master-ai.ts"
+      },
+      {
+        "router": "masterAIRouter",
+        "method": "POST",
+        "path": "/execute-command/stream",
+        "file": "backend/src/routes/master-ai.ts"
+      }
+    ],
+    "costSavings": [
+      {
+        "router": "costSavingsRouter",
+        "method": "GET",
+        "path": "/summary",
+        "file": "backend/src/routes/cost-savings.ts"
+      },
+      {
+        "router": "costSavingsRouter",
+        "method": "GET",
+        "path": "/monthly",
+        "file": "backend/src/routes/cost-savings.ts"
+      },
+      {
+        "router": "costSavingsRouter",
+        "method": "GET",
+        "path": "/",
+        "file": "backend/src/routes/cost-savings.ts"
+      },
+      {
+        "router": "costSavingsRouter",
+        "method": "POST",
+        "path": "/",
+        "file": "backend/src/routes/cost-savings.ts"
+      },
+      {
+        "router": "costSavingsRouter",
+        "method": "PUT",
+        "path": "/:id",
+        "file": "backend/src/routes/cost-savings.ts"
+      },
+      {
+        "router": "costSavingsRouter",
+        "method": "DELETE",
+        "path": "/:id",
+        "file": "backend/src/routes/cost-savings.ts"
+      },
+      {
+        "router": "costSavingsRouter",
+        "method": "POST",
+        "path": "/initialize",
+        "file": "backend/src/routes/cost-savings.ts"
+      }
+    ]
+  },
+  "issues": [
+    "WARNING: schedulingRouter mounted at /api might intercept /api/master-ai requests"
+  ]
+}

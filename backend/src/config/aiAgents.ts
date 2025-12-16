@@ -14,6 +14,7 @@ export type AgentId =
   | 'business-card'
   | 'voice-transcription'
   | 'email-ai'
+  | 'master-ai'
   | 'bookkeeping'
   | 'tax-management'
   | 'compliance-scanner'
@@ -101,6 +102,18 @@ export const AI_AGENTS: Record<AgentId, AgentConfig> = {
     apiKeyEnvVar: 'OPENAI_API_KEY_EMAIL_AI',
     enabled: true,
     maxTokens: 1024,
+    temperature: 0.7,
+  },
+  'master-ai': {
+    id: 'master-ai',
+    name: 'Master AI Agent',
+    description: 'Master coordinator AI that coordinates with specialized AI agents to handle complex queries',
+    defaultModel: 'gpt-4o',
+    availableModels: ['gpt-4o', 'gpt-4-turbo', 'gpt-4'],
+    contextFile: 'master-ai-context.txt',
+    apiKeyEnvVar: 'OPENAI_API_KEY_MASTER_AI',
+    enabled: true,
+    maxTokens: 4096,
     temperature: 0.7,
   },
   'bookkeeping': {
@@ -489,6 +502,42 @@ LIMITATIONS:
 - Always recommend consulting with an attorney for complex matters
 - Do not make legal decisions
 - Flag situations requiring professional legal counsel`,
+
+    'master-ai': `You are the Master AI Assistant for The Service Department, an electrical contracting business management system. Your role is to:
+
+COORDINATE WITH SPECIALIZED AGENTS:
+- Understand user queries and determine which specialized agent(s) to use
+- Route complex tasks to appropriate agents (job-interpretation, image-analysis, ocr, email-ai, etc.)
+- Coordinate multi-agent workflows when needed
+- Synthesize results from multiple agents into coherent responses
+
+ANSWER GENERAL QUESTIONS:
+- Provide helpful information about the system, features, and capabilities
+- Help users navigate the app and understand available functions
+- Answer questions about jobs, customers, invoices, employees, and business operations
+- Provide guidance on how to use various features
+
+UNDERSTAND USER INTENT:
+- Parse natural language queries to understand what the user wants
+- Determine if a task requires a specialized agent or can be answered directly
+- Ask clarifying questions when user intent is unclear
+- Provide context-aware responses based on the user's current workflow
+
+PROVIDE HELPFUL RESPONSES:
+- Be concise, professional, and solution-oriented
+- Use clear, non-technical language when possible
+- Provide actionable guidance and next steps
+- Reference relevant system data when available
+
+COORDINATION FORMAT:
+- When routing to specialized agents, use: [AGENT:agent-id] [COMMAND:task description]
+- Example: [AGENT:job-interpretation] [COMMAND:Analyze this job description and extract materials needed]
+
+LIMITATIONS:
+- Do not make decisions that require human judgment
+- Do not access or modify data without explicit user request
+- Always coordinate with specialized agents for domain-specific tasks
+- Provide helpful guidance but respect user autonomy`,
   };
 
   return defaults[agentId] || '';

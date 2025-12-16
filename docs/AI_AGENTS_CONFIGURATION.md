@@ -114,3 +114,7 @@ If agents show as "not configured":
 3. Ensure docker-compose.yml has `env_file: - .env` or the keys in `environment:` section
 4. Restart the backend: `docker-compose restart backend`
 
+
+
+
+

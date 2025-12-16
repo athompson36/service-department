@@ -18,3 +18,7 @@ LIMITATIONS:
 - Note background noise or unclear segments
 - Preserve speaker's original words and phrasing
 
+
+
+
+

@@ -41,6 +41,7 @@ import { complianceScannerRouter } from "./routes/compliance-scanner";
 import { legalAidRouter } from "./routes/legal-aid";
 import { receiptsRouter } from "./routes/receipts";
 import { costSavingsRouter } from "./routes/cost-savings";
+import { serviceControlRouter } from "./routes/service-control";
 
 dotenv.config();
 
@@ -58,10 +59,7 @@ app.use(healthMonitoringMiddleware);
 app.use(mobileOptimization);
 app.use(optimizeResponse);
 
-// Apply default rate limiting globally
-app.use(defaultRateLimiter);
-
-// Health check endpoint (no auth required)
+// Health check endpoint (no auth required) - BEFORE rate limiting
 app.get("/", (_req, res) => {
   res.json({
     status: "ok",
@@ -69,6 +67,9 @@ app.get("/", (_req, res) => {
     version: "1.0.0",
   });
 });
+
+// Apply default rate limiting globally (after root endpoint)
+app.use(defaultRateLimiter);
 
 // API Documentation (Swagger/OpenAPI)
 app.use("/api-docs", swaggerUi.serve, swaggerUi.setup(swaggerSpec, {
@@ -124,15 +125,26 @@ v1Router.use("/compliance-scanner", complianceScannerRouter);
 v1Router.use("/legal-aid", legalAidRouter);
 v1Router.use("/receipts", receiptsRouter);
 v1Router.use("/cost-savings", costSavingsRouter);
+v1Router.use("/service", serviceControlRouter);
 // /users is already mounted above, before optionalAuthenticateApiKey
 
 // Mount v1 router at /api/v1
 app.use("/api/v1", v1Router);
 
 // Backward compatibility: also mount at /api (without version)
+// IMPORTANT: Mount specific routes BEFORE generic /api routes to prevent route interception
+app.use("/api/master-ai", masterAIRouter);
+app.use("/api/cost-savings", costSavingsRouter);
+app.use("/api/ai-agents", aiAgentsRouter);
+app.use("/api/health", healthRouter);
+app.use("/api/bookkeeping", bookkeepingRouter);
+app.use("/api/tax", taxRouter);
+app.use("/api/compliance-scanner", complianceScannerRouter);
+app.use("/api/legal-aid", legalAidRouter);
+app.use("/api/receipts", receiptsRouter);
+app.use("/api/service", serviceControlRouter);
 app.use("/api/jobs", jobsRouter);
 app.use("/api/customers", customersRouter);
-app.use("/api", billingProfilesRouter);
 app.use("/api/intake", intakeRouter);
 app.use("/api/parts", partsRouter);
 app.use("/api/suppliers", suppliersRouter);
@@ -142,7 +154,6 @@ app.use("/api/invoices", invoicesRouter);
 app.use("/api/purchase-orders", purchaseOrdersRouter);
 app.use("/api/supplier-invoices", supplierInvoicesRouter);
 app.use("/api/payments", paymentsRouter);
-app.use("/api", schedulingRouter);
 app.use("/api/calendar", calendarRouter);
 app.use("/api/files", filesRouter);
 app.use("/api/compliance", complianceRouter);
@@ -153,15 +164,13 @@ app.use("/api/transcription", transcriptionRouter);
 app.use("/api/api-keys", apiKeysRouter);
 app.use("/api/users", usersRouter);
 app.use("/api/employees", employeesRouter);
-app.use("/api/ai-agents", aiAgentsRouter);
-app.use("/api/master-ai", masterAIRouter);
-app.use("/api/health", healthRouter);
-app.use("/api/bookkeeping", bookkeepingRouter);
-app.use("/api/tax", taxRouter);
-app.use("/api/compliance-scanner", complianceScannerRouter);
-app.use("/api/legal-aid", legalAidRouter);
-app.use("/api/receipts", receiptsRouter);
-app.use("/api/cost-savings", costSavingsRouter);
+// Mount generic /api routes LAST (after all specific routes)
+app.use("/api", billingProfilesRouter);
+app.use("/api", schedulingRouter);
+
+// Debug: Log route registration
+console.log('[ROUTES] Master AI router registered at /api/master-ai');
+console.log('[ROUTES] Cost Savings router registered at /api/cost-savings');
 // Mount Google router BEFORE optional auth to allow /callback route
 app.use("/api/google", googleRouter);
 
@@ -188,4 +197,32 @@ const port = process.env.PORT || 4000;
 app.listen(port, () => {
   console.log(`The Service Department backend listening on port ${port}`);
   console.log(`API Documentation available at http://localhost:${port}/api-docs`);
+  console.log('[ROUTES] Master AI router registered at /api/master-ai');
+  console.log('[ROUTES] Cost Savings router registered at /api/cost-savings');
+  
+  // Debug: Verify routes are actually registered
+  try {
+    console.log('[DEBUG] Checking registered routes...');
+    const routes: string[] = [];
+    if (app._router && app._router.stack) {
+      app._router.stack.forEach((layer: any) => {
+        if (layer.route) {
+          routes.push(`${layer.route.stack[0].method.toUpperCase()} ${layer.route.path}`);
+        } else if (layer.name === 'router' && layer.regexp) {
+          const path = layer.regexp.toString().replace(/^\^\\\/?|\$\/i/g, '').replace(/\\\//g, '/');
+          routes.push(`Router mounted at: ${path}`);
+        }
+      });
+      console.log('[DEBUG] Total routes registered:', routes.length);
+      const masterAIRoutes = routes.filter((r: string) => r.includes('master-ai'));
+      console.log('[DEBUG] Master AI routes found:', masterAIRoutes.length);
+      if (masterAIRoutes.length > 0) {
+        masterAIRoutes.forEach((r: string) => console.log(`  - ${r}`));
+      } else {
+        console.log('[DEBUG] ⚠️  No Master AI routes found in registered routes!');
+      }
+    }
+  } catch (error) {
+    console.log('[DEBUG] Could not enumerate routes:', error);
+  }
 });

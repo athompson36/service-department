@@ -72,3 +72,7 @@ async function generateKeyForUser(email: string) {
 const email = process.argv[2] || 'rod@servicedepartment.com';
 generateKeyForUser(email);
 
+
+
+
+

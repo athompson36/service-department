@@ -20,7 +20,7 @@ import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useAuth } from '../context/AuthContext';
 import { RootStackParamList } from '../types/navigation';
 import { homeLayoutService, MenuItem } from '../services/homeLayoutService';
-import { costSavingsService } from '../services/costSavingsService';
+import * as costSavingsService from '../services/costSavingsService';
 
 type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
 

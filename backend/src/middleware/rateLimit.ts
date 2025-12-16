@@ -50,12 +50,14 @@ export function createApiKeyRateLimiter() {
 }
 
 /**
- * Default rate limiter (100 requests per 15 minutes)
+ * Default rate limiter (200 requests per 15 minutes - increased for health monitoring)
  */
 export const defaultRateLimiter = createRateLimiter({
   windowMs: 15 * 60 * 1000, // 15 minutes
-  max: 100,
+  max: 200, // Increased from 100 to accommodate health monitoring and multiple clients
   message: 'Too many requests, please try again later.',
+  skipSuccessfulRequests: false, // Count all requests
+  skipFailedRequests: false,
 });
 
 /**

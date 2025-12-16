@@ -45,12 +45,21 @@ export default function SchedulePaymentScreen() {
         status: 'unpaid',
         limit: 100,
       });
-      setInvoices(data);
+      
+      // Ensure amounts are numbers (handle Prisma Decimal types)
+      const normalizedData = (data || []).map(inv => ({
+        ...inv,
+        amount: Number(inv.amount) || 0,
+      }));
+      
+      setInvoices(normalizedData);
       
       // Load related customer invoices for context
-      await loadCustomerInvoices(data);
+      await loadCustomerInvoices(normalizedData);
     } catch (error: any) {
+      console.error('Error loading unpaid invoices:', error);
       Alert.alert('Error', error.response?.data?.error?.message || 'Failed to load unpaid invoices');
+      setInvoices([]);
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -115,11 +124,11 @@ export default function SchedulePaymentScreen() {
     const selectedCount = selectedInvoices.size;
     const totalAmount = invoices
       .filter(inv => selectedInvoices.has(inv.id))
-      .reduce((sum, inv) => sum + inv.amount, 0);
+      .reduce((sum, inv) => sum + (Number(inv.amount) || 0), 0);
 
     Alert.alert(
       'Schedule Payments',
-      `Schedule ${selectedCount} payment${selectedCount !== 1 ? 's' : ''} totaling $${totalAmount.toFixed(2)}?`,
+      `Schedule ${selectedCount} payment${selectedCount !== 1 ? 's' : ''} totaling $${(Number(totalAmount) || 0).toFixed(2)}?`,
       [
         { text: 'Cancel', style: 'cancel' },
         {
@@ -235,7 +244,7 @@ export default function SchedulePaymentScreen() {
             )}
           </View>
           <Text style={[styles.amount, overdue && styles.overdueAmount]}>
-            ${item.amount.toFixed(2)}
+            ${(Number(item.amount) || 0).toFixed(2)}
           </Text>
         </View>
         <View style={styles.invoiceDetails}>
@@ -285,7 +294,7 @@ export default function SchedulePaymentScreen() {
 
   const selectedTotal = invoices
     .filter(inv => selectedInvoices.has(inv.id))
-    .reduce((sum, inv) => sum + inv.amount, 0);
+    .reduce((sum, inv) => sum + (Number(inv.amount) || 0), 0);
 
   if (loading) {
     return (
@@ -319,7 +328,7 @@ export default function SchedulePaymentScreen() {
         {selectedInvoices.size > 0 && (
           <View style={styles.selectionSummary}>
             <Text style={styles.selectionSummaryText}>
-              {selectedInvoices.size} selected • Total: ${selectedTotal.toFixed(2)}
+              {selectedInvoices.size} selected • Total: ${(Number(selectedTotal) || 0).toFixed(2)}
             </Text>
             <TouchableOpacity
               style={[styles.scheduleSelectedButton, scheduling && styles.scheduleSelectedButtonDisabled]}

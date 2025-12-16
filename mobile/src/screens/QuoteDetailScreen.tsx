@@ -430,10 +430,12 @@ export default function QuoteDetailScreen() {
           <Text style={styles.infoLabel}>Job:</Text>
           <Text style={styles.infoValue}>{quote.job?.jobNumber || 'N/A'}</Text>
         </View>
-        <View style={styles.infoRow}>
-          <Text style={styles.infoLabel}>Subtotal:</Text>
-          <Text style={styles.infoValue}>${(quote.subtotal || 0).toFixed(2)}</Text>
-        </View>
+        {quote.subtotal !== undefined && (
+          <View style={styles.infoRow}>
+            <Text style={styles.infoLabel}>Subtotal:</Text>
+            <Text style={styles.infoValue}>${(quote.subtotal || 0).toFixed(2)}</Text>
+          </View>
+        )}
         {quote.tax && quote.tax > 0 && (
           <View style={styles.infoRow}>
             <Text style={styles.infoLabel}>Tax:</Text>

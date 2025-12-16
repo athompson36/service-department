@@ -6,8 +6,9 @@
   "scripts": {
     "start": "electron .",
     "dev": "electron . --dev",
-    "build": "electron-builder",
-    "build:mac": "electron-builder --mac"
+    "build": "npm run build:renderer && electron-builder",
+    "build:mac": "npm run build:renderer && electron-builder --mac",
+    "build:renderer": "node build-renderer.js"
   },
   "keywords": [
     "admin",
@@ -19,7 +20,8 @@
   "license": "MIT",
   "devDependencies": {
     "electron": "^28.0.0",
-    "electron-builder": "^24.9.1"
+    "electron-builder": "^24.9.1",
+    "esbuild": "^0.19.0"
   },
   "dependencies": {
     "axios": "^1.6.0",
@@ -41,8 +43,18 @@
     },
     "files": [
       "src/**/*",
-      "node_modules/**/*"
-    ]
+      "public/**/*",
+      "node_modules/**/*",
+      "!node_modules/**/*.{md,ts,map}",
+      "!**/*.test.js",
+      "!**/*.spec.js"
+    ],
+    "directories": {
+      "output": "dist"
+    }
   }
 }
+
+
+
 

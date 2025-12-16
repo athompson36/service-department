@@ -54,11 +54,16 @@ export const apiService = {
 
   async getEndpointHealth() {
     const response = await apiClient.get('/health/endpoints');
-    return response.data;
+    return response.data; // Returns { data: endpoints[], summary: {...} }
   },
 
   async getHealthMetrics() {
     const response = await apiClient.get('/health/metrics');
+    return response.data.data;
+  },
+
+  async resetHealthMetrics() {
+    const response = await apiClient.post('/health/reset-metrics');
     return response.data.data;
   },
 
@@ -84,23 +89,244 @@ export const apiService = {
     return response.data.data;
   },
 
+  // Customer CRUD
   async getCustomers() {
     const response = await apiClient.get('/customers');
     return response.data.data;
   },
 
+  async getCustomer(id) {
+    const response = await apiClient.get(`/customers/${id}`);
+    return response.data.data;
+  },
+
+  async createCustomer(data) {
+    const response = await apiClient.post('/customers', data);
+    return response.data.data;
+  },
+
+  async updateCustomer(id, data) {
+    const response = await apiClient.put(`/customers/${id}`, data);
+    return response.data.data;
+  },
+
+  async deleteCustomer(id) {
+    const response = await apiClient.delete(`/customers/${id}`);
+    return response.data.data;
+  },
+
+  // Job CRUD
+  async getJob(id) {
+    const response = await apiClient.get(`/jobs/${id}`);
+    return response.data.data;
+  },
+
+  async createJob(data) {
+    const response = await apiClient.post('/jobs', data);
+    return response.data.data;
+  },
+
+  async updateJob(id, data) {
+    const response = await apiClient.put(`/jobs/${id}`, data);
+    return response.data.data;
+  },
+
+  async updateJobStatus(id, status) {
+    const response = await apiClient.patch(`/jobs/${id}/status`, { status });
+    return response.data.data;
+  },
+
+  async deleteJob(id) {
+    const response = await apiClient.delete(`/jobs/${id}`);
+    return response.data.data;
+  },
+
+  // Quote/Estimate CRUD
   async getQuotes() {
     const response = await apiClient.get('/quotes');
     return response.data.data;
   },
 
+  async getQuote(id) {
+    const response = await apiClient.get(`/quotes/${id}`);
+    return response.data.data;
+  },
+
+  async createQuote(data) {
+    const response = await apiClient.post('/quotes', data);
+    return response.data.data;
+  },
+
+  async updateQuote(id, data) {
+    const response = await apiClient.put(`/quotes/${id}`, data);
+    return response.data.data;
+  },
+
+  async approveQuote(id) {
+    const response = await apiClient.post(`/quotes/${id}/approve`);
+    return response.data.data;
+  },
+
+  async rejectQuote(id, reason) {
+    const response = await apiClient.post(`/quotes/${id}/reject`, { reason });
+    return response.data.data;
+  },
+
+  // Invoice CRUD
   async getInvoices() {
     const response = await apiClient.get('/invoices');
     return response.data.data;
   },
 
+  async getInvoice(id) {
+    const response = await apiClient.get(`/invoices/${id}`);
+    return response.data.data;
+  },
+
+  async createInvoice(data) {
+    const response = await apiClient.post('/invoices', data);
+    return response.data.data;
+  },
+
+  async updateInvoice(id, data) {
+    const response = await apiClient.put(`/invoices/${id}`, data);
+    return response.data.data;
+  },
+
+  // Employee CRUD
   async getEmployees() {
     const response = await apiClient.get('/employees');
+    return response.data.data;
+  },
+
+  async getEmployee(id) {
+    const response = await apiClient.get(`/employees/${id}`);
+    return response.data.data;
+  },
+
+  async createEmployee(data) {
+    const response = await apiClient.post('/employees', data);
+    return response.data.data;
+  },
+
+  async updateEmployee(id, data) {
+    const response = await apiClient.put(`/employees/${id}`, data);
+    return response.data.data;
+  },
+
+  async deleteEmployee(id) {
+    const response = await apiClient.delete(`/employees/${id}`);
+    return response.data.data;
+  },
+
+  // Time Cards
+  async getTimeCards(employeeId, startDate, endDate) {
+    const params = new URLSearchParams();
+    if (startDate) params.append('startDate', startDate);
+    if (endDate) params.append('endDate', endDate);
+    const response = await apiClient.get(`/employees/${employeeId}/time-cards?${params}`);
+    return response.data.data;
+  },
+
+  async getAllTimeCards(startDate, endDate) {
+    const params = new URLSearchParams();
+    if (startDate) params.append('startDate', startDate);
+    if (endDate) params.append('endDate', endDate);
+    const response = await apiClient.get(`/time-cards?${params}`);
+    return response.data.data;
+  },
+
+  async updateTimeCard(employeeId, timeCardId, data) {
+    const response = await apiClient.put(`/employees/${employeeId}/time-cards/${timeCardId}`, data);
+    return response.data.data;
+  },
+
+  async approveTimeCard(employeeId, timeCardId) {
+    const response = await apiClient.put(`/employees/${employeeId}/time-cards/${timeCardId}/approve`);
+    return response.data.data;
+  },
+
+  // Parts/Materials
+  async getParts() {
+    const response = await apiClient.get('/parts');
+    return response.data.data;
+  },
+
+  async getPart(id) {
+    const response = await apiClient.get(`/parts/${id}`);
+    return response.data.data;
+  },
+
+  async createPart(data) {
+    const response = await apiClient.post('/parts', data);
+    return response.data.data;
+  },
+
+  async updatePart(id, data) {
+    const response = await apiClient.put(`/parts/${id}`, data);
+    return response.data.data;
+  },
+
+  async deletePart(id) {
+    const response = await apiClient.delete(`/parts/${id}`);
+    return response.data.data;
+  },
+
+  // Emails
+  async getEmails(folder, limit) {
+    const params = new URLSearchParams();
+    if (folder) params.append('folder', folder);
+    if (limit) params.append('limit', limit);
+    const response = await apiClient.get(`/emails?${params}`);
+    return response.data.data;
+  },
+
+  async getEmail(id) {
+    const response = await apiClient.get(`/emails/${id}`);
+    return response.data.data;
+  },
+
+  async sendEmail(data) {
+    const response = await apiClient.post('/emails/send', data);
+    return response.data.data;
+  },
+
+  async replyToEmail(id, data) {
+    const response = await apiClient.post(`/emails/${id}/reply`, data);
+    return response.data.data;
+  },
+
+  async approveEmail(id, approvedBy) {
+    const response = await apiClient.post(`/emails/${id}/approve`, { approvedBy });
+    return response.data.data;
+  },
+
+  async approveInvoice(id) {
+    const response = await apiClient.post(`/invoices/${id}/approve`);
+    return response.data.data;
+  },
+
+  // Scheduling
+  async getSchedule(startDate, endDate) {
+    const params = new URLSearchParams();
+    if (startDate) params.append('startDate', startDate);
+    if (endDate) params.append('endDate', endDate);
+    const response = await apiClient.get(`/scheduling?${params}`);
+    return response.data.data;
+  },
+
+  async createScheduleItem(data) {
+    const response = await apiClient.post('/scheduling', data);
+    return response.data.data;
+  },
+
+  async updateScheduleItem(id, data) {
+    const response = await apiClient.put(`/scheduling/${id}`, data);
+    return response.data.data;
+  },
+
+  async deleteScheduleItem(id) {
+    const response = await apiClient.delete(`/scheduling/${id}`);
     return response.data.data;
   },
 
@@ -133,14 +359,15 @@ export const apiService = {
 
   async chatWithMasterAIStream(messages, availableAgents, onChunk, onComplete, onError) {
     try {
-      const baseURL = apiClient.defaults.baseURL;
-      const apiKey = apiClient.defaults.headers.common['x-api-key'] || localStorage.getItem('admin_api_key');
+      // Get base URL without /api/v1 suffix (apiClient already includes it)
+      const baseURL = apiClient.defaults.baseURL.replace('/api/v1', '');
+      const apiKey = apiClient.defaults.headers.common['Authorization']?.replace('Bearer ', '') || localStorage.getItem('admin_api_key');
       
-      const response = await fetch(`${baseURL}/master-ai/chat/stream`, {
+      const response = await fetch(`${baseURL}/api/master-ai/chat/stream`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'x-api-key': apiKey,
+          'Authorization': `Bearer ${apiKey}`,
         },
         body: JSON.stringify({ messages, availableAgents }),
       });
@@ -191,14 +418,15 @@ export const apiService = {
 
   async executeMasterAICommandStream(agentId, task, onChunk, onComplete, onError) {
     try {
-      const baseURL = apiClient.defaults.baseURL;
-      const apiKey = apiClient.defaults.headers.common['x-api-key'] || localStorage.getItem('admin_api_key');
+      // Get base URL without /api/v1 suffix (apiClient already includes it)
+      const baseURL = apiClient.defaults.baseURL.replace('/api/v1', '');
+      const apiKey = apiClient.defaults.headers.common['Authorization']?.replace('Bearer ', '') || localStorage.getItem('admin_api_key');
       
-      const response = await fetch(`${baseURL}/master-ai/execute-command/stream`, {
+      const response = await fetch(`${baseURL}/api/master-ai/execute-command/stream`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'x-api-key': apiKey,
+          'Authorization': `Bearer ${apiKey}`,
         },
         body: JSON.stringify({ agentId, task }),
       });
@@ -429,6 +657,27 @@ export const apiService = {
     if (endDate) params.append('endDate', endDate);
     if (matched !== undefined) params.append('matched', matched);
     const response = await apiClient.get(`/bank-accounts/${accountId}/transactions?${params.toString()}`);
+    return response.data.data;
+  },
+
+  // Backend Service Control endpoints
+  async getBackendServiceStatus() {
+    const response = await apiClient.get('/service/status');
+    return response.data.data;
+  },
+
+  async restartBackendService() {
+    const response = await apiClient.post('/service/restart');
+    return response.data.data;
+  },
+
+  async stopBackendService() {
+    const response = await apiClient.post('/service/stop');
+    return response.data.data;
+  },
+
+  async fixBackendService() {
+    const response = await apiClient.post('/service/fix');
     return response.data.data;
   },
 

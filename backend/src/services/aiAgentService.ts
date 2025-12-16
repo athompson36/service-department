@@ -100,6 +100,11 @@ export async function executeAgentTask(options: AgentTaskOptions): Promise<strin
   const temperature = options.customTemperature ?? config.temperature ?? 0.7;
   const maxTokens = options.customMaxTokens ?? config.maxTokens;
 
+  // Handle whisper-1 (audio transcription) model separately
+  if (model === 'whisper-1') {
+    throw new Error('whisper-1 is an audio transcription model. Use the voice transcription service directly with audio files, not through the chat completions endpoint.');
+  }
+
   try {
     const response = await client.chat.completions.create({
       model,
@@ -155,6 +160,11 @@ export async function* executeAgentTaskStream(options: AgentTaskOptions): AsyncG
   const model = options.customModel || config.defaultModel;
   const temperature = options.customTemperature ?? config.temperature ?? 0.7;
   const maxTokens = options.customMaxTokens ?? config.maxTokens;
+
+  // Handle whisper-1 (audio transcription) model separately
+  if (model === 'whisper-1') {
+    throw new Error('whisper-1 is an audio transcription model. Streaming is not supported for audio transcription. Use the voice transcription service directly.');
+  }
 
   try {
     const stream = await client.chat.completions.create({

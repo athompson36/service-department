@@ -17,6 +17,17 @@ const MAX_ENDPOINTS_TO_TRACK = 1000; // Maximum unique endpoints to track
 // Track last recording time per endpoint to throttle
 const lastRecordingTime = new Map<string, number>();
 
+// Periodic cleanup of old entries (every 5 minutes)
+setInterval(() => {
+  const now = Date.now();
+  const maxAge = 10 * 60 * 1000; // 10 minutes
+  for (const [key, timestamp] of lastRecordingTime.entries()) {
+    if (now - timestamp > maxAge) {
+      lastRecordingTime.delete(key);
+    }
+  }
+}, 5 * 60 * 1000); // Run cleanup every 5 minutes
+
 // Simple hash function for consistent sampling
 function shouldSample(path: string, method: string): boolean {
   // Use consistent sampling based on endpoint
@@ -32,7 +43,8 @@ export function healthMonitoringMiddleware(
   next: NextFunction
 ): void {
   // Skip health endpoints themselves to avoid recursion
-  if (req.path.startsWith('/api/health') || req.path.startsWith('/health')) {
+  // Also skip root endpoint (simple status check)
+  if (req.path.startsWith('/api/health') || req.path.startsWith('/health') || req.path === '/') {
     return next();
   }
 
@@ -74,9 +86,17 @@ export function healthMonitoringMiddleware(
     setImmediate(() => {
       try {
         const responseTime = performance.now() - startTime;
-        const success = res.statusCode >= 200 && res.statusCode < 400;
-        const error = res.statusCode >= 400 
+        // More lenient: 401/403 (auth errors) are client issues, not server failures
+        // Only count 5xx errors as failures for health monitoring
+        const isServerError = res.statusCode >= 500;
+        const isClientError = res.statusCode >= 400 && res.statusCode < 500;
+        // Count as success if it's a valid response (even if 4xx - that's client error, not server failure)
+        // Only 5xx errors indicate server problems
+        const success = !isServerError;
+        const error = isServerError 
           ? `HTTP ${res.statusCode}` 
+          : isClientError
+          ? `HTTP ${res.statusCode} (client error)`
           : undefined;
 
         // Record metric (non-blocking)

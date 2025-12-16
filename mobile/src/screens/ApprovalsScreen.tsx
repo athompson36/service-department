@@ -27,7 +27,7 @@ import { Quote, Invoice } from '../types';
 
 export default function ApprovalsScreen() {
   const navigation = useNavigation<NavigationProp>();
-  const { isAdmin } = useAuth();
+  const { isAdmin, user } = useAuth();
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [pendingQuotes, setPendingQuotes] = useState<Quote[]>([]);
@@ -47,16 +47,32 @@ export default function ApprovalsScreen() {
     if (!isAdmin) return;
     
     try {
+      setLoading(true);
       const [quotes, invoices, emails] = await Promise.all([
         quoteService.getQuotes({ status: 'pending_approval' }),
         invoiceService.getInvoices({ status: 'draft' }),
         emailService.getEmails({ status: 'pending_approval' }),
       ]);
-      setPendingQuotes(quotes);
-      setPendingInvoices(invoices);
-      setPendingEmails(emails);
+      
+      // Normalize amounts to ensure they're numbers (handle Prisma Decimal types)
+      const normalizedQuotes = (quotes || []).map(q => ({
+        ...q,
+        total: Number(q.total) || 0,
+      }));
+      const normalizedInvoices = (invoices || []).map(inv => ({
+        ...inv,
+        total: Number(inv.total) || 0,
+      }));
+      
+      setPendingQuotes(normalizedQuotes);
+      setPendingInvoices(normalizedInvoices);
+      setPendingEmails(emails || []);
     } catch (error: any) {
-      Alert.alert('Error', 'Failed to load pending approvals');
+      console.error('Error loading pending approvals:', error);
+      Alert.alert('Error', error.response?.data?.error?.message || 'Failed to load pending approvals');
+      setPendingQuotes([]);
+      setPendingInvoices([]);
+      setPendingEmails([]);
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -183,7 +199,7 @@ export default function ApprovalsScreen() {
                     {quote.job?.customer?.name || 'Unknown Customer'}
                   </Text>
                 </View>
-                <Text style={styles.approvalAmount}>${(quote.total || 0).toFixed(2)}</Text>
+                <Text style={styles.approvalAmount}>${(Number(quote.total) || 0).toFixed(2)}</Text>
               </View>
               <View style={styles.approvalActions}>
                 <TouchableOpacity
@@ -220,7 +236,7 @@ export default function ApprovalsScreen() {
                     {invoice.job?.customer?.name || 'Unknown Customer'}
                   </Text>
                 </View>
-                <Text style={styles.approvalAmount}>${(invoice.total || 0).toFixed(2)}</Text>
+                <Text style={styles.approvalAmount}>${(Number(invoice.total) || 0).toFixed(2)}</Text>
               </View>
               <View style={styles.approvalActions}>
                 <TouchableOpacity

@@ -16,6 +16,8 @@ import {
 
 export const costSavingsRouter = Router();
 
+console.log('[Cost Savings Router] Initializing router...');
+
 // All routes require authentication
 costSavingsRouter.use(authenticateApiKey);
 

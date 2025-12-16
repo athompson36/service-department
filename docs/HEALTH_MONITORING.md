@@ -65,3 +65,7 @@ The macOS admin dashboard provides:
 - System resource monitoring
 - Alert notifications for degraded/down endpoints
 
+
+
+
+

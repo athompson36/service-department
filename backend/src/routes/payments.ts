@@ -154,11 +154,14 @@ paymentsRouter.get("/supplier/scheduled", async (req: Request, res: Response) =>
     }, 0);
 
     res.json({
-      data: scheduledPayments,
-      summary: {
-        count: scheduledPayments.length,
-        totalAmount,
+      data: {
+        data: scheduledPayments,
+        summary: {
+          count: scheduledPayments.length,
+          totalAmount,
+        },
       },
+      message: "Scheduled payments retrieved successfully",
     });
   } catch (error: any) {
     console.error("Error fetching scheduled supplier payments:", error);

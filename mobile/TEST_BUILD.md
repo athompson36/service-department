@@ -62,3 +62,7 @@ navigation.navigate('JobDetail', { jobId: item.id })
 4. ⏳ Test iOS build
 5. ⏳ Test Android build (if available)
 
+
+
+
+

@@ -106,26 +106,34 @@
   position: absolute;
   bottom: 0;
   right: 0;
-  width: 20px;
-  height: 20px;
+  width: 24px;
+  height: 24px;
   cursor: nwse-resize;
   z-index: 10;
   opacity: 0;
   transition: opacity 0.2s;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 
 .editable-widget.edit-mode:hover .widget-resize-handle {
   opacity: 1;
 }
 
+.widget-resize-handle.resizing {
+  opacity: 1;
+}
+
 .resize-handle-corner {
-  position: absolute;
-  bottom: 0;
-  right: 0;
-  width: 0;
-  height: 0;
-  border-style: solid;
-  border-width: 0 0 20px 20px;
-  border-color: transparent transparent #007AFF transparent;
+  font-size: 16px;
+  color: #007AFF;
+  user-select: none;
+  pointer-events: none;
+}
+
+.widget-resize-handle:hover .resize-handle-corner {
+  color: #0051D5;
+  transform: scale(1.2);
 }
 

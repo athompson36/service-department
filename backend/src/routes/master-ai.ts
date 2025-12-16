@@ -11,6 +11,21 @@ import { getAgentConfig } from '../config/aiAgents';
 
 export const masterAIRouter = Router();
 
+console.log('[Master AI Router] Initializing router...');
+console.log('[Master AI Router] Router object:', typeof masterAIRouter);
+console.log('[Master AI Router] Router methods:', Object.keys(masterAIRouter));
+
+// Test route to verify router is working (no auth required for testing)
+masterAIRouter.get('/test', (req: Request, res: Response) => {
+  console.log('[Master AI] Test route hit!');
+  res.json({ success: true, message: 'Master AI router is working', path: req.path, url: req.url });
+});
+
+// Health check route (no auth required)
+masterAIRouter.get('/health', (req: Request, res: Response) => {
+  res.json({ success: true, status: 'ok', routes: ['/chat', '/chat/stream', '/execute-command', '/execute-command/stream'] });
+});
+
 /**
  * POST /api/master-ai/chat
  * Send a chat message to the master AI (non-streaming)
@@ -50,14 +65,21 @@ masterAIRouter.post('/chat', authenticateApiKey, async (req: AuthenticatedReques
  */
 masterAIRouter.post('/chat/stream', authenticateApiKey, async (req: AuthenticatedRequest, res: Response) => {
   try {
+    console.log('[Master AI] Received chat/stream request');
+    console.log('[Master AI] Request path:', req.path);
+    console.log('[Master AI] Request url:', req.url);
+    console.log('[Master AI] Request method:', req.method);
     const { messages, availableAgents } = req.body;
 
     if (!messages || !Array.isArray(messages) || messages.length === 0) {
+      console.log('[Master AI] Invalid request: messages array missing or empty');
       return res.status(400).json({
         success: false,
         error: { message: 'Messages array is required' },
       });
     }
+    
+    console.log('[Master AI] Processing', messages.length, 'messages');
 
     // Set headers for SSE (Server-Sent Events)
     res.setHeader('Content-Type', 'text/event-stream');
@@ -75,8 +97,8 @@ masterAIRouter.post('/chat/stream', authenticateApiKey, async (req: Authenticate
         .map(a => a.id);
     }
 
-    // Use email-ai agent as the master coordinator
-    const masterAgentId = 'email-ai';
+    // Use master-ai agent as the master coordinator
+    const masterAgentId = 'master-ai';
     
     // Build system prompt for master AI
     const systemPrompt = `You are the Master AI Assistant for The Service Department. You coordinate with specialized AI agents to help users.
@@ -104,15 +126,27 @@ Always be helpful, concise, and professional.`;
 
     try {
       // Stream the response
+      // Note: executeAgentTaskStream will add the master-ai context as a system message
+      // So we combine the master AI prompt with the user messages, and the master-ai context will be prepended
       let fullResponse = '';
+      
+      // Filter out system messages from user messages (we'll add our own)
+      // Keep only user and assistant messages
+      const userMessages = messages
+        .filter(m => m.role !== 'system')
+        .map(m => ({
+          role: m.role as 'user' | 'assistant',
+          content: m.content,
+        }));
+      
+      // Note: executeAgentTaskStream will prepend the master-ai context as a system message
+      // Then we add our master AI system prompt, then user messages
+      // Final structure: [master-ai context (system), master AI prompt (system), ...user messages]
       for await (const chunk of executeAgentTaskStream({
         agentId: masterAgentId,
         messages: [
           { role: 'system', content: systemPrompt },
-          ...messages.map(m => ({
-            role: m.role as 'user' | 'assistant' | 'system',
-            content: m.content,
-          })),
+          ...userMessages,
         ],
       })) {
         fullResponse += chunk;

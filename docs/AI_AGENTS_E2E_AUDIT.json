@@ -1,0 +1,170 @@
+{
+  "timestamp": "2025-12-15T22:27:58.585Z",
+  "agentIds": [
+    "job-interpretation",
+    "image-analysis",
+    "ocr",
+    "business-card",
+    "voice-transcription",
+    "email-ai",
+    "bookkeeping",
+    "tax-management",
+    "compliance-scanner",
+    "legal-aid"
+  ],
+  "backend": {
+    "aiAgentsRoutes": [
+      {
+        "method": "GET",
+        "path": "/api/ai-agents",
+        "found": false
+      },
+      {
+        "method": "GET",
+        "path": "/api/ai-agents/:id",
+        "found": false
+      },
+      {
+        "method": "GET",
+        "path": "/api/ai-agents/:id/status",
+        "found": false
+      },
+      {
+        "method": "PUT",
+        "path": "/api/ai-agents/:id/context",
+        "found": false
+      },
+      {
+        "method": "POST",
+        "path": "/api/ai-agents/:id/test",
+        "found": false
+      },
+      {
+        "method": "POST",
+        "path": "/api/ai-agents/:id/test/stream",
+        "found": false
+      }
+    ],
+    "masterAIRoutes": [
+      {
+        "method": "POST",
+        "path": "/api/master-ai/chat",
+        "found": true
+      },
+      {
+        "method": "POST",
+        "path": "/api/master-ai/chat/stream",
+        "found": true
+      },
+      {
+        "method": "POST",
+        "path": "/api/master-ai/execute-command",
+        "found": true
+      },
+      {
+        "method": "POST",
+        "path": "/api/master-ai/execute-command/stream",
+        "found": true
+      }
+    ],
+    "serviceRoutes": [
+      {
+        "agentId": "job-interpretation",
+        "usedIn": [
+          "backend/src/services/openaiService.ts"
+        ]
+      },
+      {
+        "agentId": "image-analysis",
+        "usedIn": [
+          "backend/src/services/openaiService.ts"
+        ]
+      },
+      {
+        "agentId": "ocr",
+        "usedIn": [
+          "backend/src/services/receiptService.ts"
+        ]
+      },
+      {
+        "agentId": "business-card",
+        "usedIn": []
+      },
+      {
+        "agentId": "voice-transcription",
+        "usedIn": [
+          "backend/src/services/voiceTranscriptionService.ts"
+        ]
+      },
+      {
+        "agentId": "email-ai",
+        "usedIn": [
+          "backend/src/services/masterAIService.ts"
+        ]
+      },
+      {
+        "agentId": "bookkeeping",
+        "usedIn": [
+          "backend/src/services/bookkeepingService.ts",
+          "backend/src/services/receiptService.ts"
+        ]
+      },
+      {
+        "agentId": "tax-management",
+        "usedIn": [
+          "backend/src/services/taxService.ts"
+        ]
+      },
+      {
+        "agentId": "compliance-scanner",
+        "usedIn": [
+          "backend/src/services/complianceScannerService.ts"
+        ]
+      },
+      {
+        "agentId": "legal-aid",
+        "usedIn": [
+          "backend/src/services/legalAidService.ts"
+        ]
+      }
+    ],
+    "missingRoutes": []
+  },
+  "mobile": {
+    "screens": [
+      {
+        "screen": "mobile/src/screens/CreateBillingProfileScreen.tsx",
+        "agentId": "ocr"
+      }
+    ],
+    "components": [
+      {
+        "component": "mobile/src/components/VoiceRecording.tsx",
+        "agentId": "voice-transcription"
+      },
+      {
+        "component": "mobile/src/components/MasterAIChat.tsx",
+        "agentId": "master-ai"
+      }
+    ],
+    "services": [
+      "mobile/src/services/aiAgentService.ts",
+      "mobile/src/services/homeLayoutService.ts"
+    ],
+    "missingIntegrations": []
+  },
+  "database": {
+    "hasApiKeyModel": true,
+    "hasUserModel": true,
+    "agentRelatedFields": [
+      "ocr"
+    ]
+  },
+  "endpoints": {
+    "masterAIRegistered": true,
+    "aiAgentsRegistered": true,
+    "v1Routes": [],
+    "apiRoutes": []
+  },
+  "issues": []
+}

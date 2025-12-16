@@ -1,0 +1,102 @@
+/**
+ * Light Theme Overrides
+ * Applied when theme-light class is on root
+ */
+
+.theme-light {
+  /* Background gradients */
+  --bg-primary: rgba(255, 255, 255, 0.95);
+  --bg-secondary: rgba(248, 248, 250, 0.9);
+  --bg-tertiary: rgba(240, 240, 245, 0.85);
+  
+  /* Glass surfaces */
+  --glass-light: rgba(0, 0, 0, 0.05);
+  --glass-medium: rgba(0, 0, 0, 0.08);
+  --glass-dark: rgba(0, 0, 0, 0.02);
+  --glass-border: rgba(0, 0, 0, 0.15);
+  --glass-border-light: rgba(0, 0, 0, 0.08);
+  
+  /* Accent colors */
+  --accent-primary: rgba(0, 122, 255, 0.9);
+  --accent-primary-light: rgba(0, 122, 255, 0.15);
+  --accent-secondary: rgba(52, 199, 89, 0.9);
+  --accent-secondary-light: rgba(52, 199, 89, 0.15);
+  --accent-danger: rgba(255, 59, 48, 0.9);
+  --accent-danger-light: rgba(255, 59, 48, 0.15);
+  --accent-warning: rgba(255, 149, 0, 0.9);
+  --accent-warning-light: rgba(255, 149, 0, 0.15);
+  
+  /* Text colors */
+  --text-primary: rgba(0, 0, 0, 0.9);
+  --text-secondary: rgba(0, 0, 0, 0.6);
+  --text-tertiary: rgba(0, 0, 0, 0.4);
+  --text-inverse: rgba(255, 255, 255, 0.95);
+  
+  /* Shadows */
+  --shadow-light: rgba(0, 0, 0, 0.05);
+  --shadow-medium: rgba(0, 0, 0, 0.1);
+  --shadow-dark: rgba(0, 0, 0, 0.2);
+  --shadow-glow: rgba(0, 122, 255, 0.2);
+  --shadow-glow-secondary: rgba(52, 199, 89, 0.2);
+}
+
+.theme-light body {
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.95) 0%, rgba(248, 248, 250, 0.9) 100%);
+  color: rgba(0, 0, 0, 0.9);
+}
+
+.theme-light .main-content {
+  background: rgba(248, 248, 250, 0.9);
+}
+
+.theme-light .sidebar {
+  background: rgba(255, 255, 255, 0.9);
+  border-right: 1px solid rgba(0, 0, 0, 0.1);
+}
+
+.theme-light .glass-card {
+  background: rgba(255, 255, 255, 0.8);
+  border: 1px solid rgba(0, 0, 0, 0.1);
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.08);
+}
+
+.theme-light .glass-button {
+  background: rgba(0, 122, 255, 0.1);
+  border: 1px solid rgba(0, 122, 255, 0.3);
+  color: rgba(0, 122, 255, 0.9);
+}
+
+.theme-light .glass-button:hover {
+  background: rgba(0, 122, 255, 0.2);
+  border-color: rgba(0, 122, 255, 0.5);
+}
+
+.theme-light input,
+.theme-light select,
+.theme-light textarea {
+  background: rgba(255, 255, 255, 0.9);
+  border: 1px solid rgba(0, 0, 0, 0.15);
+  color: rgba(0, 0, 0, 0.9);
+}
+
+.theme-light input:focus,
+.theme-light select:focus,
+.theme-light textarea:focus {
+  border-color: rgba(0, 122, 255, 0.5);
+  background: rgba(255, 255, 255, 1);
+}
+
+.theme-light ::-webkit-scrollbar-track {
+  background: rgba(240, 240, 245, 0.5);
+}
+
+.theme-light ::-webkit-scrollbar-thumb {
+  background: rgba(0, 0, 0, 0.2);
+  border: 1px solid rgba(0, 0, 0, 0.1);
+}
+
+.theme-light ::-webkit-scrollbar-thumb:hover {
+  background: rgba(0, 0, 0, 0.3);
+}
+
+

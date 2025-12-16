@@ -153,3 +153,7 @@ POST /api/jobs/:id/sync-calendar
 - Calendar conflict detection from external sources
 - All still optional - database remains source of truth
 
+
+
+
+

@@ -44,13 +44,17 @@ export default function PaymentScheduleScreen() {
 
   const loadScheduledPayments = useCallback(async () => {
     try {
+      setLoading(true);
       const response = await paymentService.getScheduledPayments({
         limit: 100, // Get up to 100 scheduled payments
       });
-      setPayments(response.data);
-      setTotalAmount(response.summary.totalAmount);
+      setPayments(response.data || []);
+      setTotalAmount(response.summary?.totalAmount || 0);
     } catch (error: any) {
+      console.error('Error loading scheduled payments:', error);
       Alert.alert('Error', error.response?.data?.error?.message || 'Failed to load scheduled payments');
+      setPayments([]);
+      setTotalAmount(0);
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -184,7 +188,7 @@ export default function PaymentScheduleScreen() {
             )}
           </View>
           <Text style={[styles.amount, overdue && styles.overdueAmount]}>
-            ${(item.amount || 0).toFixed(2)}
+            ${(Number(item.amount) || 0).toFixed(2)}
           </Text>
         </View>
         <View style={styles.paymentDetails}>
@@ -288,7 +292,7 @@ export default function PaymentScheduleScreen() {
         </View>
         <View style={styles.summary}>
           <Text style={styles.summaryLabel}>Total Scheduled:</Text>
-          <Text style={styles.summaryAmount}>${totalAmount.toFixed(2)}</Text>
+          <Text style={styles.summaryAmount}>${(Number(totalAmount) || 0).toFixed(2)}</Text>
         </View>
         
         {/* Filters and Sort */}
@@ -344,19 +348,19 @@ export default function PaymentScheduleScreen() {
             <View style={styles.cashFlowData}>
               <View style={styles.cashFlowRow}>
                 <Text style={styles.cashFlowLabel}>Incoming:</Text>
-                <Text style={styles.cashFlowPositive}>${cashFlow.incoming?.total?.toFixed(2) || '0.00'}</Text>
+                <Text style={styles.cashFlowPositive}>${(Number(cashFlow.incoming?.total) || 0).toFixed(2)}</Text>
               </View>
               <View style={styles.cashFlowRow}>
                 <Text style={styles.cashFlowLabel}>Outgoing:</Text>
-                <Text style={styles.cashFlowNegative}>${cashFlow.outgoing?.total?.toFixed(2) || '0.00'}</Text>
+                <Text style={styles.cashFlowNegative}>${(Number(cashFlow.outgoing?.total) || 0).toFixed(2)}</Text>
               </View>
               <View style={[styles.cashFlowRow, styles.cashFlowNet]}>
                 <Text style={styles.cashFlowLabel}>Net:</Text>
                 <Text style={[
                   styles.cashFlowNetAmount,
-                  (cashFlow.net || 0) >= 0 ? styles.cashFlowPositive : styles.cashFlowNegative
+                  (Number(cashFlow.net) || 0) >= 0 ? styles.cashFlowPositive : styles.cashFlowNegative
                 ]}>
-                  ${(cashFlow.net || 0).toFixed(2)}
+                  ${(Number(cashFlow.net) || 0).toFixed(2)}
                 </Text>
               </View>
             </View>

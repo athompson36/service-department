@@ -1,0 +1,144 @@
+.emails-page {
+  padding: 0;
+}
+
+.folder-selector select {
+  padding: 8px 12px;
+  background: var(--glass-dark);
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius-sm);
+  color: var(--text-primary);
+  font-size: 14px;
+}
+
+.emails-table-container {
+  margin-top: 24px;
+  overflow-x: auto;
+}
+
+.emails-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.emails-table th,
+.emails-table td {
+  padding: 12px 16px;
+  text-align: left;
+  border-bottom: 1px solid var(--glass-border-light);
+}
+
+.emails-table th {
+  background: var(--glass-medium);
+  color: var(--text-primary);
+  font-weight: 600;
+  font-size: 13px;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.emails-table td {
+  color: var(--text-secondary);
+  font-size: 14px;
+}
+
+.emails-table tr:hover {
+  background: var(--glass-dark);
+}
+
+.email-form {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.email-detail {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.email-header {
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--glass-border-light);
+}
+
+.email-meta p {
+  margin: 8px 0;
+  font-size: 14px;
+  color: var(--text-secondary);
+}
+
+.email-meta strong {
+  color: var(--text-primary);
+  margin-right: 8px;
+}
+
+.email-body h3 {
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--text-primary);
+  margin-bottom: 16px;
+}
+
+.email-content {
+  font-size: 14px;
+  color: var(--text-secondary);
+  line-height: 1.6;
+  white-space: pre-wrap;
+}
+
+.form-row {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 16px;
+}
+
+.form-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.form-group label {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-secondary);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.form-group input,
+.form-group textarea {
+  padding: 10px 12px;
+  background: var(--glass-dark);
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius-sm);
+  color: var(--text-primary);
+  font-size: 14px;
+  font-family: inherit;
+  transition: border-color var(--animation-fast) ease;
+}
+
+.form-group input:focus,
+.form-group textarea:focus {
+  outline: none;
+  border-color: var(--accent-primary);
+  background: var(--glass-medium);
+}
+
+.form-group textarea {
+  resize: vertical;
+  min-height: 200px;
+}
+
+.form-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+  margin-top: 10px;
+  padding-top: 20px;
+  border-top: 1px solid var(--glass-border-light);
+}
+
+

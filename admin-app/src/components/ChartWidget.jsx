@@ -74,3 +74,7 @@ function ChartWidget({ type, data, color = '#007AFF' }) {
 
 export default ChartWidget;
 
+
+
+
+

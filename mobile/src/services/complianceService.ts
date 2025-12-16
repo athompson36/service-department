@@ -75,14 +75,49 @@ export const complianceService = {
     daysAhead?: number;
     reminderDays?: number[];
   }): Promise<UpcomingComplianceResponse> {
-    const queryParams: any = {};
-    if (params?.daysAhead) queryParams.daysAhead = params.daysAhead;
-    if (params?.reminderDays) queryParams.reminderDays = JSON.stringify(params.reminderDays);
-    
-    const response = await apiClient.get<ApiResponse<UpcomingComplianceResponse>>('/compliance/upcoming', {
-      params: queryParams,
-    });
-    return response.data.data;
+    try {
+      const queryParams: any = {};
+      if (params?.daysAhead) queryParams.daysAhead = params.daysAhead;
+      if (params?.reminderDays) queryParams.reminderDays = JSON.stringify(params.reminderDays);
+      
+      const response = await apiClient.get<ApiResponse<UpcomingComplianceResponse>>('/compliance/upcoming', {
+        params: queryParams,
+      });
+      
+      // Handle both response formats: { data: {...} } or { success: true, data: {...} }
+      const data = response.data?.data || response.data;
+      
+      // Ensure response has the expected structure
+      if (!data || !Array.isArray(data.data || data)) {
+        console.warn('Invalid response from complianceService.getUpcomingComplianceItems:', data);
+        return {
+          data: [],
+          summary: { count: 0, critical: 0, warning: 0, info: 0 },
+        };
+      }
+      
+      // Handle both formats: { data: [...], summary: {...} } or just array
+      if (Array.isArray(data)) {
+        return {
+          data: data as ComplianceReminder[],
+          summary: {
+            count: data.length,
+            critical: data.filter((r: ComplianceReminder) => r.reminderLevel === 'critical').length,
+            warning: data.filter((r: ComplianceReminder) => r.reminderLevel === 'warning').length,
+            info: data.filter((r: ComplianceReminder) => r.reminderLevel === 'info').length,
+          },
+        };
+      }
+      
+      return data as UpcomingComplianceResponse;
+    } catch (error: any) {
+      console.error('Error fetching upcoming compliance items:', error);
+      // Return empty response instead of throwing to prevent app crash
+      return {
+        data: [],
+        summary: { count: 0, critical: 0, warning: 0, info: 0 },
+      };
+    }
   },
 
   /**

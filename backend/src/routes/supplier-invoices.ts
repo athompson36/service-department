@@ -4,6 +4,16 @@ import prisma from "../lib/prisma";
 export const supplierInvoicesRouter = Router();
 
 /**
+ * Helper function to serialize supplier invoice amounts from Decimal to number
+ */
+function serializeSupplierInvoice(invoice: any) {
+  return {
+    ...invoice,
+    amount: parseFloat(invoice.amount.toString()),
+  };
+}
+
+/**
  * GET /api/supplier-invoices
  * List all supplier invoices with optional filtering
  */
@@ -18,7 +28,20 @@ supplierInvoicesRouter.get("/", async (req: Request, res: Response) => {
 
     const supplierInvoices = await prisma.supplierInvoice.findMany({
       where,
-      include: {
+      select: {
+        id: true,
+        supplierId: true,
+        poId: true,
+        invoiceNumber: true,
+        amount: true,
+        dueDate: true,
+        status: true,
+        linkToBankTransactionId: true,
+        quickbooksId: true,
+        quickbooksSyncStatus: true,
+        quickbooksSyncedAt: true,
+        createdAt: true,
+        updatedAt: true,
         supplier: {
           select: {
             id: true,
@@ -44,7 +67,13 @@ supplierInvoicesRouter.get("/", async (req: Request, res: Response) => {
       take: limit ? parseInt(limit as string) : undefined,
     });
 
-    res.json({ data: supplierInvoices });
+    // Convert Decimal amounts to numbers for JSON serialization
+    const serializedInvoices = supplierInvoices.map(inv => ({
+      ...inv,
+      amount: parseFloat(inv.amount.toString()),
+    }));
+
+    res.json({ data: serializedInvoices });
   } catch (error: any) {
     console.error("Error fetching supplier invoices:", error);
     res.status(500).json({
@@ -89,7 +118,7 @@ supplierInvoicesRouter.get("/:id", async (req: Request, res: Response) => {
       });
     }
 
-    res.json({ data: supplierInvoice });
+    res.json({ data: serializeSupplierInvoice(supplierInvoice) });
   } catch (error: any) {
     console.error("Error fetching supplier invoice:", error);
     res.status(500).json({
@@ -173,7 +202,7 @@ supplierInvoicesRouter.post("/", async (req: Request, res: Response) => {
     });
 
     res.status(201).json({
-      data: supplierInvoice,
+      data: serializeSupplierInvoice(supplierInvoice),
       message: "Supplier invoice created successfully",
     });
   } catch (error: any) {
@@ -225,7 +254,7 @@ supplierInvoicesRouter.post("/:id/schedule", async (req: Request, res: Response)
     });
 
     res.json({
-      data: updated,
+      data: serializeSupplierInvoice(updated),
       message: "Supplier invoice scheduled for payment",
     });
   } catch (error: any) {
@@ -279,7 +308,7 @@ supplierInvoicesRouter.post("/:id/mark-paid", async (req: Request, res: Response
     });
 
     res.json({
-      data: updated,
+      data: serializeSupplierInvoice(updated),
       message: "Supplier invoice marked as paid",
     });
   } catch (error: any) {
@@ -364,7 +393,7 @@ supplierInvoicesRouter.put("/:id", async (req: Request, res: Response) => {
       },
     });
 
-    res.json({ data: updated });
+    res.json({ data: serializeSupplierInvoice(updated) });
   } catch (error: any) {
     console.error("Error updating supplier invoice:", error);
     res.status(500).json({

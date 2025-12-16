@@ -26,3 +26,7 @@ echo "✅ Automatic backups configured!"
 echo "   Backups will run daily at 2 AM"
 echo "   Backup directory: $BACKUP_DIR"
 
+
+
+
+

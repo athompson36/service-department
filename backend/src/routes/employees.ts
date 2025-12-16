@@ -803,7 +803,7 @@ employeesRouter.post('/:id/time-cards/:timeCardId/clock-out', async (req: Authen
  * PUT /api/employees/:id/time-cards/:timeCardId/approve
  * Approve a time card (admin only)
  */
-employeesRouter.put('/:id/time-cards/:timeCardId/approve', requireAdmin, async (req: AuthenticatedRequest, res: Response) => {
+employeesRouter.put('/:id/time-cards/:timeCardId/approve', authenticateApiKey, requireAdmin, async (req: AuthenticatedRequest, res: Response) => {
   try {
     const { timeCardId } = req.params;
 
@@ -966,4 +966,7 @@ employeesRouter.delete('/:id/job-assignments/:assignmentId', requireAdmin, async
     });
   }
 });
+
+
+
 

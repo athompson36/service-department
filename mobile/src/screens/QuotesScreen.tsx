@@ -86,7 +86,7 @@ export default function QuotesScreen() {
 
       <View style={styles.quoteInfo}>
         <Text style={styles.jobNumber}>Job: {item.job?.jobNumber || 'N/A'}</Text>
-        <Text style={styles.amount}>${(item.total || 0).toFixed(2)}</Text>
+        <Text style={styles.amount}>${(Number(item.total) || 0).toFixed(2)}</Text>
       </View>
 
       <View style={styles.quoteFooter}>

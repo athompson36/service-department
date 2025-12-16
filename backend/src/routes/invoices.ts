@@ -1,7 +1,7 @@
 import { Router, Request, Response } from "express";
 import prisma from "../lib/prisma";
 import { requireAdmin } from "../middleware/authorization";
-import { AuthenticatedRequest } from "../middleware/auth";
+import { authenticateApiKey, AuthenticatedRequest } from "../middleware/auth";
 import { generateInvoice, calculateInvoice, generateInvoiceNumber } from "../services/invoiceService";
 import { generateInvoiceDocument } from "../services/documentService";
 
@@ -271,7 +271,7 @@ invoicesRouter.post("/jobs/:id/generate-invoice", async (req: Request, res: Resp
  * Approve an invoice (moves it to sent status)
  * Requires admin role
  */
-invoicesRouter.post("/:id/approve", requireAdmin, async (req: AuthenticatedRequest, res: Response) => {
+invoicesRouter.post("/:id/approve", authenticateApiKey, requireAdmin, async (req: AuthenticatedRequest, res: Response) => {
   try {
     const { id } = req.params;
 

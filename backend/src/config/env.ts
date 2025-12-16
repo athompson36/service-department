@@ -10,6 +10,7 @@ export const env = {
   openaiApiKeyBusinessCard: process.env.OPENAI_API_KEY_BUSINESS_CARD || '',
   openaiApiKeyVoiceTranscription: process.env.OPENAI_API_KEY_VOICE_TRANSCRIPTION || '',
   openaiApiKeyEmailAI: process.env.OPENAI_API_KEY_EMAIL_AI || '',
+  openaiApiKeyMasterAI: process.env.OPENAI_API_KEY_MASTER_AI || '',
   openaiApiKeyBookkeeping: process.env.OPENAI_API_KEY_BOOKKEEPING || '',
   openaiApiKeyTaxManagement: process.env.OPENAI_API_KEY_TAX_MANAGEMENT || '',
   openaiApiKeyComplianceScanner: process.env.OPENAI_API_KEY_COMPLIANCE_SCANNER || '',

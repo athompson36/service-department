@@ -212,6 +212,19 @@ aiAgentsRouter.post('/:id/test', requireAdmin, async (req: AuthenticatedRequest,
       });
     }
 
+    // Check if this is the voice-transcription agent (whisper-1 model)
+    const agentConfig = getAgentConfig(id as AgentId);
+    const agentModel = model || agentConfig.defaultModel;
+    
+    if (agentModel === 'whisper-1' || id === 'voice-transcription') {
+      return res.status(400).json({
+        error: {
+          code: 'INVALID_MODEL',
+          message: 'Voice transcription (whisper-1) is an audio transcription model and cannot be tested through the chat completions endpoint. Use the voice transcription service directly with audio files.',
+        },
+      });
+    }
+
     if (!messages || !Array.isArray(messages)) {
       return res.status(400).json({
         error: {
@@ -269,6 +282,19 @@ aiAgentsRouter.post('/:id/test/stream', requireAdmin, async (req: AuthenticatedR
         error: {
           code: 'NOT_CONFIGURED',
           message: `Agent ${id} is not configured. API key required.`,
+        },
+      });
+    }
+
+    // Check if this is the voice-transcription agent (whisper-1 model)
+    const agentConfig = getAgentConfig(id as AgentId);
+    const agentModel = model || agentConfig.defaultModel;
+    
+    if (agentModel === 'whisper-1' || id === 'voice-transcription') {
+      return res.status(400).json({
+        error: {
+          code: 'INVALID_MODEL',
+          message: 'Voice transcription (whisper-1) is an audio transcription model and cannot be tested through the chat completions endpoint. Use the voice transcription service directly with audio files.',
         },
       });
     }

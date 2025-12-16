@@ -22,6 +22,11 @@ function Sidebar({ onLogout }) {
     { path: '/jobs', icon: '🔧', label: 'Jobs' },
     { path: '/customers', icon: '👥', label: 'Customers' },
     { path: '/employees', icon: '👷', label: 'Employees' },
+    { path: '/materials', icon: '📦', label: 'Materials' },
+    { path: '/quotes', icon: '💰', label: 'Quotes' },
+    { path: '/time-cards', icon: '⏰', label: 'Time Cards' },
+    { path: '/emails', icon: '📧', label: 'Emails' },
+    { path: '/scheduling', icon: '📅', label: 'Schedule' },
     { path: '/settings', icon: '⚙️', label: 'Settings' },
   ];
 

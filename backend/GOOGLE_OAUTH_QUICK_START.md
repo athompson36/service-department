@@ -100,3 +100,7 @@ npx ts-node scripts/setup-google-with-creds.ts "" "" <AUTH_CODE>
 - Make sure `prompt: 'consent'` is used (already in the code)
 - Make sure you're not reusing an existing authorization
 
+
+
+
+

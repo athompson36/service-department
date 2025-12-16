@@ -18,9 +18,13 @@ OCR_KEY=$(sed -n '6p' "$KEYS_FILE" | tr -d '\r\n')
 BUSINESS_CARD_KEY=$(sed -n '8p' "$KEYS_FILE" | tr -d '\r\n')
 VOICE_TRANSCRIPTION_KEY=$(sed -n '10p' "$KEYS_FILE" | tr -d '\r\n')
 EMAIL_AI_KEY=$(sed -n '12p' "$KEYS_FILE" | tr -d '\r\n')
-MASTER_AI_KEY=$(sed -n '13p' "$KEYS_FILE" | tr -d '\r\n')
-# Use master-ai key as default fallback
+MASTER_AI_KEY=$(sed -n '14p' "$KEYS_FILE" | tr -d '\r\n')
+# Use master-ai key as default fallback and for missing agent keys
 DEFAULT_KEY="$MASTER_AI_KEY"
+COMPLIANCE_SCANNER_KEY="$MASTER_AI_KEY"  # Use master key for compliance scanner
+LEGAL_AID_KEY="$MASTER_AI_KEY"  # Use master key for legal aid
+BOOKKEEPING_KEY="$MASTER_AI_KEY"  # Use master key for bookkeeping
+TAX_MANAGEMENT_KEY="$MASTER_AI_KEY"  # Use master key for tax management
 
 # Create or update .env file
 if [ ! -f "$ENV_FILE" ]; then
@@ -54,6 +58,10 @@ update_env_var "OPENAI_API_KEY_BUSINESS_CARD" "$BUSINESS_CARD_KEY"
 update_env_var "OPENAI_API_KEY_VOICE_TRANSCRIPTION" "$VOICE_TRANSCRIPTION_KEY"
 update_env_var "OPENAI_API_KEY_EMAIL_AI" "$EMAIL_AI_KEY"
 update_env_var "OPENAI_API_KEY_MASTER_AI" "$MASTER_AI_KEY"
+update_env_var "OPENAI_API_KEY_COMPLIANCE_SCANNER" "$COMPLIANCE_SCANNER_KEY"
+update_env_var "OPENAI_API_KEY_LEGAL_AID" "$LEGAL_AID_KEY"
+update_env_var "OPENAI_API_KEY_BOOKKEEPING" "$BOOKKEEPING_KEY"
+update_env_var "OPENAI_API_KEY_TAX_MANAGEMENT" "$TAX_MANAGEMENT_KEY"
 
 echo "✅ API keys updated in $ENV_FILE"
 

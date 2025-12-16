@@ -1,0 +1,35 @@
+# Quick Start Commands - Copy and Paste into Terminal
+
+# 1. Check Docker
+docker --version
+docker ps
+
+# 2. Start Docker Desktop (if needed)
+open -a Docker
+
+# 3. Navigate to project
+cd /Users/andrew/Documents/fs-tech/the-service-department-app
+
+# 4. Check current status
+docker-compose ps
+
+# 5. Restart backend
+docker-compose restart backend
+
+# 6. Wait for startup
+sleep 20
+
+# 7. Check status
+docker-compose ps
+
+# 8. Check logs
+docker logs --tail 30 service-department-backend
+
+# 9. Test endpoints
+curl http://192.168.4.100:4000/
+curl http://192.168.4.100:4000/api/health
+
+# 10. Test database
+docker-compose exec backend node -e "require('./src/lib/prisma').default.\$connect().then(() => console.log('✅ Database OK')).catch(e => console.error('❌ DB Error:', e.message))"
+
+

@@ -146,3 +146,7 @@ const aiDraft = await emailService.draftEmailWithAI(emailId, {
 ✅ Admin macOS app has agent management
 ✅ Database schema supports all agent data
 
+
+
+
+

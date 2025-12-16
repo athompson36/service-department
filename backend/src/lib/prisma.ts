@@ -24,6 +24,20 @@ const prisma = new PrismaClient({
   log: process.env.NODE_ENV === 'development' ? ['query', 'error', 'warn'] : ['error'],
 });
 
+// Export pool for health monitoring
+export { pool };
+
+// Get pool statistics for health monitoring
+export function getPoolStats() {
+  return {
+    total: pool.totalCount,
+    idle: pool.idleCount,
+    waiting: pool.waitingCount,
+    active: pool.totalCount - pool.idleCount,
+    usagePercentage: pool.totalCount > 0 ? ((pool.totalCount - pool.idleCount) / pool.totalCount) * 100 : 0,
+  };
+}
+
 // Graceful shutdown
 process.on('beforeExit', async () => {
   await prisma.$disconnect();

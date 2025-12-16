@@ -23,6 +23,7 @@ import { customerService } from '../services/customerService';
 import { Customer } from '../types';
 import JobInterpretationAI from '../components/JobInterpretationAI';
 import PhotoUploadWithAnalysis from '../components/PhotoUploadWithAnalysis';
+import VoiceRecording from '../components/VoiceRecording';
 
 export default function CreateJobScreen() {
   const route = useRoute();
@@ -249,6 +250,23 @@ export default function CreateJobScreen() {
           multiline
           numberOfLines={4}
         />
+        
+        {/* Voice Recording */}
+        <View style={styles.voiceRecordingContainer}>
+          <VoiceRecording
+            initialTranscription={formData.notes}
+            placeholder="Record voice notes for this job..."
+            onTranscriptionChange={(transcription) => {
+              setFormData({ ...formData, notes: transcription });
+            }}
+            onTranscriptionComplete={(transcription) => {
+              if (transcription.trim()) {
+                setFormData({ ...formData, notes: transcription });
+              }
+            }}
+          />
+        </View>
+
         {formData.notes && (
           <JobInterpretationAI
             jobNotes={formData.notes}
@@ -476,6 +494,10 @@ const styles = StyleSheet.create({
     fontSize: 16,
     color: '#007AFF',
     fontWeight: '600',
+  },
+  voiceRecordingContainer: {
+    marginTop: 12,
+    marginBottom: 12,
   },
   loadingContainer: {
     padding: 40,

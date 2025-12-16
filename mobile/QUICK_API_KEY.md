@@ -44,3 +44,7 @@ The API key should start with `tsd_` or be a long hex string.
 - Verify API URL in `src/config/api.ts` is `http://192.168.4.100:4000`
 - Make sure your Mac/simulator can reach the backend IP
 
+
+
+
+
