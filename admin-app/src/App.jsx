@@ -23,6 +23,8 @@ import QuotesPage from './pages/QuotesPage';
 import TimeCardsPage from './pages/TimeCardsPage';
 import EmailsPage from './pages/EmailsPage';
 import SchedulingPage from './pages/SchedulingPage';
+import InvoicesPage from './pages/InvoicesPage';
+import PaymentsPage from './pages/PaymentsPage';
 import Sidebar from './components/Sidebar';
 import MasterAIChat from './components/MasterAIChat';
 import ErrorBoundary from './components/ErrorBoundary';
@@ -102,6 +104,8 @@ function App() {
                     <Route path="/time-cards" element={<TimeCardsPage apiKey={apiKey} />} />
                     <Route path="/emails" element={<EmailsPage apiKey={apiKey} />} />
                     <Route path="/scheduling" element={<SchedulingPage apiKey={apiKey} />} />
+                    <Route path="/invoices" element={<InvoicesPage apiKey={apiKey} />} />
+                    <Route path="/payments" element={<PaymentsPage apiKey={apiKey} />} />
                     <Route path="*" element={<Navigate to="/" replace />} />
               </Routes>
             </ErrorBoundary>

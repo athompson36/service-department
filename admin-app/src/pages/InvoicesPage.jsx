@@ -1,0 +1,756 @@
+/**
+ * Invoices Page
+ * View, manage, approve, and send invoices
+ */
+
+import React, { useState, useEffect } from 'react';
+import apiService from '../services/apiService';
+import { exportService } from '../services/exportService';
+import { notificationService } from '../services/notificationService';
+import Modal from '../components/Modal';
+import AdvancedSearch from '../components/AdvancedSearch';
+import './InvoicesPage.css';
+
+function InvoicesPage({ apiKey }) {
+  const [invoices, setInvoices] = useState([]);
+  const [jobs, setJobs] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [showModal, setShowModal] = useState(false);
+  const [showGenerateModal, setShowGenerateModal] = useState(false);
+  const [showDetailModal, setShowDetailModal] = useState(false);
+  const [editingInvoice, setEditingInvoice] = useState(null);
+  const [viewingInvoice, setViewingInvoice] = useState(null);
+  const [generatingJob, setGeneratingJob] = useState(null);
+  const [saving, setSaving] = useState(false);
+  const [searchTerm, setSearchTerm] = useState('');
+  const [filters, setFilters] = useState({});
+
+  useEffect(() => {
+    apiService.setApiKey(apiKey);
+    loadData();
+  }, [apiKey]);
+
+  const loadData = async () => {
+    try {
+      const [invoicesData, jobsData] = await Promise.all([
+        apiService.getInvoices().catch(() => []),
+        apiService.getJobs().catch(() => []),
+      ]);
+      setInvoices(invoicesData || []);
+      setJobs(jobsData || []);
+      setLoading(false);
+    } catch (error) {
+      console.error('Error loading data:', error);
+      setLoading(false);
+    }
+  };
+
+  const handleGenerate = (job) => {
+    setGeneratingJob(job);
+    setShowGenerateModal(true);
+  };
+
+  const handleEdit = async (invoice) => {
+    try {
+      const fullInvoice = await apiService.getInvoice(invoice.id);
+      setEditingInvoice(fullInvoice);
+      setShowModal(true);
+    } catch (error) {
+      console.error('Error loading invoice:', error);
+      notificationService.showNotification('Failed to load invoice details', 'error');
+    }
+  };
+
+  const handleView = async (invoice) => {
+    try {
+      const fullInvoice = await apiService.getInvoice(invoice.id);
+      setViewingInvoice(fullInvoice);
+      setShowDetailModal(true);
+    } catch (error) {
+      console.error('Error loading invoice:', error);
+      notificationService.showNotification('Failed to load invoice details', 'error');
+    }
+  };
+
+  const handleApprove = async (invoice) => {
+    if (!window.confirm(`Approve and send invoice ${invoice.invoiceNumber}?`)) {
+      return;
+    }
+
+    try {
+      await apiService.approveInvoice(invoice.id);
+      notificationService.showNotification('Invoice approved and sent successfully', 'success');
+      loadData();
+    } catch (error) {
+      console.error('Error approving invoice:', error);
+      notificationService.showNotification(
+        `Failed to approve invoice: ${error.response?.data?.error?.message || error.message}`,
+        'error'
+      );
+    }
+  };
+
+  const handleMarkPaid = async (invoice) => {
+    if (!window.confirm(`Mark invoice ${invoice.invoiceNumber} as paid?`)) {
+      return;
+    }
+
+    try {
+      await apiService.markInvoicePaid(invoice.id);
+      notificationService.showNotification('Invoice marked as paid', 'success');
+      loadData();
+    } catch (error) {
+      console.error('Error marking invoice as paid:', error);
+      notificationService.showNotification(
+        `Failed to mark invoice as paid: ${error.response?.data?.error?.message || error.message}`,
+        'error'
+      );
+    }
+  };
+
+  const handleVoid = async (invoice) => {
+    const reason = window.prompt('Enter void reason:');
+    if (!reason) return;
+
+    if (!window.confirm(`Void invoice ${invoice.invoiceNumber}? This action cannot be undone.`)) {
+      return;
+    }
+
+    try {
+      await apiService.voidInvoice(invoice.id);
+      notificationService.showNotification('Invoice voided', 'info');
+      loadData();
+    } catch (error) {
+      console.error('Error voiding invoice:', error);
+      notificationService.showNotification(
+        `Failed to void invoice: ${error.response?.data?.error?.message || error.message}`,
+        'error'
+      );
+    }
+  };
+
+  const handleDelete = async (invoice) => {
+    if (!window.confirm(`Delete invoice ${invoice.invoiceNumber}? This action cannot be undone.`)) {
+      return;
+    }
+
+    try {
+      await apiService.deleteInvoice(invoice.id);
+      notificationService.showNotification('Invoice deleted successfully', 'success');
+      loadData();
+    } catch (error) {
+      console.error('Error deleting invoice:', error);
+      notificationService.showNotification(
+        `Failed to delete invoice: ${error.response?.data?.error?.message || error.message}`,
+        'error'
+      );
+    }
+  };
+
+  const handleSave = async (formData) => {
+    setSaving(true);
+    try {
+      if (editingInvoice) {
+        await apiService.updateInvoice(editingInvoice.id, formData);
+        notificationService.showNotification('Invoice updated successfully', 'success');
+      }
+      setShowModal(false);
+      setEditingInvoice(null);
+      loadData();
+    } catch (error) {
+      console.error('Error saving invoice:', error);
+      notificationService.showNotification(
+        `Failed to save invoice: ${error.response?.data?.error?.message || error.message}`,
+        'error'
+      );
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleGenerateInvoice = async (formData) => {
+    setSaving(true);
+    try {
+      await apiService.generateInvoiceFromJob(generatingJob.id, formData);
+      notificationService.showNotification('Invoice generated successfully', 'success');
+      setShowGenerateModal(false);
+      setGeneratingJob(null);
+      loadData();
+    } catch (error) {
+      console.error('Error generating invoice:', error);
+      notificationService.showNotification(
+        `Failed to generate invoice: ${error.response?.data?.error?.message || error.message}`,
+        'error'
+      );
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const filteredInvoices = invoices.filter(invoice => {
+    const matchesSearch = !searchTerm ||
+      invoice.invoiceNumber?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      invoice.job?.jobNumber?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      invoice.job?.customer?.name?.toLowerCase().includes(searchTerm.toLowerCase());
+    
+    const matchesStatus = !filters.status || invoice.status?.toLowerCase() === filters.status.toLowerCase();
+    
+    return matchesSearch && matchesStatus;
+  });
+
+  const handleExport = (format) => {
+    if (filteredInvoices.length === 0) {
+      notificationService.showNotification('No invoices to export', 'warning');
+      return;
+    }
+
+    const exportData = filteredInvoices.map(invoice => ({
+      'Invoice Number': invoice.invoiceNumber || '',
+      'Job': invoice.job?.jobNumber || 'N/A',
+      'Customer': invoice.job?.customer?.name || 'N/A',
+      'Status': invoice.status || '',
+      'Subtotal': invoice.subtotal ? `$${parseFloat(invoice.subtotal).toFixed(2)}` : 'N/A',
+      'Tax': invoice.tax ? `$${parseFloat(invoice.tax).toFixed(2)}` : 'N/A',
+      'Total': invoice.total ? `$${parseFloat(invoice.total).toFixed(2)}` : 'N/A',
+      'Due Date': invoice.dueDate ? new Date(invoice.dueDate).toLocaleDateString() : 'N/A',
+      'Issued': invoice.issuedAt ? new Date(invoice.issuedAt).toLocaleDateString() : 'N/A',
+      'Paid': invoice.paidAt ? new Date(invoice.paidAt).toLocaleDateString() : 'N/A',
+    }));
+
+    if (format === 'csv') {
+      exportService.exportToCsv(exportData, `invoices-${Date.now()}.csv`);
+    } else if (format === 'json') {
+      exportService.exportToJson(exportData, `invoices-${Date.now()}.json`);
+    }
+  };
+
+  const searchFilters = [
+    {
+      key: 'status',
+      label: 'Status',
+      type: 'select',
+      options: [
+        { value: 'draft', label: 'Draft' },
+        { value: 'sent', label: 'Sent' },
+        { value: 'paid', label: 'Paid' },
+        { value: 'void', label: 'Void' },
+      ],
+    },
+  ];
+
+  // Get jobs that can generate invoices (completed or in progress)
+  const jobsForInvoice = jobs.filter(job => 
+    job.status === 'completed' || job.status === 'in-progress'
+  );
+
+  if (loading) {
+    return <div className="page-loading">Loading invoices...</div>;
+  }
+
+  return (
+    <div className="invoices-page">
+      <div className="page-header">
+        <h1>Invoices</h1>
+        <div className="header-actions">
+          <button 
+            onClick={() => setShowGenerateModal(true)} 
+            className="glass-button glass-button-primary"
+            disabled={jobsForInvoice.length === 0}
+            title={jobsForInvoice.length === 0 ? 'No jobs available for invoice generation' : ''}
+          >
+            + Generate Invoice
+          </button>
+          <div className="export-buttons">
+            <button onClick={() => handleExport('csv')} className="glass-button glass-button-secondary">
+              Export CSV
+            </button>
+            <button onClick={() => handleExport('json')} className="glass-button glass-button-secondary">
+              Export JSON
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <AdvancedSearch
+        fields={searchFilters}
+        onSearch={({ searchTerm: term, filters: newFilters }) => {
+          setSearchTerm(term);
+          setFilters(newFilters);
+        }}
+        initialFilters={filters}
+      />
+
+      <div className="invoices-table-container glass-card">
+        <table className="invoices-table">
+          <thead>
+            <tr>
+              <th>Invoice #</th>
+              <th>Job</th>
+              <th>Customer</th>
+              <th>Status</th>
+              <th>Total</th>
+              <th>Due Date</th>
+              <th>Issued</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            {filteredInvoices.length === 0 ? (
+              <tr>
+                <td colSpan="8" className="empty-state">
+                  No invoices found
+                </td>
+              </tr>
+            ) : (
+              filteredInvoices.map((invoice) => (
+                <tr key={invoice.id}>
+                  <td>{invoice.invoiceNumber}</td>
+                  <td>{invoice.job?.jobNumber || 'N/A'}</td>
+                  <td>{invoice.job?.customer?.name || 'N/A'}</td>
+                  <td>
+                    <span className={`status-badge status-${invoice.status?.toLowerCase()}`}>
+                      {invoice.status}
+                    </span>
+                  </td>
+                  <td>{invoice.total ? `$${parseFloat(invoice.total).toFixed(2)}` : 'N/A'}</td>
+                  <td>{invoice.dueDate ? new Date(invoice.dueDate).toLocaleDateString() : 'N/A'}</td>
+                  <td>{invoice.issuedAt ? new Date(invoice.issuedAt).toLocaleDateString() : 'N/A'}</td>
+                  <td>
+                    <div className="table-actions">
+                      <button onClick={() => handleView(invoice)} className="icon-button" title="View">
+                        👁️
+                      </button>
+                      {invoice.status === 'draft' && (
+                        <>
+                          <button onClick={() => handleEdit(invoice)} className="icon-button" title="Edit">
+                            ✏️
+                          </button>
+                          <button onClick={() => handleApprove(invoice)} className="icon-button" title="Approve & Send">
+                            ✅
+                          </button>
+                          <button onClick={() => handleDelete(invoice)} className="icon-button" title="Delete">
+                            🗑️
+                          </button>
+                        </>
+                      )}
+                      {invoice.status === 'sent' && (
+                        <>
+                          <button onClick={() => handleMarkPaid(invoice)} className="icon-button" title="Mark as Paid">
+                            💰
+                          </button>
+                          <button onClick={() => handleVoid(invoice)} className="icon-button" title="Void">
+                            ⚠️
+                          </button>
+                        </>
+                      )}
+                      {invoice.status === 'paid' && (
+                        <button onClick={() => handleView(invoice)} className="icon-button" title="View Details">
+                          📄
+                        </button>
+                      )}
+                    </div>
+                  </td>
+                </tr>
+              ))
+            )}
+          </tbody>
+        </table>
+      </div>
+
+      <Modal
+        isOpen={showModal}
+        onClose={() => {
+          setShowModal(false);
+          setEditingInvoice(null);
+        }}
+        title={editingInvoice ? 'Edit Invoice' : 'Create Invoice'}
+        size="large"
+      >
+        <InvoiceForm
+          invoice={editingInvoice}
+          onSave={handleSave}
+          onCancel={() => {
+            setShowModal(false);
+            setEditingInvoice(null);
+          }}
+          loading={saving}
+        />
+      </Modal>
+
+      <Modal
+        isOpen={showGenerateModal}
+        onClose={() => {
+          setShowGenerateModal(false);
+          setGeneratingJob(null);
+        }}
+        title="Generate Invoice from Job"
+        size="large"
+      >
+        <GenerateInvoiceForm
+          jobs={jobsForInvoice}
+          selectedJob={generatingJob}
+          onJobSelect={setGeneratingJob}
+          onSave={handleGenerateInvoice}
+          onCancel={() => {
+            setShowGenerateModal(false);
+            setGeneratingJob(null);
+          }}
+          loading={saving}
+        />
+      </Modal>
+
+      <Modal
+        isOpen={showDetailModal}
+        onClose={() => {
+          setShowDetailModal(false);
+          setViewingInvoice(null);
+        }}
+        title={`Invoice ${viewingInvoice?.invoiceNumber}`}
+        size="large"
+      >
+        <InvoiceDetail invoice={viewingInvoice} />
+      </Modal>
+    </div>
+  );
+}
+
+function InvoiceForm({ invoice, onSave, onCancel, loading }) {
+  const [formData, setFormData] = useState({
+    subtotal: '',
+    tax: '',
+    total: '',
+    notes: '',
+  });
+
+  useEffect(() => {
+    if (invoice) {
+      setFormData({
+        subtotal: invoice.subtotal ? parseFloat(invoice.subtotal).toFixed(2) : '',
+        tax: invoice.tax ? parseFloat(invoice.tax).toFixed(2) : '',
+        total: invoice.total ? parseFloat(invoice.total).toFixed(2) : '',
+        notes: invoice.notes || '',
+      });
+    }
+  }, [invoice]);
+
+  const handleChange = (e) => {
+    const { name, value } = e.target;
+    setFormData(prev => ({ ...prev, [name]: value }));
+  };
+
+  const handleSubmit = (e) => {
+    e.preventDefault();
+    const submitData = {
+      ...formData,
+      subtotal: formData.subtotal ? parseFloat(formData.subtotal) : 0,
+      tax: formData.tax ? parseFloat(formData.tax) : 0,
+      total: formData.total ? parseFloat(formData.total) : 0,
+    };
+    onSave(submitData);
+  };
+
+  return (
+    <form onSubmit={handleSubmit} className="invoice-form">
+      <div className="form-row">
+        <div className="form-group">
+          <label>Subtotal</label>
+          <input
+            type="number"
+            step="0.01"
+            name="subtotal"
+            value={formData.subtotal}
+            onChange={handleChange}
+          />
+        </div>
+        <div className="form-group">
+          <label>Tax</label>
+          <input
+            type="number"
+            step="0.01"
+            name="tax"
+            value={formData.tax}
+            onChange={handleChange}
+          />
+        </div>
+        <div className="form-group">
+          <label>Total</label>
+          <input
+            type="number"
+            step="0.01"
+            name="total"
+            value={formData.total}
+            onChange={handleChange}
+          />
+        </div>
+      </div>
+
+      <div className="form-row">
+        <div className="form-group">
+          <label>Notes</label>
+          <textarea
+            name="notes"
+            value={formData.notes}
+            onChange={handleChange}
+            rows={4}
+          />
+        </div>
+      </div>
+
+      <div className="form-actions">
+        <button type="button" onClick={onCancel} className="glass-button glass-button-secondary" disabled={loading}>
+          Cancel
+        </button>
+        <button type="submit" className="glass-button glass-button-primary" disabled={loading}>
+          {loading ? 'Saving...' : 'Update Invoice'}
+        </button>
+      </div>
+    </form>
+  );
+}
+
+function GenerateInvoiceForm({ jobs, selectedJob, onJobSelect, onSave, onCancel, loading }) {
+  const [formData, setFormData] = useState({
+    jobId: '',
+    dueDateDays: 30,
+    notes: '',
+    useQuote: false,
+    quoteId: '',
+  });
+
+  const handleChange = (e) => {
+    const { name, value, type, checked } = e.target;
+    setFormData(prev => ({
+      ...prev,
+      [name]: type === 'checkbox' ? checked : value,
+    }));
+    if (name === 'jobId') {
+      const job = jobs.find(j => j.id === value);
+      onJobSelect(job || null);
+    }
+  };
+
+  const handleSubmit = (e) => {
+    e.preventDefault();
+    if (!formData.jobId) {
+      notificationService.showNotification('Please select a job', 'warning');
+      return;
+    }
+    const submitData = {
+      dueDateDays: parseInt(formData.dueDateDays) || 30,
+      notes: formData.notes || undefined,
+      useQuote: formData.useQuote && formData.quoteId ? true : false,
+      quoteId: formData.useQuote && formData.quoteId ? formData.quoteId : undefined,
+    };
+    onSave(submitData);
+  };
+
+  const selectedJobData = selectedJob || jobs.find(j => j.id === formData.jobId);
+  // Quotes may not be loaded with jobs, so we'll handle that gracefully
+  const availableQuotes = (selectedJobData?.quotes && Array.isArray(selectedJobData.quotes)) 
+    ? selectedJobData.quotes.filter(q => q.status === 'accepted') 
+    : [];
+
+  return (
+    <form onSubmit={handleSubmit} className="generate-invoice-form">
+      <div className="form-row">
+        <div className="form-group">
+          <label>Job *</label>
+          <select
+            name="jobId"
+            value={formData.jobId}
+            onChange={handleChange}
+            required
+          >
+            <option value="">Select Job</option>
+            {jobs.map(job => (
+              <option key={job.id} value={job.id}>
+                {job.jobNumber} - {job.customer?.name} ({job.status})
+              </option>
+            ))}
+          </select>
+        </div>
+      </div>
+
+      {selectedJobData && (
+        <>
+          <div className="form-row">
+            <div className="form-group">
+              <label>Due Date (Days from now)</label>
+              <input
+                type="number"
+                name="dueDateDays"
+                value={formData.dueDateDays}
+                onChange={handleChange}
+                min="1"
+                max="365"
+              />
+            </div>
+          </div>
+
+          <div className="form-row">
+            <div className="form-group">
+              <label>
+                <input
+                  type="checkbox"
+                  name="useQuote"
+                  checked={formData.useQuote}
+                  onChange={handleChange}
+                  disabled={availableQuotes.length === 0}
+                />
+                Use Accepted Quote
+              </label>
+              {availableQuotes.length === 0 && (
+                <small className="form-hint">No accepted quotes available for this job</small>
+              )}
+            </div>
+          </div>
+
+          {formData.useQuote && availableQuotes.length > 0 && (
+            <div className="form-row">
+              <div className="form-group">
+                <label>Quote</label>
+                <select
+                  name="quoteId"
+                  value={formData.quoteId}
+                  onChange={handleChange}
+                >
+                  <option value="">Select Quote</option>
+                  {availableQuotes.map(quote => (
+                    <option key={quote.id} value={quote.id}>
+                      {quote.quoteNumber} - ${parseFloat(quote.total || 0).toFixed(2)}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+          )}
+
+          <div className="form-row">
+            <div className="form-group">
+              <label>Notes</label>
+              <textarea
+                name="notes"
+                value={formData.notes}
+                onChange={handleChange}
+                rows={4}
+              />
+            </div>
+          </div>
+        </>
+      )}
+
+      <div className="form-actions">
+        <button type="button" onClick={onCancel} className="glass-button glass-button-secondary" disabled={loading}>
+          Cancel
+        </button>
+        <button type="submit" className="glass-button glass-button-primary" disabled={loading || !formData.jobId}>
+          {loading ? 'Generating...' : 'Generate Invoice'}
+        </button>
+      </div>
+    </form>
+  );
+}
+
+function InvoiceDetail({ invoice }) {
+  if (!invoice) return null;
+
+  const lineItems = invoice.lineItemsJson ? 
+    (typeof invoice.lineItemsJson === 'string' ? JSON.parse(invoice.lineItemsJson) : invoice.lineItemsJson) : 
+    [];
+
+  return (
+    <div className="invoice-detail">
+      <div className="detail-section">
+        <h3>Invoice Information</h3>
+        <div className="detail-grid">
+          <div className="detail-item">
+            <label>Invoice Number:</label>
+            <span>{invoice.invoiceNumber}</span>
+          </div>
+          <div className="detail-item">
+            <label>Status:</label>
+            <span className={`status-badge status-${invoice.status?.toLowerCase()}`}>
+              {invoice.status}
+            </span>
+          </div>
+          <div className="detail-item">
+            <label>Job:</label>
+            <span>{invoice.job?.jobNumber || 'N/A'}</span>
+          </div>
+          <div className="detail-item">
+            <label>Customer:</label>
+            <span>{invoice.job?.customer?.name || 'N/A'}</span>
+          </div>
+          <div className="detail-item">
+            <label>Due Date:</label>
+            <span>{invoice.dueDate ? new Date(invoice.dueDate).toLocaleDateString() : 'N/A'}</span>
+          </div>
+          <div className="detail-item">
+            <label>Issued:</label>
+            <span>{invoice.issuedAt ? new Date(invoice.issuedAt).toLocaleDateString() : 'N/A'}</span>
+          </div>
+          {invoice.paidAt && (
+            <div className="detail-item">
+              <label>Paid:</label>
+              <span>{new Date(invoice.paidAt).toLocaleDateString()}</span>
+            </div>
+          )}
+        </div>
+      </div>
+
+      {lineItems.length > 0 && invoice.showLineItems && (
+        <div className="detail-section">
+          <h3>Line Items</h3>
+          <table className="line-items-table">
+            <thead>
+              <tr>
+                <th>Description</th>
+                <th>Quantity</th>
+                <th>Unit Price</th>
+                <th>Total</th>
+              </tr>
+            </thead>
+            <tbody>
+              {lineItems.map((item, idx) => (
+                <tr key={idx}>
+                  <td>{item.description || item.name || 'N/A'}</td>
+                  <td>{item.quantity || 'N/A'}</td>
+                  <td>${item.unitPrice ? parseFloat(item.unitPrice).toFixed(2) : '0.00'}</td>
+                  <td>${item.total ? parseFloat(item.total).toFixed(2) : '0.00'}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      <div className="detail-section">
+        <h3>Pricing</h3>
+        <div className="detail-grid">
+          <div className="detail-item">
+            <label>Subtotal:</label>
+            <span>${invoice.subtotal ? parseFloat(invoice.subtotal).toFixed(2) : '0.00'}</span>
+          </div>
+          <div className="detail-item">
+            <label>Tax:</label>
+            <span>${invoice.tax ? parseFloat(invoice.tax).toFixed(2) : '0.00'}</span>
+          </div>
+          <div className="detail-item">
+            <label>Total:</label>
+            <span className="total-amount">${invoice.total ? parseFloat(invoice.total).toFixed(2) : '0.00'}</span>
+          </div>
+        </div>
+      </div>
+
+      {invoice.notes && (
+        <div className="detail-section">
+          <h3>Notes</h3>
+          <p>{invoice.notes}</p>
+        </div>
+      )}
+    </div>
+  );
+}
+
+export default InvoicesPage;
+

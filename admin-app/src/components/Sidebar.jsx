@@ -27,6 +27,8 @@ function Sidebar({ onLogout }) {
     { path: '/time-cards', icon: '⏰', label: 'Time Cards' },
     { path: '/emails', icon: '📧', label: 'Emails' },
     { path: '/scheduling', icon: '📅', label: 'Schedule' },
+    { path: '/invoices', icon: '🧾', label: 'Invoices' },
+    { path: '/payments', icon: '💳', label: 'Payments' },
     { path: '/settings', icon: '⚙️', label: 'Settings' },
   ];
 

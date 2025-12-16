@@ -7,7 +7,7 @@ const esbuild = require('esbuild');
 const path = require('path');
 const fs = require('fs');
 
-const entryPoint = path.join(__dirname, 'src', 'App.jsx');
+const entryPoint = path.join(__dirname, 'src', 'index.jsx');
 const outfile = path.join(__dirname, 'public', 'app.bundle.js');
 const cssOutfile = path.join(__dirname, 'public', 'app.bundle.css');
 

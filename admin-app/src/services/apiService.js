@@ -306,6 +306,52 @@ export const apiService = {
     return response.data.data;
   },
 
+  async generateInvoiceFromJob(jobId, options = {}) {
+    const response = await apiClient.post(`/invoices/jobs/${jobId}/generate-invoice`, options);
+    return response.data.data;
+  },
+
+  async markInvoicePaid(id) {
+    const response = await apiClient.post(`/invoices/${id}/mark-paid`);
+    return response.data.data;
+  },
+
+  async voidInvoice(id) {
+    const response = await apiClient.post(`/invoices/${id}/void`);
+    return response.data.data;
+  },
+
+  async deleteInvoice(id) {
+    const response = await apiClient.delete(`/invoices/${id}`);
+    return response.data.data;
+  },
+
+  // Payment methods
+  async recordCustomerPayment(data) {
+    const response = await apiClient.post('/payments/customer', data);
+    return response.data.data;
+  },
+
+  async getScheduledSupplierPayments() {
+    const response = await apiClient.get('/payments/supplier/scheduled');
+    return response.data.data;
+  },
+
+  async getSupplierPaymentsByJob(jobId) {
+    const response = await apiClient.get(`/payments/supplier/by-job/${jobId}`);
+    return response.data;
+  },
+
+  async getCashFlow() {
+    const response = await apiClient.get('/payments/cash-flow');
+    return response.data.data;
+  },
+
+  async unscheduleSupplierPayment(id) {
+    const response = await apiClient.post(`/payments/supplier/${id}/unschedule`);
+    return response.data.data;
+  },
+
   // Scheduling
   async getSchedule(startDate, endDate) {
     const params = new URLSearchParams();
