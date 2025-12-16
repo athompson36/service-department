@@ -22,13 +22,8 @@ import { RootStackParamList } from '../types/navigation';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import apiClient from '../config/api';
 
-// Try to import WebView, fallback to expo-web-browser if not available
-let WebView: any = null;
-try {
-  WebView = require('react-native-webview').WebView;
-} catch (e) {
-  console.warn('react-native-webview not found. Please install it: npx expo install react-native-webview');
-}
+// Import WebView properly to avoid duplicate registration
+import { WebView } from 'react-native-webview';
 
 type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
 
@@ -42,20 +37,6 @@ export default function PDFViewerScreen() {
   const [authHeaders, setAuthHeaders] = useState<string>('');
 
   useEffect(() => {
-    if (!WebView) {
-      Alert.alert(
-        'WebView Not Available',
-        'Please install react-native-webview:\n\nnpx expo install react-native-webview\n\nThen restart the app.',
-        [
-          {
-            text: 'OK',
-            onPress: () => navigation.goBack(),
-          },
-        ]
-      );
-      return;
-    }
-
     // Get auth token for WebView headers
     const loadAuthHeaders = async () => {
       try {
@@ -78,28 +59,6 @@ export default function PDFViewerScreen() {
   const handleLoadEnd = () => {
     setLoading(false);
   };
-
-  if (!WebView) {
-    return (
-      <View style={styles.container}>
-        <View style={styles.header}>
-          <TouchableOpacity
-            style={styles.closeButton}
-            onPress={() => navigation.goBack()}
-          >
-            <Text style={styles.closeButtonText}>✕ Close</Text>
-          </TouchableOpacity>
-        </View>
-        <View style={styles.errorContainer}>
-          <Text style={styles.errorText}>
-            WebView component not available.{'\n\n'}
-            Please install react-native-webview:{'\n\n'}
-            npx expo install react-native-webview
-          </Text>
-        </View>
-      </View>
-    );
-  }
 
   return (
     <View style={styles.container}>

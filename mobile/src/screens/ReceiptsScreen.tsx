@@ -57,7 +57,20 @@ export default function ReceiptsScreen() {
   };
 
   const renderReceipt = ({ item }: { item: Receipt }) => {
-    const extractedData = item.extractedDataJson as any;
+    // Safely parse extractedDataJson - it might be a string or already an object
+    let extractedData: any = null;
+    if (item.extractedDataJson) {
+      if (typeof item.extractedDataJson === 'string') {
+        try {
+          extractedData = JSON.parse(item.extractedDataJson);
+        } catch (e) {
+          console.warn('Failed to parse extractedDataJson:', e);
+          extractedData = null;
+        }
+      } else {
+        extractedData = item.extractedDataJson;
+      }
+    }
     const total = extractedData?.total || 0;
     const merchant = extractedData?.merchant || 'Unknown';
 
@@ -241,4 +254,7 @@ const styles = StyleSheet.create({
     fontSize: 16,
   },
 });
+
+
+
 
