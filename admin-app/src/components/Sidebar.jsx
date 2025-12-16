@@ -29,6 +29,7 @@ function Sidebar({ onLogout }) {
     { path: '/scheduling', icon: '📅', label: 'Schedule' },
     { path: '/invoices', icon: '🧾', label: 'Invoices' },
     { path: '/payments', icon: '💳', label: 'Payments' },
+    { path: '/system-utilities', icon: '🛠️', label: 'System Utilities' },
     { path: '/settings', icon: '⚙️', label: 'Settings' },
   ];
 

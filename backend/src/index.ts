@@ -42,6 +42,7 @@ import { legalAidRouter } from "./routes/legal-aid";
 import { receiptsRouter } from "./routes/receipts";
 import { costSavingsRouter } from "./routes/cost-savings";
 import { serviceControlRouter } from "./routes/service-control";
+import { databaseUtilitiesRouter } from "./routes/database-utilities";
 
 dotenv.config();
 
@@ -126,6 +127,7 @@ v1Router.use("/legal-aid", legalAidRouter);
 v1Router.use("/receipts", receiptsRouter);
 v1Router.use("/cost-savings", costSavingsRouter);
 v1Router.use("/service", serviceControlRouter);
+v1Router.use("/database-utilities", databaseUtilitiesRouter);
 // /users is already mounted above, before optionalAuthenticateApiKey
 
 // Mount v1 router at /api/v1
@@ -143,6 +145,7 @@ app.use("/api/compliance-scanner", complianceScannerRouter);
 app.use("/api/legal-aid", legalAidRouter);
 app.use("/api/receipts", receiptsRouter);
 app.use("/api/service", serviceControlRouter);
+app.use("/api/database-utilities", databaseUtilitiesRouter);
 app.use("/api/jobs", jobsRouter);
 app.use("/api/customers", customersRouter);
 app.use("/api/intake", intakeRouter);

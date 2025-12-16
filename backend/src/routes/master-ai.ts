@@ -8,6 +8,7 @@ import { authenticateApiKey, AuthenticatedRequest } from '../middleware/auth';
 import { masterAIService, MasterAIMessage, AgentCommand } from '../services/masterAIService';
 import { executeAgentTaskStream, getAllAgentStatuses } from '../services/aiAgentService';
 import { getAgentConfig } from '../config/aiAgents';
+import { databaseQueryService } from '../services/databaseQueryService';
 
 export const masterAIRouter = Router();
 
@@ -100,6 +101,16 @@ masterAIRouter.post('/chat/stream', authenticateApiKey, async (req: Authenticate
     // Use master-ai agent as the master coordinator
     const masterAgentId = 'master-ai';
     
+    // Get database stats for context
+    const dbStats = await databaseQueryService.getDatabaseStats();
+    const statsText = dbStats.success 
+      ? `\nCurrent Database Statistics:
+- Parts/Materials: ${dbStats.data?.parts || 0}
+- Jobs: ${dbStats.data?.jobs || 0}
+- Customers: ${dbStats.data?.customers || 0}
+- Employees: ${dbStats.data?.employees || 0}`
+      : '';
+
     // Build system prompt for master AI
     const systemPrompt = `You are the Master AI Assistant for The Service Department. You coordinate with specialized AI agents to help users.
 
@@ -109,18 +120,32 @@ ${agentList.map(id => {
   return `- ${id}: ${config?.description || 'Specialized agent'}`;
 }).join('\n')}
 
+DATABASE ACCESS:
+You have full read access to the database. When users ask about data in the system, you can query:
+- Parts/Materials: Use [QUERY:parts] with optional filters (search, category, isCommon, isTruckStock)
+- Jobs: Use [QUERY:jobs] with optional filters (search, status, customerId)
+- Customers: Use [QUERY:customers] with optional filters (search)
+- Employees: Use [QUERY:employees] with optional filters (search, isActive)
+- Statistics: Use [QUERY:stats] to get overall database statistics
+
+Query format: [QUERY:table] [FILTERS:json]
+Example: [QUERY:parts] [FILTERS:{"search":"wire","limit":10}]
+Example: [QUERY:stats] to get counts of all entities
+
 Your capabilities:
 1. Answer general questions about the system
-2. Coordinate with specialized agents when needed
-3. Understand user intent and route to appropriate agents
-4. Provide helpful responses about jobs, customers, invoices, employees, etc.
-5. Help with navigation and app features
+2. Query the database to answer questions about data (parts, jobs, customers, employees)
+3. Coordinate with specialized agents when needed
+4. Understand user intent and route to appropriate agents
+5. Provide helpful responses about jobs, customers, invoices, employees, etc.
+6. Help with navigation and app features
 
 When a user asks something that requires a specialized agent:
 - Use the format: [AGENT:agent-id] [COMMAND:task description]
 - Example: [AGENT:job-interpretation] [COMMAND:Analyze this job description and extract materials needed]
 
 For general questions, respond directly. For specialized tasks, coordinate with agents.
+For questions about data in the system, use database queries to provide accurate information.${statsText}
 
 Always be helpful, concise, and professional.`;
 
@@ -293,6 +318,60 @@ masterAIRouter.post('/execute-command/stream', authenticateApiKey, async (req: A
       })}\n\n`);
       res.end();
     }
+  }
+});
+
+/**
+ * POST /api/master-ai/query
+ * Query the database (for use by master AI when processing queries)
+ */
+masterAIRouter.post('/query', authenticateApiKey, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const { table, filters } = req.body;
+
+    if (!table) {
+      return res.status(400).json({
+        success: false,
+        error: { message: 'Table name is required' },
+      });
+    }
+
+    let result;
+    switch (table.toLowerCase()) {
+      case 'parts':
+        result = await databaseQueryService.queryParts(filters);
+        break;
+      case 'jobs':
+        result = await databaseQueryService.queryJobs(filters);
+        break;
+      case 'customers':
+        result = await databaseQueryService.queryCustomers(filters);
+        break;
+      case 'employees':
+        result = await databaseQueryService.queryEmployees(filters);
+        break;
+      case 'stats':
+        result = await databaseQueryService.getDatabaseStats();
+        break;
+      default:
+        return res.status(400).json({
+          success: false,
+          error: { message: `Unknown table: ${table}. Available: parts, jobs, customers, employees, stats` },
+        });
+    }
+
+    res.json({
+      success: result.success,
+      data: result.data,
+      count: result.count,
+      error: result.error,
+    });
+  } catch (error: any) {
+    console.error('Error in database query:', error);
+    res.status(500).json({
+      success: false,
+      error: { message: error.message || 'Failed to query database' },
+    });
   }
 });
 

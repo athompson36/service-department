@@ -31,13 +31,21 @@ function MaterialsPage({ apiKey }) {
   const loadParts = async () => {
     try {
       setLoading(true);
+      console.log('[MaterialsPage] Loading parts, API Key:', apiKey ? `${apiKey.substring(0, 10)}...` : 'MISSING');
+      console.log('[MaterialsPage] API Base URL:', apiClient?.defaults?.baseURL);
+      
       const data = await apiService.getParts();
-      setParts(data || []);
-      if (!data || data.length === 0) {
-        notificationService.showNotification('No parts found in database', 'info');
-      }
+      console.log('[MaterialsPage] Received data type:', typeof data, 'Is array:', Array.isArray(data));
+      console.log('[MaterialsPage] Data:', data);
+      
+      // Ensure data is an array
+      const partsArray = Array.isArray(data) ? data : (data?.data && Array.isArray(data.data) ? data.data : []);
+      console.log('[MaterialsPage] Setting parts array with length:', partsArray.length);
+      setParts(partsArray);
     } catch (error) {
-      console.error('Error loading parts:', error);
+      console.error('[MaterialsPage] Error loading parts:', error);
+      console.error('[MaterialsPage] Error response:', error.response?.data);
+      console.error('[MaterialsPage] Error status:', error.response?.status);
       const errorMessage = error.response?.data?.error?.message || error.message || 'Failed to load parts';
       notificationService.showNotification(`Error loading parts: ${errorMessage}`, 'error');
       setParts([]);
@@ -138,10 +146,14 @@ function MaterialsPage({ apiKey }) {
 
     setImporting(true);
     try {
+      console.log('[MaterialsPage] Starting file import:', file.name);
       const formData = new FormData();
       formData.append('file', file);
 
       const apiBaseUrl = apiClient.defaults.baseURL || 'http://192.168.4.100:4000/api/v1';
+      console.log('[MaterialsPage] Uploading to:', `${apiBaseUrl}/parts/import/csv`);
+      console.log('[MaterialsPage] API Key:', apiKey ? `${apiKey.substring(0, 10)}...` : 'MISSING');
+      
       const response = await fetch(`${apiBaseUrl}/parts/import/csv`, {
         method: 'POST',
         headers: {
@@ -150,21 +162,56 @@ function MaterialsPage({ apiKey }) {
         body: formData,
       });
 
+      console.log('[MaterialsPage] Import response status:', response.status);
       const result = await response.json();
+      console.log('[MaterialsPage] Import result:', result);
       
       if (!response.ok) {
         throw new Error(result.error?.message || 'Import failed');
       }
 
+      if (!result.data) {
+        throw new Error('Invalid response format from server');
+      }
+
+      // Show detailed success message
+      const created = result.data.created || 0;
+      const skipped = result.data.skipped || 0;
+      const errors = result.data.errors || 0;
+      
+      let successMessage = '';
+      if (created > 0) {
+        successMessage = `✅ Successfully imported ${created} part${created === 1 ? '' : 's'}!`;
+        if (skipped > 0) {
+          successMessage += ` (${skipped} skipped)`;
+        }
+        if (errors > 0) {
+          successMessage += ` (${errors} errors)`;
+        }
+      } else if (skipped > 0) {
+        successMessage = `ℹ️ Import completed: ${skipped} part${skipped === 1 ? ' was' : 's were'} already in database`;
+      } else {
+        successMessage = '⚠️ Import completed with no new parts added';
+      }
+      
       notificationService.showNotification(
-        `Import complete: ${result.data.created} created, ${result.data.skipped} skipped, ${result.data.errors} errors`,
-        result.data.errors > 0 ? 'warning' : 'success'
+        successMessage,
+        errors > 0 ? 'warning' : (created > 0 ? 'success' : 'info')
       );
       
-      loadParts();
+      // Close modal first
       setShowImportModal(false);
+      
+      // Reload parts immediately and again after a short delay to ensure database is updated
+      console.log('[MaterialsPage] Reloading parts after import...');
+      loadParts();
+      setTimeout(() => {
+        console.log('[MaterialsPage] Refreshing parts again to ensure all data is loaded...');
+        loadParts();
+      }, 1000);
     } catch (error) {
       console.error('Error importing file:', error);
+      console.error('Error details:', error.response || error);
       notificationService.showNotification(
         `Failed to import file: ${error.message}`,
         'error'
@@ -184,7 +231,20 @@ function MaterialsPage({ apiKey }) {
       const formData = new FormData();
       formData.append('image', file);
 
-      const apiBaseUrl = apiClient.defaults.baseURL || 'http://192.168.4.100:4000/api/v1';
+      // Get API base URL - try multiple sources
+      let apiBaseUrl = apiClient?.defaults?.baseURL;
+      if (!apiBaseUrl && window.electronAPI) {
+        try {
+          apiBaseUrl = await window.electronAPI.getApiBaseUrl();
+        } catch (e) {
+          console.warn('Could not get API URL from Electron:', e);
+        }
+      }
+      if (!apiBaseUrl) {
+        apiBaseUrl = 'http://192.168.4.100:4000/api/v1';
+      }
+      
+      console.log('[MaterialsPage] Importing image to:', `${apiBaseUrl}/parts/import/image`);
       const response = await fetch(`${apiBaseUrl}/parts/import/image`, {
         method: 'POST',
         headers: {
@@ -272,7 +332,28 @@ function MaterialsPage({ apiKey }) {
             {filteredParts.length === 0 ? (
               <tr>
                 <td colSpan="7" className="empty-state">
-                  No parts found. Click "Add Part" to create one.
+                  {parts.length === 0 ? (
+                    <>
+                      No materials found. Import materials from a spreadsheet or photo, or click "Add Part" to create one manually.
+                      <div style={{ marginTop: '16px' }}>
+                        <button 
+                          onClick={() => setShowImportModal(true)} 
+                          className="glass-button glass-button-primary"
+                          style={{ marginRight: '8px' }}
+                        >
+                          📥 Import Materials
+                        </button>
+                        <button 
+                          onClick={handleAdd} 
+                          className="glass-button glass-button-secondary"
+                        >
+                          + Add Part
+                        </button>
+                      </div>
+                    </>
+                  ) : (
+                    'No parts match your search criteria. Try adjusting your filters.'
+                  )}
                 </td>
               </tr>
             ) : (

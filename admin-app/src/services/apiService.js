@@ -248,8 +248,17 @@ export const apiService = {
 
   // Parts/Materials
   async getParts() {
-    const response = await apiClient.get('/parts');
-    return response.data.data;
+    try {
+      console.log('[apiService] Getting parts from:', apiClient.defaults.baseURL + '/parts');
+      const response = await apiClient.get('/parts');
+      console.log('[apiService] Parts response status:', response.status);
+      console.log('[apiService] Parts response data:', response.data);
+      return response.data.data;
+    } catch (error) {
+      console.error('[apiService] Error in getParts:', error);
+      console.error('[apiService] Error response:', error.response?.data);
+      throw error;
+    }
   },
 
   async getPart(id) {
@@ -725,6 +734,67 @@ export const apiService = {
   async fixBackendService() {
     const response = await apiClient.post('/service/fix');
     return response.data.data;
+  },
+
+  // Database Utilities endpoints
+  async getDatabaseStatus() {
+    try {
+      console.log('[apiService] Getting database status...');
+      const response = await apiClient.get('/database-utilities/status');
+      console.log('[apiService] Database status response:', response);
+      console.log('[apiService] Database status data:', response.data);
+      // Handle both response.data.data and response.data structures
+      if (response.data && response.data.data) {
+        return response.data.data;
+      }
+      return response.data;
+    } catch (error) {
+      console.error('[apiService] Error getting database status:', error);
+      throw error;
+    }
+  },
+
+  async repairDatabaseTable(tableName) {
+    const response = await apiClient.post(`/database-utilities/repair/${tableName}`);
+    return response.data;
+  },
+
+  async clearDatabaseTable(tableName, isCritical = false) {
+    try {
+      console.log('[apiService] Clearing table:', tableName, 'isCritical:', isCritical);
+      const requestBody = {
+        confirm: true,
+      };
+      if (isCritical) {
+        requestBody.force = true;
+      }
+      console.log('[apiService] Request body:', requestBody);
+      
+      const response = await apiClient.post(`/database-utilities/clear/${tableName}`, requestBody);
+      console.log('[apiService] Clear response status:', response.status);
+      console.log('[apiService] Clear response:', response);
+      console.log('[apiService] Clear response.data:', response.data);
+      
+      // Return the full response data structure
+      if (response.data) {
+        return response.data;
+      }
+      return { success: true, data: response.data };
+    } catch (error) {
+      console.error('[apiService] Clear error:', error);
+      console.error('[apiService] Clear error.response:', error.response);
+      console.error('[apiService] Clear error.response?.data:', error.response?.data);
+      console.error('[apiService] Clear error.response?.status:', error.response?.status);
+      console.error('[apiService] Clear error.message:', error.message);
+      throw error;
+    }
+  },
+
+  async optimizeDatabase() {
+    const response = await apiClient.post('/database-utilities/optimize', {
+      confirm: true,
+    });
+    return response.data;
   },
 
   // Add more endpoints as needed...

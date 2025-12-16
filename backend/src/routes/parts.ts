@@ -8,6 +8,8 @@ import { extractMaterialListFromImages } from "../services/openaiService";
 import { extractTextFromImage } from "../services/ocrService";
 import { authenticateApiKey } from "../middleware/auth";
 import * as XLSX from "xlsx";
+import { analyzeCSVStructure, mapCSVRowToPart } from "../services/csvAnalysisService";
+import { analyzeAndNormalizePartsBatch } from "../services/partsDatabaseMaintenanceService";
 
 export const partsRouter = Router();
 
@@ -33,6 +35,8 @@ const storage = multer.diskStorage({
 const fileFilter = (req: any, file: Express.Multer.File, cb: multer.FileFilterCallback) => {
   const allowedMimes = [
     'text/csv',
+    'text/plain', // Some systems send CSV as text/plain
+    'application/csv',
     'application/vnd.ms-excel',
     'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', // .xlsx
     'image/jpeg',
@@ -42,10 +46,14 @@ const fileFilter = (req: any, file: Express.Multer.File, cb: multer.FileFilterCa
     'image/webp',
   ];
   
-  if (allowedMimes.includes(file.mimetype)) {
+  // Also check file extension as fallback
+  const fileExt = path.extname(file.originalname).toLowerCase();
+  const allowedExtensions = ['.csv', '.xls', '.xlsx', '.jpg', '.jpeg', '.png', '.gif', '.webp'];
+  
+  if (allowedMimes.includes(file.mimetype) || allowedExtensions.includes(fileExt)) {
     cb(null, true);
   } else {
-    cb(new Error(`File type ${file.mimetype} not allowed. Allowed types: CSV, Excel, Images.`));
+    cb(new Error(`File type ${file.mimetype} (${fileExt}) not allowed. Allowed types: CSV, Excel, Images.`));
   }
 };
 
@@ -103,6 +111,8 @@ partsRouter.get("/", async (req: Request, res: Response) => {
       ],
     });
 
+    console.log(`[PARTS] GET /api/parts - Found ${parts.length} parts`);
+    console.log(`[PARTS] Query params:`, req.query);
     res.json({ data: parts });
   } catch (error: any) {
     console.error("Error fetching parts:", error);
@@ -496,37 +506,81 @@ partsRouter.post(
             throw new Error("CSV file is empty");
           }
 
-          // Parse header
-          const headers = lines[0].split(",").map((h) => h.trim());
-          const nameIndex = headers.findIndex((h) => 
-            h.toLowerCase().includes("name") || h.toLowerCase().includes("part")
-          );
-          const partNumberIndex = headers.findIndex((h) => 
-            h.toLowerCase().includes("part") && h.toLowerCase().includes("number") ||
-            h.toLowerCase().includes("item") && h.toLowerCase().includes("#")
-          );
-          const categoryIndex = headers.findIndex((h) => 
-            h.toLowerCase().includes("category")
-          );
-          const unitIndex = headers.findIndex((h) => 
-            h.toLowerCase().includes("unit") || h.toLowerCase().includes("default")
-          );
-          const descriptionIndex = headers.findIndex((h) => 
-            h.toLowerCase().includes("description")
-          );
+          // Parse header - handle quoted CSV values
+          const parseCSVLine = (line: string): string[] => {
+            const result: string[] = [];
+            let current = '';
+            let inQuotes = false;
+            for (let i = 0; i < line.length; i++) {
+              const char = line[i];
+              if (char === '"') {
+                inQuotes = !inQuotes;
+              } else if (char === ',' && !inQuotes) {
+                result.push(current.trim());
+                current = '';
+              } else {
+                current += char;
+              }
+            }
+            result.push(current.trim());
+            return result;
+          };
 
-          // Parse rows
-          for (let i = 1; i < lines.length; i++) {
-            const values = lines[i].split(",").map((v) => v.trim());
-            if (values.length === 0 || !values[nameIndex]) continue;
-
-            materials.push({
-              name: values[nameIndex] || "",
-              partNumber: partNumberIndex >= 0 ? values[partNumberIndex] : null,
-              category: categoryIndex >= 0 ? values[categoryIndex] : "Uncategorized",
-              defaultUnit: unitIndex >= 0 ? values[unitIndex] : "each",
-              description: descriptionIndex >= 0 ? values[descriptionIndex] : null,
+          const headers = parseCSVLine(lines[0]);
+          console.log('[PARTS IMPORT] CSV Headers:', headers);
+          
+          // Parse first few rows to create sample data for AI analysis
+          const sampleRows: Array<Record<string, string>> = [];
+          for (let i = 1; i < Math.min(6, lines.length); i++) {
+            const values = parseCSVLine(lines[i]);
+            if (values.length === 0) continue;
+            const row: Record<string, string> = {};
+            headers.forEach((header, index) => {
+              row[header] = values[index] || '';
             });
+            sampleRows.push(row);
+          }
+
+          // Use AI to analyze CSV structure and map columns
+          console.log('[PARTS IMPORT] Analyzing CSV structure with AI...');
+          let columnMappings;
+          try {
+            const analysis = await analyzeCSVStructure(headers, sampleRows);
+            columnMappings = analysis.mappings;
+            console.log('[PARTS IMPORT] AI Analysis Result:', {
+              mappings: columnMappings,
+              detectedFormat: analysis.detectedFormat,
+              confidence: analysis.confidence,
+            });
+          } catch (analysisError: any) {
+            console.error('[PARTS IMPORT] AI analysis failed, using fallback:', analysisError.message);
+            // Fallback to basic heuristics (handled in analyzeCSVStructure)
+            const analysis = await analyzeCSVStructure(headers, sampleRows);
+            columnMappings = analysis.mappings;
+          }
+
+          // Parse all rows using AI-detected mappings
+          for (let i = 1; i < lines.length; i++) {
+            const values = parseCSVLine(lines[i]);
+            if (values.length === 0) continue;
+            
+            // Convert row array to object
+            const row: Record<string, string> = {};
+            headers.forEach((header, index) => {
+              row[header] = values[index] || '';
+            });
+
+            // Map row to part using AI-detected column mappings
+            const material = mapCSVRowToPart(row, columnMappings);
+            
+            // Skip if name is missing
+            if (!material.name || material.name.trim() === '') {
+              console.log(`[PARTS IMPORT] Skipping row ${i}: no name found`);
+              continue;
+            }
+            
+            materials.push(material);
+            console.log(`[PARTS IMPORT] Parsed material: ${material.name} (${material.partNumber || 'no part number'})`);
           }
         } else if (fileExt === ".xlsx" || fileExt === ".xls") {
           // Parse Excel
@@ -543,40 +597,58 @@ partsRouter.post(
           }
 
           const headers = (jsonData[0] as any[]).map((h: any) => 
-            String(h || "").trim().toLowerCase()
+            String(h || "").trim()
           );
-          const nameIndex = headers.findIndex((h) => 
-            h.includes("name") || h.includes("part")
-          );
-          const partNumberIndex = headers.findIndex((h) => 
-            (h.includes("part") && h.includes("number")) ||
-            (h.includes("item") && h.includes("#"))
-          );
-          const categoryIndex = headers.findIndex((h) => h.includes("category"));
-          const unitIndex = headers.findIndex((h) => 
-            h.includes("unit") || h.includes("default")
-          );
-          const descriptionIndex = headers.findIndex((h) => h.includes("description"));
+          
+          // Parse first few rows to create sample data for AI analysis
+          const sampleRows: Array<Record<string, string>> = [];
+          for (let i = 1; i < Math.min(6, jsonData.length); i++) {
+            const row = jsonData[i] as any[];
+            if (!row) continue;
+            const rowObj: Record<string, string> = {};
+            headers.forEach((header, index) => {
+              rowObj[header] = String(row[index] || '').trim();
+            });
+            sampleRows.push(rowObj);
+          }
 
+          // Use AI to analyze Excel structure and map columns
+          console.log('[PARTS IMPORT] Analyzing Excel structure with AI...');
+          let columnMappings;
+          try {
+            const analysis = await analyzeCSVStructure(headers, sampleRows);
+            columnMappings = analysis.mappings;
+            console.log('[PARTS IMPORT] AI Analysis Result:', {
+              mappings: columnMappings,
+              detectedFormat: analysis.detectedFormat,
+              confidence: analysis.confidence,
+            });
+          } catch (analysisError: any) {
+            console.error('[PARTS IMPORT] AI analysis failed, using fallback:', analysisError.message);
+            const analysis = await analyzeCSVStructure(headers, sampleRows);
+            columnMappings = analysis.mappings;
+          }
+
+          // Parse all rows using AI-detected mappings
           for (let i = 1; i < jsonData.length; i++) {
             const row = jsonData[i] as any[];
-            if (!row || !row[nameIndex]) continue;
+            if (!row) continue;
 
-            materials.push({
-              name: String(row[nameIndex] || "").trim(),
-              partNumber: partNumberIndex >= 0 && row[partNumberIndex] 
-                ? String(row[partNumberIndex]).trim() 
-                : null,
-              category: categoryIndex >= 0 && row[categoryIndex]
-                ? String(row[categoryIndex]).trim()
-                : "Uncategorized",
-              defaultUnit: unitIndex >= 0 && row[unitIndex]
-                ? String(row[unitIndex]).trim()
-                : "each",
-              description: descriptionIndex >= 0 && row[descriptionIndex]
-                ? String(row[descriptionIndex]).trim()
-                : null,
+            // Convert row array to object
+            const rowObj: Record<string, string> = {};
+            headers.forEach((header, index) => {
+              rowObj[header] = String(row[index] || '').trim();
             });
+
+            // Map row to part using AI-detected column mappings
+            const material = mapCSVRowToPart(rowObj, columnMappings);
+            
+            // Skip if name is missing
+            if (!material.name || material.name.trim() === '') {
+              continue;
+            }
+
+            materials.push(material);
           }
         } else {
           throw new Error(`Unsupported file type: ${fileExt}`);
@@ -608,42 +680,93 @@ partsRouter.post(
         errorsList: [] as Array<{ name: string; error: string }>,
       };
 
+      console.log(`[PARTS IMPORT] Starting import of ${materials.length} materials`);
+
+      // Use AI with context rules to analyze and normalize all parts
+      console.log('[PARTS IMPORT] Analyzing and normalizing parts with AI (using database maintenance rules)...');
+      let normalizedParts: Map<string, any> = new Map();
+      try {
+        const normalized = await analyzeAndNormalizePartsBatch(materials.map(m => ({
+          name: m.name || '',
+          description: m.description,
+          partNumber: m.partNumber,
+          category: m.category,
+          defaultUnit: m.defaultUnit,
+          size: (m as any).size,
+          type: (m as any).type,
+          material: (m as any).material,
+        })));
+        normalizedParts = normalized;
+        console.log(`[PARTS IMPORT] AI analyzed and normalized ${normalized.size} parts`);
+      } catch (normalizeError: any) {
+        console.error('[PARTS IMPORT] AI normalization failed, using original data:', normalizeError.message);
+        // Continue with original materials
+      }
+
       for (const material of materials) {
         try {
+          // Get AI-normalized version if available
+          const normalized = normalizedParts.get(material.name);
+          const finalPart = normalized && normalized.confidence > 0.3 ? {
+            name: normalized.name,
+            partNumber: normalized.partNumber || material.partNumber,
+            category: normalized.category,
+            description: normalized.description || material.description,
+            defaultUnit: normalized.defaultUnit || material.defaultUnit || 'each',
+            normalized: true,
+            confidence: normalized.confidence,
+          } : {
+            name: material.name.trim(),
+            partNumber: material.partNumber?.trim() || null,
+            category: material.category?.trim() || 'Uncategorized',
+            description: material.description?.trim() || null,
+            defaultUnit: material.defaultUnit || 'each',
+            normalized: false,
+            confidence: 0,
+          };
+
           // Check if exists
           let existing = null;
-          if (material.partNumber) {
+          if (finalPart.partNumber) {
             existing = await prisma.part.findUnique({
-              where: { partNumber: material.partNumber },
+              where: { partNumber: finalPart.partNumber },
             });
           }
           if (!existing) {
             existing = await prisma.part.findFirst({
-              where: { name: material.name },
+              where: { name: finalPart.name },
             });
           }
 
           if (existing) {
+            console.log(`[PARTS IMPORT] Skipped existing part: ${finalPart.name} (${finalPart.partNumber || 'no part number'})`);
             results.skipped++;
             continue;
           }
 
-          // Create part
-          await prisma.part.create({
+          // Create part with normalized data
+          const createdPart = await prisma.part.create({
             data: {
-              name: material.name.trim(),
-              partNumber: material.partNumber?.trim() || null,
-              category: material.category.trim(),
-              defaultUnit: material.defaultUnit || "each",
-              description: material.description?.trim() || null,
+              name: finalPart.name,
+              partNumber: finalPart.partNumber || null,
+              category: finalPart.category,
+              defaultUnit: finalPart.defaultUnit,
+              description: finalPart.description || null,
               isCommon: false,
               isTruckStock: false,
               importSource: req.file.originalname,
               importedAt: new Date(),
+              metadataJson: {
+                normalized: finalPart.normalized,
+                confidence: finalPart.confidence,
+                originalName: material.name,
+              },
             },
           });
+          console.log(`[PARTS IMPORT] Created part: ${createdPart.name} (${createdPart.id}) - Category: ${finalPart.category}${finalPart.normalized ? ' (AI normalized)' : ''}`);
           results.created++;
         } catch (error: any) {
+          console.error(`[PARTS IMPORT] Error creating part ${material.name}:`, error);
           results.errors++;
           results.errorsList.push({
             name: material.name,
@@ -652,6 +775,8 @@ partsRouter.post(
         }
       }
 
+      console.log(`[PARTS IMPORT] Import complete: ${results.created} created, ${results.skipped} skipped, ${results.errors} errors`);
+      
       res.json({
         data: results,
         message: `Import complete: ${results.created} created, ${results.skipped} skipped, ${results.errors} errors`,
