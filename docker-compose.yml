@@ -30,7 +30,7 @@ services:
       dockerfile: Dockerfile
     container_name: service-department-backend
     env_file:
-      - .env
+      - backend/.env
     environment:
       DATABASE_URL: postgresql://service_department:${DB_PASSWORD:-changeme}@postgres:5432/service_department?schema=public
       NODE_ENV: development
