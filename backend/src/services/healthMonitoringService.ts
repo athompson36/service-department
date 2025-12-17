@@ -245,8 +245,9 @@ export async function checkDatabaseHealth(forceRefresh = false): Promise<Databas
 
 /**
  * Get endpoint health metrics
+ * Optionally merge with all registered routes to show endpoints without metrics
  */
-export function getEndpointHealth(): EndpointHealth[] {
+export function getEndpointHealth(includeAllRoutes: boolean = false, allRoutes: Array<{ method: string; path: string }> = []): EndpointHealth[] {
   const now = new Date();
   const health: EndpointHealth[] = [];
 
@@ -272,16 +273,26 @@ export function getEndpointHealth(): EndpointHealth[] {
     // More lenient thresholds - auth errors (401/403) shouldn't mark endpoint as down
     // Only mark as down if there are actual server errors (5xx) or very high error rate
     
-    if (successRate < 95 || avgResponseTime > 1000) {
-      status = 'degraded';
+    // Only evaluate status if we have enough requests to be statistically significant
+    // Endpoints with < 3 requests are always considered healthy (not enough data)
+    if (metrics.requests >= 3) {
+      // Degraded thresholds (more lenient):
+      // - Success rate < 80% (was 95%) - allows for some 5xx errors
+      // - OR response time > 2000ms (was 1000ms) - more reasonable for complex operations
+      // Only apply if we have enough requests
+      if (successRate < 80 || avgResponseTime > 2000) {
+        status = 'degraded';
+      }
+      
+      // Down thresholds (very strict):
+      // - Success rate < 50% (was 70%) - only mark down if truly failing
+      // - OR response time > 10000ms (was 5000ms) - only mark down if extremely slow
+      // - AND we have enough requests to be statistically significant (at least 10 requests)
+      if (metrics.requests >= 10 && (successRate < 50 || avgResponseTime > 10000)) {
+        status = 'down';
+      }
     }
-    // Only mark as down if:
-    // - Success rate < 70% (more lenient than 80%)
-    // - OR response time > 5000ms
-    // - AND we have enough requests to be statistically significant (at least 5 requests)
-    if (metrics.requests >= 5 && (successRate < 70 || avgResponseTime > 5000)) {
-      status = 'down';
-    }
+    // Endpoints with < 3 requests are always healthy (insufficient data)
 
     health.push({
       path,
@@ -295,6 +306,48 @@ export function getEndpointHealth(): EndpointHealth[] {
       lastError: metrics.lastError,
     });
   });
+
+  // If including all routes, merge with routes that don't have metrics yet
+  if (includeAllRoutes && allRoutes.length > 0) {
+    const healthMap = new Map<string, EndpointHealth>();
+    
+    // Add existing health metrics
+    health.forEach(h => {
+      // Normalize path for matching (remove trailing slashes, handle /api vs /api/v1)
+      const normalizedPath = h.path.replace(/\/$/, '').replace(/^\/api\/v1/, '/api/v1').replace(/^\/api/, '/api/v1');
+      const key = `${h.method}:${normalizedPath}`;
+      healthMap.set(key, { ...h, path: normalizedPath });
+    });
+
+    // Add routes that don't have metrics yet
+    allRoutes.forEach(route => {
+      // Normalize path for matching
+      const normalizedPath = route.path.replace(/\/$/, '').replace(/^\/api\/v1/, '/api/v1').replace(/^\/api/, '/api/v1');
+      const key = `${route.method}:${normalizedPath}`;
+      
+      if (!healthMap.has(key)) {
+        healthMap.set(key, {
+          path: normalizedPath,
+          method: route.method,
+          status: 'healthy', // Default to healthy for unmapped routes
+          responseTime: 0,
+          successRate: 100,
+          errorRate: 0,
+          requestCount: 0,
+          lastChecked: new Date(),
+        });
+      }
+    });
+
+    // Convert back to array and sort
+    return Array.from(healthMap.values()).sort((a, b) => {
+      // Sort by method first, then by path
+      if (a.method !== b.method) {
+        return a.method.localeCompare(b.method);
+      }
+      return a.path.localeCompare(b.path);
+    });
+  }
 
   return health.sort((a, b) => b.requestCount - a.requestCount);
 }

@@ -4912,12 +4912,11 @@ body {
 }
 
 .utilities-section {
-  background: rgba(255, 255, 255, 0.05);
-  backdrop-filter: blur(10px);
+  background: rgba(26, 26, 26, 0.95);
   border-radius: 20px;
   padding: 30px;
   border: 1px solid rgba(255, 255, 255, 0.1);
-  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1);
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.2);
 }
 
 .utilities-section h2 {
@@ -4934,11 +4933,16 @@ body {
 }
 
 .overview-card {
-  background: rgba(255, 255, 255, 0.05);
+  background: rgba(42, 42, 42, 0.8);
   border-radius: 15px;
   padding: 20px;
   border: 1px solid rgba(255, 255, 255, 0.1);
   text-align: center;
+  transition: border-color 0.2s ease;
+}
+
+.overview-card:hover {
+  border-color: rgba(255, 255, 255, 0.2);
 }
 
 .overview-label {
@@ -4961,90 +4965,547 @@ body {
   gap: 15px;
 }
 
-.database-tables h3 {
-  font-size: 1.5rem;
-  margin: 0 0 20px 0;
-  color: #fff;
+.database-tables {
+  transition: all 0.3s ease;
 }
 
-.tables-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
-  gap: 20px;
+.database-tables.collapsed {
+  max-height: 80px;
+  overflow: hidden;
 }
 
-.table-card {
-  background: rgba(255, 255, 255, 0.05);
-  border-radius: 15px;
-  padding: 20px;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  transition: transform 0.2s, box-shadow 0.2s;
+.database-tables.expanded {
+  max-height: none;
 }
 
-.table-card:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.2);
-}
-
-.table-header {
+.database-tables-header {
   display: flex;
-  justify-content: space-between;
   align-items: center;
+  justify-content: space-between;
+  padding: 15px 20px;
+  background: rgba(42, 42, 42, 0.6);
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
   margin-bottom: 15px;
+  transition: all 0.2s ease;
 }
 
-.table-name {
-  font-size: 1.2rem;
+.database-tables-header:hover {
+  background: rgba(42, 42, 42, 0.8);
+  border-color: rgba(255, 255, 255, 0.2);
+}
+
+.database-tables-header h3 {
+  font-size: 1.3rem;
+  margin: 0;
+  color: #fff;
+  flex: 0 0 auto;
+}
+
+.tables-summary {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  flex: 1;
+  justify-content: center;
+  font-size: 0.9rem;
+  color: rgba(255, 255, 255, 0.8);
+}
+
+.summary-item {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.summary-item strong {
+  color: #fff;
+  font-weight: 600;
+}
+
+.expand-toggle {
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 6px;
+  color: #fff;
+  font-size: 1rem;
+  padding: 6px 12px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  flex: 0 0 auto;
+}
+
+.expand-toggle:hover {
+  background: rgba(255, 255, 255, 0.2);
+  border-color: rgba(255, 255, 255, 0.3);
+}
+
+.tables-table-container {
+  background: rgba(26, 26, 26, 0.95);
+  border-radius: 12px;
+  padding: 15px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  overflow-x: auto;
+  /* Remove expensive box-shadow */
+  max-height: 600px;
+  overflow-y: auto;
+  /* Use simple scrolling instead of complex rendering */
+  will-change: scroll-position;
+}
+
+.tables-table {
+  width: 100%;
+  border-collapse: collapse;
+  /* Use collapse instead of separate for better performance */
+}
+
+.tables-table thead {
+  background: rgba(42, 42, 42, 0.95);
+  position: sticky;
+  top: 0;
+  z-index: 10;
+}
+
+.tables-table th {
+  padding: 12px 15px;
+  text-align: left;
+  font-weight: 600;
+  color: #fff;
+  border-bottom: 2px solid rgba(255, 255, 255, 0.1);
+  font-size: 0.9rem;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  white-space: nowrap;
+  /* Remove border-radius for better performance */
+}
+
+.tables-table td {
+  padding: 12px 15px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+  color: rgba(255, 255, 255, 0.9);
+  background: transparent;
+  /* Remove position and z-index - they create new stacking contexts */
+}
+
+.tables-table tbody tr {
+  background: transparent;
+  /* Remove transition - it creates rendering layers */
+}
+
+.tables-table tbody tr:hover {
+  background: rgba(255, 255, 255, 0.05);
+  /* Simple background change, no transition */
+}
+
+.tables-table tbody tr:last-child td {
+  border-bottom: none;
+}
+/* Remove border-radius for better performance */
+
+.table-name-cell {
+  font-size: 1rem;
+}
+
+.table-name-cell strong {
+  color: #fff;
+  font-weight: 600;
+}
+
+.table-error-inline {
+  font-size: 0.85rem;
+  color: #f44336;
+  margin-top: 5px;
+  padding: 5px 8px;
+  background: rgba(244, 67, 54, 0.1);
+  border-radius: 5px;
+  border-left: 3px solid #f44336;
+  display: inline-block;
+}
+
+.table-status-cell {
+  text-align: center;
+}
+
+.status-indicator {
+  font-weight: 600;
+  font-size: 0.95rem;
+}
+
+.table-count-cell {
+  text-align: right;
+  font-size: 1.1rem;
+}
+
+.count-value {
   font-weight: 600;
   color: #fff;
 }
 
-.table-status {
-  font-size: 1.5rem;
-  font-weight: bold;
+.table-actions-cell {
+  text-align: right;
 }
 
-.table-info {
-  margin-bottom: 15px;
-}
-
-.table-count {
+.table-actions-inline {
   display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 10px;
-}
-
-.count-label {
-  font-size: 0.9rem;
-  color: rgba(255, 255, 255, 0.7);
-}
-
-.count-value {
-  font-size: 1.3rem;
-  font-weight: bold;
-  color: #fff;
-}
-
-.table-error {
-  font-size: 0.85rem;
-  color: #f44336;
-  margin-top: 10px;
-  padding: 8px;
-  background: rgba(244, 67, 54, 0.1);
-  border-radius: 5px;
-  border-left: 3px solid #f44336;
-}
-
-.table-actions {
-  display: flex;
-  gap: 10px;
+  gap: 8px;
+  justify-content: flex-end;
+  /* Remove position and z-index */
 }
 
 .glass-button-small {
-  padding: 8px 16px;
-  font-size: 0.9rem;
+  padding: 6px 12px;
+  font-size: 0.85rem;
+  min-width: 80px;
+  white-space: nowrap;
+  /* Simplify button styling for better performance */
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 6px;
+  color: #fff;
+  cursor: pointer;
+  /* Remove expensive backdrop-filter and transitions */
+}
+
+.glass-button-small:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.15);
+  border-color: rgba(255, 255, 255, 0.3);
+}
+
+.glass-button-small:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.table-actions-inline .glass-button-small {
+  flex: 0 0 auto;
+}
+
+.table-backup-cell {
+  text-align: center;
+  font-size: 0.85rem;
+}
+
+.backup-status {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.backup-indicator {
+  padding: 4px 8px;
+  border-radius: 4px;
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.backup-indicator.current {
+  background: rgba(52, 199, 89, 0.2);
+  color: #34C759;
+  border: 1px solid rgba(52, 199, 89, 0.3);
+}
+
+.backup-indicator.outdated {
+  background: rgba(255, 149, 0, 0.2);
+  color: #FF9500;
+  border: 1px solid rgba(255, 149, 0, 0.3);
+}
+
+.backup-indicator.none {
+  background: rgba(142, 142, 147, 0.2);
+  color: #8E8E93;
+  border: 1px solid rgba(142, 142, 147, 0.3);
+}
+
+/* Server Services Styles */
+.server-services {
+  transition: all 0.3s ease;
+}
+
+.server-services.collapsed {
+  max-height: 80px;
+  overflow: hidden;
+}
+
+.server-services.expanded {
+  max-height: none;
+}
+
+.server-services-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 15px 20px;
+  background: rgba(42, 42, 42, 0.6);
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  margin-bottom: 15px;
+  transition: all 0.2s ease;
+}
+
+.server-services-header:hover {
+  background: rgba(42, 42, 42, 0.8);
+  border-color: rgba(255, 255, 255, 0.2);
+}
+
+.server-services-header h3 {
+  font-size: 1.3rem;
+  margin: 0;
+  color: #fff;
+  flex: 0 0 auto;
+}
+
+.services-summary {
+  display: flex;
+  align-items: center;
+  gap: 20px;
   flex: 1;
+  justify-content: center;
+  font-size: 0.9rem;
+  color: rgba(255, 255, 255, 0.8);
+}
+
+.server-services-content {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.service-section {
+  background: rgba(26, 26, 26, 0.95);
+  border-radius: 12px;
+  padding: 20px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.service-section h4 {
+  font-size: 1.2rem;
+  color: #fff;
+  margin: 0 0 15px 0;
+  padding-bottom: 10px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.service-card {
+  background: rgba(42, 42, 42, 0.6);
+  border-radius: 10px;
+  padding: 20px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.service-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 20px;
+}
+
+.service-info {
+  flex: 1;
+}
+
+.service-name {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 15px;
+  font-size: 1.1rem;
+  color: #fff;
+}
+
+.service-status-dot {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  display: inline-block;
+}
+
+.service-details {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.service-detail {
+  display: flex;
+  gap: 10px;
+  font-size: 0.9rem;
+}
+
+.detail-label {
+  color: rgba(255, 255, 255, 0.7);
+  min-width: 80px;
+}
+
+.detail-value {
+  color: #fff;
+  font-weight: 500;
+}
+
+.service-actions {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.service-error {
+  margin-top: 15px;
+  padding: 12px;
+  background: rgba(244, 67, 54, 0.1);
+  border: 1px solid rgba(244, 67, 54, 0.3);
+  border-radius: 6px;
+  color: #f44336;
+  font-size: 0.9rem;
+}
+
+/* Endpoints Table Styles */
+.endpoints-table-container {
+  background: rgba(26, 26, 26, 0.8);
+  border-radius: 10px;
+  padding: 15px;
+  overflow-x: auto;
+  max-height: 500px;
+  overflow-y: auto;
+}
+
+.endpoints-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.endpoints-table thead {
+  background: rgba(42, 42, 42, 0.8);
+  position: sticky;
+  top: 0;
+  z-index: 10;
+}
+
+.endpoints-table th {
+  padding: 12px;
+  text-align: left;
+  font-weight: 600;
+  color: #fff;
+  border-bottom: 2px solid rgba(255, 255, 255, 0.1);
+  font-size: 0.9rem;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.endpoints-table td {
+  padding: 12px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+  color: rgba(255, 255, 255, 0.9);
+  font-size: 0.9rem;
+}
+
+.endpoints-table tbody tr:hover {
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.endpoint-path {
+  display: flex;
+  align-items: center;
+}
+
+.method-badge {
+  padding: 2px 6px;
+  border-radius: 4px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: #fff;
+}
+
+.endpoint-path code {
+  font-family: 'Monaco', 'Courier New', monospace;
+  font-size: 0.85rem;
+  color: rgba(255, 255, 255, 0.9);
+}
+
+.endpoint-status {
+  text-align: center;
+}
+
+.status-badge {
+  font-weight: 600;
+  font-size: 0.85rem;
+}
+
+.endpoint-metric {
+  text-align: right;
+  font-family: 'Monaco', 'Courier New', monospace;
+  font-size: 0.85rem;
+}
+
+/* Processes Table Styles */
+.processes-table-container {
+  background: rgba(26, 26, 26, 0.8);
+  border-radius: 10px;
+  padding: 15px;
+  overflow-x: auto;
+  max-height: 500px;
+  overflow-y: auto;
+}
+
+.processes-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.processes-table thead {
+  background: rgba(42, 42, 42, 0.8);
+  position: sticky;
+  top: 0;
+  z-index: 10;
+}
+
+.processes-table th {
+  padding: 12px;
+  text-align: left;
+  font-weight: 600;
+  color: #fff;
+  border-bottom: 2px solid rgba(255, 255, 255, 0.1);
+  font-size: 0.9rem;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.processes-table td {
+  padding: 12px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+  color: rgba(255, 255, 255, 0.9);
+  font-size: 0.9rem;
+}
+
+.processes-table tbody tr:hover {
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.process-type {
+  font-weight: 600;
+}
+
+.process-name {
+  font-family: 'Monaco', 'Courier New', monospace;
+  font-size: 0.85rem;
+}
+
+.process-status {
+  text-align: center;
+}
+
+.process-details {
+  font-size: 0.85rem;
+  color: rgba(255, 255, 255, 0.7);
+}
+
+.process-details div {
+  margin-bottom: 4px;
+}
+
+.process-details code {
+  font-family: 'Monaco', 'Courier New', monospace;
+  background: rgba(0, 0, 0, 0.3);
+  padding: 2px 6px;
+  border-radius: 4px;
 }
 
 .glass-button-danger {

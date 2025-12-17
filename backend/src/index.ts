@@ -27,7 +27,7 @@ import { masterAIRouter } from "./routes/master-ai";
 import { googleRouter } from "./routes/google";
 import { calendarRouter } from "./routes/calendar";
 import { filesRouter } from "./routes/files";
-import { defaultRateLimiter, strictRateLimiter, uploadRateLimiter } from "./middleware/rateLimit";
+// Rate limiting removed project-wide
 import { optionalAuthenticateApiKey } from "./middleware/auth";
 import { mobileOptimization, optimizeResponse } from "./middleware/mobileOptimization";
 import swaggerUi from "swagger-ui-express";
@@ -69,8 +69,7 @@ app.get("/", (_req, res) => {
   });
 });
 
-// Apply default rate limiting globally (after root endpoint)
-app.use(defaultRateLimiter);
+// Rate limiting removed - no longer applied globally
 
 // API Documentation (Swagger/OpenAPI)
 app.use("/api-docs", swaggerUi.serve, swaggerUi.setup(swaggerSpec, {
@@ -195,6 +194,17 @@ app.use((err: Error, req: express.Request, res: express.Response, next: express.
     },
   });
 });
+
+// Store app reference for route enumeration
+let appInstance: express.Express | null = null;
+
+// Function to get app instance (for route enumeration)
+export function getAppInstance(): express.Express {
+  return appInstance || app;
+}
+
+// Set app instance after creation
+appInstance = app;
 
 const port = process.env.PORT || 4000;
 app.listen(port, () => {

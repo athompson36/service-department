@@ -47,7 +47,9 @@ export interface ReceiptAssignment {
  */
 export async function uploadReceipt(
   imageUri: string,
-  notes?: string
+  notes?: string,
+  jobId?: string,
+  category?: string
 ): Promise<Receipt> {
   try {
     // Get API key
@@ -65,6 +67,12 @@ export async function uploadReceipt(
     } as any);
     if (notes) {
       formData.append('notes', notes);
+    }
+    if (jobId) {
+      formData.append('jobId', jobId);
+    }
+    if (category) {
+      formData.append('category', category);
     }
 
     const response = await apiClient.post('/receipts/upload', formData, {

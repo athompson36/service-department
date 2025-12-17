@@ -542,22 +542,38 @@ partsRouter.post(
           }
 
           // Use AI to analyze CSV structure and map columns
-          console.log('[PARTS IMPORT] Analyzing CSV structure with AI...');
+          console.log('[PARTS IMPORT] ============================================');
+          console.log('[PARTS IMPORT] STARTING CSV ANALYSIS');
+          console.log('[PARTS IMPORT] Headers:', headers);
+          console.log('[PARTS IMPORT] Sample rows count:', sampleRows.length);
           let columnMappings;
           try {
+            console.log('[PARTS IMPORT] Calling analyzeCSVStructure...');
             const analysis = await analyzeCSVStructure(headers, sampleRows);
             columnMappings = analysis.mappings;
+            console.log('[PARTS IMPORT] ✅ AI Analysis Complete!');
             console.log('[PARTS IMPORT] AI Analysis Result:', {
               mappings: columnMappings,
               detectedFormat: analysis.detectedFormat,
               confidence: analysis.confidence,
+              reasoning: analysis.reasoning,
             });
+            console.log('[PARTS IMPORT] VERIFYING MAPPINGS:');
+            console.log(`[PARTS IMPORT]   - name: "${columnMappings.name}"`);
+            console.log(`[PARTS IMPORT]   - category: "${columnMappings.category || 'NOT MAPPED'}"`);
+            console.log(`[PARTS IMPORT]   - defaultUnit: "${columnMappings.defaultUnit || 'NOT MAPPED'}"`);
+            console.log(`[PARTS IMPORT]   - partNumber: "${columnMappings.partNumber || 'NOT MAPPED'}"`);
+            console.log(`[PARTS IMPORT]   - description: "${columnMappings.description || 'NOT MAPPED'}"`);
           } catch (analysisError: any) {
-            console.error('[PARTS IMPORT] AI analysis failed, using fallback:', analysisError.message);
+            console.error('[PARTS IMPORT] ❌ AI analysis failed:', analysisError.message);
+            console.error('[PARTS IMPORT] Stack:', analysisError.stack);
+            console.error('[PARTS IMPORT] Using fallback heuristics...');
             // Fallback to basic heuristics (handled in analyzeCSVStructure)
             const analysis = await analyzeCSVStructure(headers, sampleRows);
             columnMappings = analysis.mappings;
+            console.log('[PARTS IMPORT] Fallback mappings:', columnMappings);
           }
+          console.log('[PARTS IMPORT] ============================================');
 
           // Parse all rows using AI-detected mappings
           for (let i = 1; i < lines.length; i++) {
@@ -684,46 +700,87 @@ partsRouter.post(
 
       // Use AI with context rules to analyze and normalize all parts
       console.log('[PARTS IMPORT] Analyzing and normalizing parts with AI (using database maintenance rules)...');
+      console.log('[PARTS IMPORT] Sample material:', materials[0]);
       let normalizedParts: Map<string, any> = new Map();
-      try {
-        const normalized = await analyzeAndNormalizePartsBatch(materials.map(m => ({
-          name: m.name || '',
-          description: m.description,
-          partNumber: m.partNumber,
-          category: m.category,
-          defaultUnit: m.defaultUnit,
-          size: (m as any).size,
-          type: (m as any).type,
-          material: (m as any).material,
-        })));
-        normalizedParts = normalized;
-        console.log(`[PARTS IMPORT] AI analyzed and normalized ${normalized.size} parts`);
-      } catch (normalizeError: any) {
-        console.error('[PARTS IMPORT] AI normalization failed, using original data:', normalizeError.message);
-        // Continue with original materials
+      
+      if (materials.length > 0) {
+        try {
+          console.log('[PARTS IMPORT] Calling analyzeAndNormalizePartsBatch...');
+          const normalized = await analyzeAndNormalizePartsBatch(materials.map(m => ({
+            name: m.name || '',
+            description: m.description,
+            partNumber: m.partNumber,
+            category: m.category,
+            defaultUnit: m.defaultUnit,
+            size: (m as any).size,
+            type: (m as any).type,
+            material: (m as any).material,
+          })));
+          normalizedParts = normalized;
+          console.log(`[PARTS IMPORT] AI analyzed and normalized ${normalized.size} parts`);
+          console.log('[PARTS IMPORT] Sample normalized part:', Array.from(normalized.values())[0]);
+        } catch (normalizeError: any) {
+          console.error('[PARTS IMPORT] AI normalization failed:', normalizeError);
+          console.error('[PARTS IMPORT] Error stack:', normalizeError.stack);
+          console.error('[PARTS IMPORT] Using original data without AI normalization');
+          // Continue with original materials
+        }
+      } else {
+        console.log('[PARTS IMPORT] No materials to normalize');
       }
 
       for (const material of materials) {
         try {
           // Get AI-normalized version if available
           const normalized = normalizedParts.get(material.name);
-          const finalPart = normalized && normalized.confidence > 0.3 ? {
-            name: normalized.name,
-            partNumber: normalized.partNumber || material.partNumber,
-            category: normalized.category,
-            description: normalized.description || material.description,
-            defaultUnit: normalized.defaultUnit || material.defaultUnit || 'each',
-            normalized: true,
-            confidence: normalized.confidence,
-          } : {
-            name: material.name.trim(),
-            partNumber: material.partNumber?.trim() || null,
-            category: material.category?.trim() || 'Uncategorized',
-            description: material.description?.trim() || null,
-            defaultUnit: material.defaultUnit || 'each',
-            normalized: false,
-            confidence: 0,
-          };
+          let finalPart;
+          
+          if (normalized && normalized.confidence > 0.3) {
+            console.log(`[PARTS IMPORT] Using AI-normalized part: ${material.name} -> ${normalized.name}`);
+            console.log(`[PARTS IMPORT]   Original: category="${material.category}", unit="${material.defaultUnit}"`);
+            console.log(`[PARTS IMPORT]   Normalized: category="${normalized.category}", unit="${normalized.defaultUnit}"`);
+            console.log(`[PARTS IMPORT]   Confidence: ${normalized.confidence}`);
+            
+            // CRITICAL: Validate that normalized values make sense
+            const unitKeywords = ['each', 'ft', 'lb', 'box', 'roll', 'piece', 'pcs', 'pkg'];
+            const categoryKeywords = ['conduit', 'wire', 'box', 'switch', 'breaker', 'outlet'];
+            
+            if (normalized.category && unitKeywords.some(kw => normalized.category!.toLowerCase().includes(kw))) {
+              console.error(`[PARTS IMPORT] ❌ ERROR: Normalized category "${normalized.category}" contains unit value! Using original category.`);
+              normalized.category = material.category || 'Uncategorized';
+            }
+            if (normalized.defaultUnit && categoryKeywords.some(kw => normalized.defaultUnit!.toLowerCase().includes(kw))) {
+              console.error(`[PARTS IMPORT] ❌ ERROR: Normalized unit "${normalized.defaultUnit}" contains category value! Using original unit.`);
+              normalized.defaultUnit = material.defaultUnit || 'each';
+            }
+            
+            finalPart = {
+              name: normalized.name,
+              partNumber: normalized.partNumber || material.partNumber,
+              category: normalized.category,
+              description: normalized.description || material.description,
+              defaultUnit: normalized.defaultUnit || material.defaultUnit || 'each',
+              normalized: true,
+              confidence: normalized.confidence,
+            };
+            
+            console.log(`[PARTS IMPORT] Final part to save: category="${finalPart.category}", unit="${finalPart.defaultUnit}"`);
+          } else {
+            if (normalized) {
+              console.log(`[PARTS IMPORT] AI confidence too low (${normalized.confidence}) for ${material.name}, using original data`);
+            } else {
+              console.log(`[PARTS IMPORT] No AI normalization available for ${material.name}, using original data`);
+            }
+            finalPart = {
+              name: material.name.trim(),
+              partNumber: material.partNumber?.trim() || null,
+              category: material.category?.trim() || 'Uncategorized',
+              description: material.description?.trim() || null,
+              defaultUnit: material.defaultUnit || 'each',
+              normalized: false,
+              confidence: 0,
+            };
+          }
 
           // Check if exists
           let existing = null;

@@ -52,9 +52,19 @@ export const apiService = {
     return response.data.data;
   },
 
-  async getEndpointHealth() {
-    const response = await apiClient.get('/health/endpoints');
-    return response.data; // Returns { data: endpoints[], summary: {...} }
+  async getEndpointHealth(includeAll = false) {
+    const params = includeAll ? { all: 'true' } : {};
+    const response = await apiClient.get('/health/endpoints', { params });
+    // Backend returns: { data: endpoints[], summary: {...} }
+    // We want to return the whole object with data and summary
+    if (response.data && response.data.data) {
+      return response.data; // Already has { data: [...], summary: {...} }
+    }
+    // Fallback: if structure is different, wrap it
+    return {
+      data: Array.isArray(response.data) ? response.data : [],
+      summary: response.data.summary || { total: 0, healthy: 0, degraded: 0, down: 0 },
+    };
   },
 
   async getHealthMetrics() {
@@ -736,6 +746,11 @@ export const apiService = {
     return response.data.data;
   },
 
+  async getServerProcesses() {
+    const response = await apiClient.get('/service/processes');
+    return response.data.data;
+  },
+
   // Database Utilities endpoints
   async getDatabaseStatus() {
     try {
@@ -793,6 +808,40 @@ export const apiService = {
   async optimizeDatabase() {
     const response = await apiClient.post('/database-utilities/optimize', {
       confirm: true,
+    });
+    return response.data;
+  },
+
+  async getBackupStatus() {
+    const response = await apiClient.get('/database-utilities/backup-status');
+    return response.data.data;
+  },
+
+  async backupTable(tableName) {
+    const response = await apiClient.post(`/database-utilities/backup/${tableName}`);
+    return response.data;
+  },
+
+  async restoreTable(tableName, backupFile) {
+    const response = await apiClient.post(`/database-utilities/restore/${tableName}`, {
+      backupFile,
+      confirm: true,
+    });
+    return response.data;
+  },
+
+  async backupFullDatabase() {
+    const response = await apiClient.post('/database-utilities/backup-full', {
+      confirm: true,
+    });
+    return response.data;
+  },
+
+  async restoreFullDatabase(backupFile) {
+    const response = await apiClient.post('/database-utilities/restore-full', {
+      backupFile,
+      confirm: true,
+      force: true,
     });
     return response.data;
   },

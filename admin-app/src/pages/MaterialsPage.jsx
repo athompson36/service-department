@@ -8,9 +8,13 @@ import apiService from '../services/apiService';
 import { apiClient } from '../services/apiService';
 import { exportService } from '../services/exportService';
 import { notificationService } from '../services/notificationService';
+import { handleApiError } from '../services/errorHandler';
+import logger from '../services/logger';
 import Modal from '../components/Modal';
 import AdvancedSearch from '../components/AdvancedSearch';
 import './MaterialsPage.css';
+
+const log = logger.withContext('MaterialsPage');
 
 function MaterialsPage({ apiKey }) {
   const [parts, setParts] = useState([]);
@@ -22,6 +26,8 @@ function MaterialsPage({ apiKey }) {
   const [filters, setFilters] = useState({});
   const [importing, setImporting] = useState(false);
   const [showImportModal, setShowImportModal] = useState(false);
+  const [showImportConfirm, setShowImportConfirm] = useState(false);
+  const [pendingFile, setPendingFile] = useState(null);
 
   useEffect(() => {
     apiService.setApiKey(apiKey);
@@ -31,23 +37,17 @@ function MaterialsPage({ apiKey }) {
   const loadParts = async () => {
     try {
       setLoading(true);
-      console.log('[MaterialsPage] Loading parts, API Key:', apiKey ? `${apiKey.substring(0, 10)}...` : 'MISSING');
-      console.log('[MaterialsPage] API Base URL:', apiClient?.defaults?.baseURL);
+      log.debug('Loading parts');
       
       const data = await apiService.getParts();
-      console.log('[MaterialsPage] Received data type:', typeof data, 'Is array:', Array.isArray(data));
-      console.log('[MaterialsPage] Data:', data);
+      log.debug('Received data, type:', typeof data, 'Is array:', Array.isArray(data));
       
       // Ensure data is an array
       const partsArray = Array.isArray(data) ? data : (data?.data && Array.isArray(data.data) ? data.data : []);
-      console.log('[MaterialsPage] Setting parts array with length:', partsArray.length);
+      log.debug('Setting parts array with length:', partsArray.length);
       setParts(partsArray);
     } catch (error) {
-      console.error('[MaterialsPage] Error loading parts:', error);
-      console.error('[MaterialsPage] Error response:', error.response?.data);
-      console.error('[MaterialsPage] Error status:', error.response?.status);
-      const errorMessage = error.response?.data?.error?.message || error.message || 'Failed to load parts';
-      notificationService.showNotification(`Error loading parts: ${errorMessage}`, 'error');
+      handleApiError(error, 'Loading parts');
       setParts([]);
     } finally {
       setLoading(false);
@@ -140,12 +140,24 @@ function MaterialsPage({ apiKey }) {
     }
   };
 
-  const handleImportFile = async (event) => {
+  const handleImportFile = (event) => {
     const file = event.target.files[0];
     if (!file) return;
 
+    // Show confirmation modal first
+    setPendingFile(file);
+    setShowImportConfirm(true);
+    event.target.value = ''; // Reset input
+  };
+
+  const handleImportConfirm = async () => {
+    if (!pendingFile) return;
+
+    setShowImportConfirm(false);
+    setShowImportModal(false);
     setImporting(true);
     try {
+      const file = pendingFile;
       console.log('[MaterialsPage] Starting file import:', file.name);
       const formData = new FormData();
       formData.append('file', file);
@@ -442,6 +454,47 @@ function MaterialsPage({ apiKey }) {
           </div>
         </div>
       </Modal>
+
+      {/* Import Confirmation Modal */}
+      {showImportConfirm && pendingFile && (
+        <Modal
+          isOpen={showImportConfirm}
+          onClose={() => {
+            setShowImportConfirm(false);
+            setPendingFile(null);
+          }}
+          title="Confirm Import"
+          size="small"
+        >
+          <div style={{ padding: '20px' }}>
+            <p style={{ marginBottom: '20px', fontSize: '1.1rem', color: '#fff' }}>
+              You are about to import materials from:
+              <br />
+              <strong>{pendingFile.name}</strong>
+              <br /><br />
+              The AI will analyze and organize the parts according to database maintenance rules.
+            </p>
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '15px' }}>
+              <button
+                className="glass-button glass-button-secondary"
+                onClick={() => {
+                  setShowImportConfirm(false);
+                  setPendingFile(null);
+                }}
+              >
+                Cancel
+              </button>
+              <button
+                className="glass-button glass-button-primary"
+                onClick={handleImportConfirm}
+                disabled={importing}
+              >
+                {importing ? '⏳ Importing...' : '✅ Import & Analyze'}
+              </button>
+            </div>
+          </div>
+        </Modal>
+      )}
     </div>
   );
 }

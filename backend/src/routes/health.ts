@@ -7,7 +7,6 @@
 import { Router, Request, Response } from 'express';
 import { authenticateApiKey, AuthenticatedRequest } from '../middleware/auth';
 import { requireAdmin } from '../middleware/authorization';
-import rateLimit from 'express-rate-limit';
 import {
   getSystemHealth,
   getEndpointHealth,
@@ -17,34 +16,18 @@ import {
   SystemHealth,
   EndpointHealth,
 } from '../services/healthMonitoringService';
+import { getAllRoutes } from '../services/routeEnumerator';
 
 export const healthRouter = Router();
 
-// Rate limiting for health endpoints (more lenient for monitoring)
-const healthRateLimiter = rateLimit({
-  windowMs: 60 * 1000, // 1 minute
-  max: 120, // Increased from 60 to 120 requests per minute for health monitoring
-  message: 'Too many health check requests, please try again later.',
-  standardHeaders: true,
-  legacyHeaders: false,
-  skipSuccessfulRequests: false,
-});
-
-const adminHealthRateLimiter = rateLimit({
-  windowMs: 60 * 1000, // 1 minute
-  max: 60, // Increased from 30 to 60 requests per minute for admin endpoints
-  message: 'Too many health check requests, please try again later.',
-  standardHeaders: true,
-  legacyHeaders: false,
-  skipSuccessfulRequests: false,
-});
+// No rate limiting for health endpoints
 
 /**
  * GET /api/health
  * Basic health check (public)
  * Throttled for performance
  */
-healthRouter.get('/', healthRateLimiter, async (req: Request, res: Response) => {
+healthRouter.get('/', async (req: Request, res: Response) => {
   try {
     const dbHealth = await checkDatabaseHealth();
     
@@ -67,7 +50,7 @@ healthRouter.get('/', healthRateLimiter, async (req: Request, res: Response) => 
  * Database health check (authenticated)
  * Throttled and cached
  */
-healthRouter.get('/database', healthRateLimiter, authenticateApiKey, async (req: AuthenticatedRequest, res: Response) => {
+healthRouter.get('/database', authenticateApiKey, async (req: AuthenticatedRequest, res: Response) => {
   try {
     const dbHealth = await checkDatabaseHealth();
     
@@ -87,11 +70,31 @@ healthRouter.get('/database', healthRateLimiter, authenticateApiKey, async (req:
 /**
  * GET /api/health/endpoints
  * Get health metrics for all endpoints (admin only)
+ * Includes all registered routes, even those without metrics
  * Throttled and optimized
  */
-healthRouter.get('/endpoints', adminHealthRateLimiter, authenticateApiKey, requireAdmin, async (req: AuthenticatedRequest, res: Response) => {
+healthRouter.get('/endpoints', authenticateApiKey, requireAdmin, async (req: AuthenticatedRequest, res: Response) => {
   try {
-    const endpoints = getEndpointHealth();
+    // Get all registered routes
+    let allRoutes: Array<{ method: string; path: string }> = [];
+    try {
+      // Get app instance dynamically to avoid circular dependency
+      const { getAppInstance } = await import('../index');
+      const app = getAppInstance();
+      const registeredRoutes = getAllRoutes(app);
+      allRoutes = registeredRoutes.map(r => ({
+        method: r.method,
+        path: r.fullPath.startsWith('/api/v1') ? r.fullPath : r.fullPath.replace(/^\/api/, '/api/v1'),
+      }));
+    } catch (err) {
+      // If we can't get routes, just use metrics
+      console.warn('Could not enumerate all routes:', err);
+    }
+
+    // Get endpoint health, including all registered routes
+    // Default to including all routes unless explicitly disabled
+    const includeAll = req.query.all !== 'false' && req.query.all !== '0';
+    const endpoints = getEndpointHealth(includeAll, allRoutes);
     
     res.json({
       data: endpoints,
@@ -100,6 +103,8 @@ healthRouter.get('/endpoints', adminHealthRateLimiter, authenticateApiKey, requi
         healthy: endpoints.filter(e => e.status === 'healthy').length,
         degraded: endpoints.filter(e => e.status === 'degraded').length,
         down: endpoints.filter(e => e.status === 'down').length,
+        withMetrics: endpoints.filter(e => e.requestCount > 0).length,
+        withoutMetrics: endpoints.filter(e => e.requestCount === 0).length,
       },
     });
   } catch (error: any) {
@@ -117,7 +122,7 @@ healthRouter.get('/endpoints', adminHealthRateLimiter, authenticateApiKey, requi
  * Get detailed metrics for a specific endpoint (admin only)
  * Throttled
  */
-healthRouter.get('/endpoints/:method/:path(*)', adminHealthRateLimiter, authenticateApiKey, requireAdmin, async (req: AuthenticatedRequest, res: Response) => {
+healthRouter.get('/endpoints/:method/:path(*)', authenticateApiKey, requireAdmin, async (req: AuthenticatedRequest, res: Response) => {
   try {
     const { method, path } = req.params;
     const metrics = getEndpointMetrics(`/${path}`, method.toUpperCase());
@@ -162,7 +167,7 @@ healthRouter.get('/endpoints/:method/:path(*)', adminHealthRateLimiter, authenti
  * Get complete system health (admin only)
  * Throttled and cached
  */
-healthRouter.get('/system', adminHealthRateLimiter, authenticateApiKey, requireAdmin, async (req: AuthenticatedRequest, res: Response) => {
+healthRouter.get('/system', authenticateApiKey, requireAdmin, async (req: AuthenticatedRequest, res: Response) => {
   try {
     const forceRefresh = req.query.refresh === 'true';
     const health = await getSystemHealth(forceRefresh);
@@ -185,7 +190,7 @@ healthRouter.get('/system', adminHealthRateLimiter, authenticateApiKey, requireA
  * Get aggregated metrics (admin only)
  * Throttled and cached
  */
-healthRouter.get('/metrics', adminHealthRateLimiter, authenticateApiKey, requireAdmin, async (req: AuthenticatedRequest, res: Response) => {
+healthRouter.get('/metrics', authenticateApiKey, requireAdmin, async (req: AuthenticatedRequest, res: Response) => {
   try {
     const forceRefresh = req.query.refresh === 'true';
     const health = await getSystemHealth(forceRefresh);
@@ -244,7 +249,7 @@ healthRouter.get('/metrics', adminHealthRateLimiter, authenticateApiKey, require
  * Reset all health metrics (admin only)
  * Useful for clearing old metrics after code changes
  */
-healthRouter.post('/reset-metrics', adminHealthRateLimiter, authenticateApiKey, requireAdmin, async (req: AuthenticatedRequest, res: Response) => {
+healthRouter.post('/reset-metrics', authenticateApiKey, requireAdmin, async (req: AuthenticatedRequest, res: Response) => {
   try {
     clearMetrics();
     

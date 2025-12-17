@@ -79,8 +79,21 @@ receiptsRouter.post('/upload', upload.single('receipt'), async (req: Authenticat
       });
     }
 
-    const { notes } = req.body;
+    const { notes, jobId, category } = req.body;
     const userId = req.user?.id;
+
+    // Validate jobId if provided
+    if (jobId) {
+      const job = await prisma.job.findUnique({
+        where: { id: jobId },
+      });
+      if (!job) {
+        return res.status(400).json({
+          success: false,
+          error: { message: 'Job not found' },
+        });
+      }
+    }
 
     // Extract receipt data using OCR and AI
     let extractedData = null;
@@ -95,12 +108,19 @@ receiptsRouter.post('/upload', upload.single('receipt'), async (req: Authenticat
       const ocrResult = await extractReceiptData(req.file.path);
       ocrText = JSON.stringify(ocrResult, null, 2);
 
-      // Categorize receipt
-      categorization = await categorizeReceipt(extractedData);
+      // Categorize receipt (use provided category or AI categorization)
+      if (category) {
+        categorization = { category };
+      } else {
+        categorization = await categorizeReceipt(extractedData);
+      }
     } catch (error: any) {
       console.error('Error processing receipt:', error);
       // Continue even if extraction fails
     }
+
+    // Use provided category or AI categorization
+    const finalCategory = category || categorization?.category || null;
 
     // Create receipt record
     const receipt = await prisma.receipt.create({
@@ -113,13 +133,15 @@ receiptsRouter.post('/upload', upload.single('receipt'), async (req: Authenticat
         filePath: req.file.path,
         ocrText: ocrText || null,
         extractedDataJson: extractedData ? (extractedData as any) : null,
-        category: categorization?.category || null,
+        category: finalCategory,
         accountCode: categorization?.accountCode || null,
         taxDeductible: categorization?.taxDeductible !== false,
         categorizationNotes: categorization?.notes || null,
-        status: extractedData ? 'processed' : 'pending',
+        assignedToJobId: jobId || null,
+        assignedAt: jobId ? new Date() : null,
+        status: extractedData ? (jobId ? 'assigned' : 'processed') : 'pending',
         processedAt: extractedData ? new Date() : null,
-        categorizedAt: categorization ? new Date() : null,
+        categorizedAt: finalCategory ? new Date() : null,
         uploadedBy: userId || null,
         uploadedVia: 'mobile_app',
         notes: notes || null,

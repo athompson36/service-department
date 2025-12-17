@@ -4,25 +4,20 @@
  */
 
 import { Router, Request, Response } from 'express';
-import rateLimit from 'express-rate-limit';
 import { authenticateApiKey, AuthenticatedRequest } from '../middleware/auth';
 import { requireAdmin } from '../middleware/authorization';
 import prisma from '../lib/prisma';
+import { exec } from 'child_process';
+import { promisify } from 'util';
+import * as fs from 'fs';
+import * as path from 'path';
+import { Pool } from 'pg';
+
+const execAsync = promisify(exec);
 
 export const databaseUtilitiesRouter = Router();
 
-// More lenient rate limiter for admin database utilities (60 requests per minute)
-const adminDatabaseRateLimiter = rateLimit({
-  windowMs: 60 * 1000, // 1 minute
-  max: 60, // 60 requests per minute for admin operations
-  message: 'Too many database utility requests, please try again later.',
-  standardHeaders: true,
-  legacyHeaders: false,
-  skipSuccessfulRequests: false,
-});
-
-// Apply rate limiting first, then authentication
-databaseUtilitiesRouter.use(adminDatabaseRateLimiter);
+// Apply authentication (no rate limiting)
 databaseUtilitiesRouter.use(authenticateApiKey);
 databaseUtilitiesRouter.use(requireAdmin);
 
@@ -334,6 +329,463 @@ databaseUtilitiesRouter.post('/optimize', async (req: AuthenticatedRequest, res:
       error: {
         code: 'INTERNAL_ERROR',
         message: error.message || 'Failed to optimize database',
+      },
+    });
+  }
+});
+
+/**
+ * Helper function to get backup directory
+ */
+function getBackupDir(): string {
+  const backupDir = path.join(process.cwd(), 'backups');
+  if (!fs.existsSync(backupDir)) {
+    fs.mkdirSync(backupDir, { recursive: true });
+  }
+  return backupDir;
+}
+
+/**
+ * Helper function to parse DATABASE_URL
+ */
+function parseDatabaseUrl() {
+  const connectionString = process.env.DATABASE_URL;
+  if (!connectionString) {
+    throw new Error('DATABASE_URL environment variable is required');
+  }
+
+  const url = new URL(connectionString.replace('postgresql://', 'http://'));
+  return {
+    host: url.hostname,
+    port: url.port || '5432',
+    database: url.pathname.slice(1).split('?')[0],
+    username: url.username || 'postgres',
+    password: url.password || '',
+  };
+}
+
+/**
+ * GET /api/database-utilities/backup-status
+ * Get status of backups for all tables and full database
+ */
+databaseUtilitiesRouter.get('/backup-status', async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const backupDir = getBackupDir();
+    const tables = [
+      'part', 'job', 'customer', 'user', 'quote', 'invoice', 'timeCard', 'email',
+      'supplier', 'supplierPart', 'jobMaterial', 'purchaseOrder', 'supplierInvoice',
+      'bankAccount', 'bankTransaction', 'complianceItem', 'apiKey', 'jobFile',
+      'employeeLicense', 'jobAssignment', 'receipt', 'costSavings',
+    ];
+
+    const statusPromises = tables.map(async (table) => {
+      const backupFile = path.join(backupDir, `backup_${table}_*.sql`);
+      const backups = fs.readdirSync(backupDir)
+        .filter(f => f.startsWith(`backup_${table}_`) && f.endsWith('.sql'))
+        .map(f => ({
+          name: f,
+          path: path.join(backupDir, f),
+          time: fs.statSync(path.join(backupDir, f)).mtime.getTime(),
+        }))
+        .sort((a, b) => b.time - a.time);
+
+      const latestBackup = backups[0];
+      const isCurrent = latestBackup && (Date.now() - latestBackup.time) < 24 * 60 * 60 * 1000; // 24 hours
+
+      return {
+        table,
+        hasBackup: !!latestBackup,
+        latestBackup: latestBackup ? {
+          filename: latestBackup.name,
+          timestamp: new Date(latestBackup.time).toISOString(),
+          age: Date.now() - latestBackup.time,
+        } : null,
+        isCurrent,
+        backupCount: backups.length,
+      };
+    });
+
+    const tableStatuses = await Promise.all(statusPromises);
+
+    // Check full database backups
+    const fullBackups = fs.readdirSync(backupDir)
+      .filter(f => f.startsWith('backup_full_') && f.endsWith('.sql'))
+      .map(f => ({
+        name: f,
+        path: path.join(backupDir, f),
+        time: fs.statSync(path.join(backupDir, f)).mtime.getTime(),
+        size: fs.statSync(path.join(backupDir, f)).size,
+      }))
+      .sort((a, b) => b.time - a.time);
+
+    const latestFullBackup = fullBackups[0];
+    const fullBackupIsCurrent = latestFullBackup && (Date.now() - latestFullBackup.time) < 24 * 60 * 60 * 1000;
+
+    res.json({
+      success: true,
+      data: {
+        tables: tableStatuses,
+        fullDatabase: {
+          hasBackup: !!latestFullBackup,
+          latestBackup: latestFullBackup ? {
+            filename: latestFullBackup.name,
+            timestamp: new Date(latestFullBackup.time).toISOString(),
+            size: latestFullBackup.size,
+            age: Date.now() - latestFullBackup.time,
+          } : null,
+          isCurrent: fullBackupIsCurrent,
+          backupCount: fullBackups.length,
+        },
+        timestamp: new Date().toISOString(),
+      },
+    });
+  } catch (error: any) {
+    console.error('Error getting backup status:', error);
+    res.status(500).json({
+      success: false,
+      error: {
+        code: 'INTERNAL_ERROR',
+        message: error.message || 'Failed to get backup status',
+      },
+    });
+  }
+});
+
+/**
+ * POST /api/database-utilities/backup/:table
+ * Backup a specific table
+ */
+databaseUtilitiesRouter.post('/backup/:table', async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const { table } = req.params;
+    const validTables = [
+      'part', 'job', 'customer', 'user', 'quote', 'invoice', 'timeCard', 'email',
+      'supplier', 'supplierPart', 'jobMaterial', 'purchaseOrder', 'supplierInvoice',
+      'bankAccount', 'bankTransaction', 'complianceItem', 'apiKey', 'jobFile',
+      'employeeLicense', 'jobAssignment', 'receipt', 'costSavings',
+    ];
+
+    if (!validTables.includes(table)) {
+      return res.status(400).json({
+        success: false,
+        error: {
+          code: 'INVALID_TABLE',
+          message: `Invalid table name: ${table}`,
+        },
+      });
+    }
+
+    const dbConfig = parseDatabaseUrl();
+    const backupDir = getBackupDir();
+    const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
+    const backupFile = path.join(backupDir, `backup_${table}_${timestamp}.sql`);
+
+    // Set PGPASSWORD environment variable
+    const env = { ...process.env, PGPASSWORD: dbConfig.password };
+
+    // Use pg_dump to backup specific table
+    const { stdout, stderr } = await execAsync(
+      `pg_dump -h ${dbConfig.host} -p ${dbConfig.port} -U ${dbConfig.username} -d ${dbConfig.database} -t "${table}" -F c -f "${backupFile}"`,
+      { env }
+    );
+
+    if (stderr && !stderr.includes('WARNING')) {
+      console.error('Backup warnings:', stderr);
+    }
+
+    const stats = fs.statSync(backupFile);
+    const fileSizeMB = (stats.size / (1024 * 1024)).toFixed(2);
+
+    // Keep only last 5 backups per table
+    const backups = fs.readdirSync(backupDir)
+      .filter(f => f.startsWith(`backup_${table}_`) && f.endsWith('.sql'))
+      .map(f => ({
+        name: f,
+        path: path.join(backupDir, f),
+        time: fs.statSync(path.join(backupDir, f)).mtime.getTime(),
+      }))
+      .sort((a, b) => b.time - a.time);
+
+    if (backups.length > 5) {
+      const toDelete = backups.slice(5);
+      for (const backup of toDelete) {
+        fs.unlinkSync(backup.path);
+      }
+    }
+
+    res.json({
+      success: true,
+      data: {
+        table,
+        backupFile: path.basename(backupFile),
+        size: stats.size,
+        sizeMB: parseFloat(fileSizeMB),
+        timestamp: new Date().toISOString(),
+      },
+    });
+  } catch (error: any) {
+    console.error(`Error backing up table ${req.params.table}:`, error);
+    res.status(500).json({
+      success: false,
+      error: {
+        code: 'BACKUP_ERROR',
+        message: error.message || 'Failed to backup table',
+      },
+    });
+  }
+});
+
+/**
+ * POST /api/database-utilities/restore/:table
+ * Restore a specific table from backup
+ */
+databaseUtilitiesRouter.post('/restore/:table', async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const { table } = req.params;
+    const { backupFile, confirm } = req.body;
+
+    if (confirm !== true && confirm !== 'true') {
+      return res.status(400).json({
+        success: false,
+        error: {
+          code: 'CONFIRMATION_REQUIRED',
+          message: 'Confirmation required. Set confirm=true in request body.',
+        },
+      });
+    }
+
+    if (!backupFile) {
+      return res.status(400).json({
+        success: false,
+        error: {
+          code: 'BACKUP_FILE_REQUIRED',
+          message: 'backupFile is required in request body.',
+        },
+      });
+    }
+
+    const validTables = [
+      'part', 'job', 'customer', 'user', 'quote', 'invoice', 'timeCard', 'email',
+      'supplier', 'supplierPart', 'jobMaterial', 'purchaseOrder', 'supplierInvoice',
+      'bankAccount', 'bankTransaction', 'complianceItem', 'apiKey', 'jobFile',
+      'employeeLicense', 'jobAssignment', 'receipt', 'costSavings',
+    ];
+
+    if (!validTables.includes(table)) {
+      return res.status(400).json({
+        success: false,
+        error: {
+          code: 'INVALID_TABLE',
+          message: `Invalid table name: ${table}`,
+        },
+      });
+    }
+
+    const backupDir = getBackupDir();
+    const backupPath = path.join(backupDir, backupFile);
+
+    if (!fs.existsSync(backupPath)) {
+      return res.status(404).json({
+        success: false,
+        error: {
+          code: 'BACKUP_NOT_FOUND',
+          message: `Backup file not found: ${backupFile}`,
+        },
+      });
+    }
+
+    const dbConfig = parseDatabaseUrl();
+    const env = { ...process.env, PGPASSWORD: dbConfig.password };
+
+    // First, truncate the table
+    await (prisma as any)[table].deleteMany({});
+
+    // Restore from backup using pg_restore
+    const { stdout, stderr } = await execAsync(
+      `pg_restore -h ${dbConfig.host} -p ${dbConfig.port} -U ${dbConfig.username} -d ${dbConfig.database} -t "${table}" --clean --if-exists "${backupPath}"`,
+      { env }
+    );
+
+    if (stderr && !stderr.includes('WARNING') && !stderr.includes('NOTICE')) {
+      console.error('Restore warnings:', stderr);
+    }
+
+    res.json({
+      success: true,
+      data: {
+        table,
+        backupFile,
+        message: `Table ${table} has been restored from backup`,
+        timestamp: new Date().toISOString(),
+      },
+    });
+  } catch (error: any) {
+    console.error(`Error restoring table ${req.params.table}:`, error);
+    res.status(500).json({
+      success: false,
+      error: {
+        code: 'RESTORE_ERROR',
+        message: error.message || 'Failed to restore table',
+      },
+    });
+  }
+});
+
+/**
+ * POST /api/database-utilities/backup-full
+ * Backup entire database
+ */
+databaseUtilitiesRouter.post('/backup-full', async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const { confirm } = req.body;
+
+    if (confirm !== true && confirm !== 'true') {
+      return res.status(400).json({
+        success: false,
+        error: {
+          code: 'CONFIRMATION_REQUIRED',
+          message: 'Confirmation required. Set confirm=true in request body.',
+        },
+      });
+    }
+
+    const dbConfig = parseDatabaseUrl();
+    const backupDir = getBackupDir();
+    const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
+    const backupFile = path.join(backupDir, `backup_full_${timestamp}.sql`);
+
+    const env = { ...process.env, PGPASSWORD: dbConfig.password };
+
+    // Backup entire database
+    const { stdout, stderr } = await execAsync(
+      `pg_dump -h ${dbConfig.host} -p ${dbConfig.port} -U ${dbConfig.username} -d ${dbConfig.database} -F c -f "${backupFile}"`,
+      { env }
+    );
+
+    if (stderr && !stderr.includes('WARNING')) {
+      console.error('Backup warnings:', stderr);
+    }
+
+    const stats = fs.statSync(backupFile);
+    const fileSizeMB = (stats.size / (1024 * 1024)).toFixed(2);
+
+    // Keep only last 10 full backups
+    const backups = fs.readdirSync(backupDir)
+      .filter(f => f.startsWith('backup_full_') && f.endsWith('.sql'))
+      .map(f => ({
+        name: f,
+        path: path.join(backupDir, f),
+        time: fs.statSync(path.join(backupDir, f)).mtime.getTime(),
+      }))
+      .sort((a, b) => b.time - a.time);
+
+    if (backups.length > 10) {
+      const toDelete = backups.slice(10);
+      for (const backup of toDelete) {
+        fs.unlinkSync(backup.path);
+      }
+    }
+
+    res.json({
+      success: true,
+      data: {
+        backupFile: path.basename(backupFile),
+        size: stats.size,
+        sizeMB: parseFloat(fileSizeMB),
+        timestamp: new Date().toISOString(),
+      },
+    });
+  } catch (error: any) {
+    console.error('Error backing up full database:', error);
+    res.status(500).json({
+      success: false,
+      error: {
+        code: 'BACKUP_ERROR',
+        message: error.message || 'Failed to backup database',
+      },
+    });
+  }
+});
+
+/**
+ * POST /api/database-utilities/restore-full
+ * Restore entire database from backup
+ */
+databaseUtilitiesRouter.post('/restore-full', async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const { backupFile, confirm, force } = req.body;
+
+    if (confirm !== true && confirm !== 'true') {
+      return res.status(400).json({
+        success: false,
+        error: {
+          code: 'CONFIRMATION_REQUIRED',
+          message: 'Confirmation required. Set confirm=true in request body.',
+        },
+      });
+    }
+
+    if (force !== true && force !== 'true') {
+      return res.status(400).json({
+        success: false,
+        error: {
+          code: 'FORCE_REQUIRED',
+          message: 'Full database restore requires force=true. This will replace all data.',
+        },
+      });
+    }
+
+    if (!backupFile) {
+      return res.status(400).json({
+        success: false,
+        error: {
+          code: 'BACKUP_FILE_REQUIRED',
+          message: 'backupFile is required in request body.',
+        },
+      });
+    }
+
+    const backupDir = getBackupDir();
+    const backupPath = path.join(backupDir, backupFile);
+
+    if (!fs.existsSync(backupPath)) {
+      return res.status(404).json({
+        success: false,
+        error: {
+          code: 'BACKUP_NOT_FOUND',
+          message: `Backup file not found: ${backupFile}`,
+        },
+      });
+    }
+
+    const dbConfig = parseDatabaseUrl();
+    const env = { ...process.env, PGPASSWORD: dbConfig.password };
+
+    // Restore entire database
+    const { stdout, stderr } = await execAsync(
+      `pg_restore -h ${dbConfig.host} -p ${dbConfig.port} -U ${dbConfig.username} -d ${dbConfig.database} --clean --if-exists "${backupPath}"`,
+      { env }
+    );
+
+    if (stderr && !stderr.includes('WARNING') && !stderr.includes('NOTICE')) {
+      console.error('Restore warnings:', stderr);
+    }
+
+    res.json({
+      success: true,
+      data: {
+        backupFile,
+        message: 'Database has been restored from backup',
+        timestamp: new Date().toISOString(),
+      },
+    });
+  } catch (error: any) {
+    console.error('Error restoring full database:', error);
+    res.status(500).json({
+      success: false,
+      error: {
+        code: 'RESTORE_ERROR',
+        message: error.message || 'Failed to restore database',
       },
     });
   }

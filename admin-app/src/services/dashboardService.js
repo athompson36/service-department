@@ -136,16 +136,6 @@ export const dashboardService = {
           position: { x: 2, y: 1 },
           visible: true,
         },
-        {
-          id: 'backend-service-control',
-          type: widgetTypes.BACKEND_SERVICE,
-          title: 'Backend Service Control',
-          icon: '🖥️',
-          color: '#007AFF',
-          size: { width: 2, height: 2 },
-          position: { x: 0, y: 3 },
-          visible: true,
-        },
       ],
       layout: {
         columns: 4,

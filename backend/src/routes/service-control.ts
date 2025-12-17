@@ -16,7 +16,7 @@ const execAsync = promisify(exec);
 
 export const serviceControlRouter = Router();
 
-// All routes require admin authentication
+// Apply authentication (no rate limiting)
 serviceControlRouter.use(authenticateApiKey);
 serviceControlRouter.use(requireAdmin);
 
@@ -215,6 +215,86 @@ serviceControlRouter.post('/stop', async (req: AuthenticatedRequest, res: Respon
       error: {
         code: 'SERVICE_STOP_ERROR',
         message: error.message || 'Failed to stop service',
+      },
+    });
+  }
+});
+
+/**
+ * GET /api/service/processes
+ * Get all server processes (Docker containers, system processes)
+ */
+serviceControlRouter.get('/processes', async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const processes = [];
+
+    // Get Docker containers
+    try {
+      const { stdout: containers } = await execAsync(
+        'docker ps -a --format "{{.ID}}|{{.Names}}|{{.Status}}|{{.Image}}|{{.Ports}}"'
+      );
+      
+      if (containers.trim()) {
+        const lines = containers.trim().split('\n');
+        for (const line of lines) {
+          const [id, name, status, image, ports] = line.split('|');
+          processes.push({
+            type: 'docker',
+            id: id.substring(0, 12),
+            name,
+            status: status.toLowerCase().includes('up') ? 'running' : 'stopped',
+            image,
+            ports: ports || 'N/A',
+            fullId: id,
+          });
+        }
+      }
+    } catch (error) {
+      console.warn('Could not get Docker containers:', error);
+    }
+
+    // Get system processes (Node.js processes related to the service)
+    try {
+      const { stdout: nodeProcesses } = await execAsync(
+        'ps aux | grep -E "node|npm|ts-node" | grep -v grep || true'
+      );
+      
+      if (nodeProcesses.trim()) {
+        const lines = nodeProcesses.trim().split('\n');
+        for (const line of lines) {
+          const parts = line.trim().split(/\s+/);
+          if (parts.length >= 11) {
+            processes.push({
+              type: 'process',
+              pid: parts[1],
+              cpu: parts[2],
+              mem: parts[3],
+              command: parts.slice(10).join(' ').substring(0, 100),
+            });
+          }
+        }
+      }
+    } catch (error) {
+      console.warn('Could not get system processes:', error);
+    }
+
+    res.json({
+      data: {
+        processes,
+        summary: {
+          total: processes.length,
+          docker: processes.filter(p => p.type === 'docker').length,
+          running: processes.filter(p => p.status === 'running').length,
+          stopped: processes.filter(p => p.status === 'stopped').length,
+        },
+      },
+    });
+  } catch (error: any) {
+    console.error('Error getting processes:', error);
+    res.status(500).json({
+      error: {
+        code: 'PROCESS_ERROR',
+        message: error.message || 'Failed to get processes',
       },
     });
   }

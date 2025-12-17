@@ -8,7 +8,6 @@ import { LineChart, Line, BarChart, Bar, PieChart, Pie, Cell, XAxis, YAxis, Cart
 import EditableWidget from '../components/EditableWidget';
 import WidgetBuilder from '../components/WidgetBuilder';
 import ChartWidget from '../components/ChartWidget';
-import BackendServiceControl from '../components/BackendServiceControl';
 import apiService from '../services/apiService';
 import { dashboardService, widgetTypes, dataSources } from '../services/dashboardService';
 import { aiLayoutService } from '../services/aiLayoutService';
@@ -371,22 +370,6 @@ function DashboardPage({ apiKey }) {
           const value = getWidgetValue(widget);
           const subtitle = getWidgetSubtitle(widget);
 
-          // Render backend service control widget
-          if (widget.type === widgetTypes.BACKEND_SERVICE) {
-            return (
-              <EditableWidget
-                key={widget.id}
-                widget={widget}
-                isEditMode={editMode}
-                onEdit={handleEditWidget}
-                onDelete={handleDeleteWidget}
-                onMove={handleMoveWidget}
-                onResize={handleResizeWidget}
-              >
-                <BackendServiceControl apiKey={apiKey} />
-              </EditableWidget>
-            );
-          }
 
           // Render chart widgets
           if (widget.type === widgetTypes.CHART_PIE || widget.type === widgetTypes.CHART_BAR || widget.type === widgetTypes.CHART_LINE) {

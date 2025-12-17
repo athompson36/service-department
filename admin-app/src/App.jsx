@@ -31,6 +31,7 @@ import MasterAIChat from './components/MasterAIChat';
 import ErrorBoundary from './components/ErrorBoundary';
 import NotificationContainer from './components/NotificationContainer';
 import { themeService } from './services/themeService';
+import { getSecureItem, setSecureItem, removeSecureItem } from './services/secureStorage';
 import './App.css';
 import './theme/glassTheme.css';
 import './theme/lightTheme.css';
@@ -44,24 +45,42 @@ function App() {
     // Initialize theme
     themeService.init();
     
-    // Check for stored API key
-    const storedKey = localStorage.getItem('admin_api_key');
-    if (storedKey) {
-      setApiKey(storedKey);
-      setIsAuthenticated(true);
-    }
-    setLoading(false);
+    // Check for stored API key (using secure storage)
+    const loadStoredKey = async () => {
+      try {
+        const storedKey = await getSecureItem('admin_api_key');
+        if (storedKey) {
+          setApiKey(storedKey);
+          setIsAuthenticated(true);
+        }
+      } catch (error) {
+        // Fallback to localStorage if secure storage fails
+        const fallbackKey = localStorage.getItem('admin_api_key');
+        if (fallbackKey) {
+          setApiKey(fallbackKey);
+          setIsAuthenticated(true);
+        }
+      } finally {
+        setLoading(false);
+      }
+    };
+    
+    loadStoredKey();
   }, []);
 
-  const handleLogin = (key) => {
+  const handleLogin = async (key) => {
     setApiKey(key);
     setIsAuthenticated(true);
+    // Store using secure storage
+    await setSecureItem('admin_api_key', key);
+    // Also store in localStorage as fallback
     localStorage.setItem('admin_api_key', key);
   };
 
   const handleLogout = () => {
     setApiKey(null);
     setIsAuthenticated(false);
+    removeSecureItem('admin_api_key');
     localStorage.removeItem('admin_api_key');
   };
 

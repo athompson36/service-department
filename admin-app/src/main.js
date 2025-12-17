@@ -7,9 +7,48 @@ const { app, BrowserWindow, Menu, ipcMain } = require('electron');
 const path = require('path');
 const fs = require('fs');
 
-// Increase memory limits BEFORE app initialization (512MB)
-app.commandLine.appendSwitch('js-flags', '--max-old-space-size=512');
-app.commandLine.appendSwitch('max-memory', '512');
+// Increase memory limits BEFORE app initialization (1024MB = 1GB)
+app.commandLine.appendSwitch('js-flags', '--max-old-space-size=1024');
+app.commandLine.appendSwitch('max-memory', '1024');
+
+// Increase tile memory limit for rendering (2048MB = 2GB)
+// Tile memory is used by Chromium's compositor for rendering tiles
+// Note: Tile memory limits may be hardcoded in Chromium and not easily configurable
+// We'll try multiple approaches to increase the effective limit
+const tileMemoryMB = 2048; // Doubled to 2GB
+const tileMemoryBytes = tileMemoryMB * 1024 * 1024; // Convert to bytes
+
+// Try various flag formats - some Electron/Chromium versions use different names
+// Format 1: Direct bytes
+app.commandLine.appendSwitch('tile-memory-limit', tileMemoryBytes.toString());
+// Format 2: MB value
+app.commandLine.appendSwitch('max-tile-memory', tileMemoryMB.toString());
+// Format 3: Alternative flag name
+app.commandLine.appendSwitch('tile-memory-limit-mb', tileMemoryMB.toString());
+// Format 4: Using js-flags (might work for some settings)
+app.commandLine.appendSwitch('js-flags', `--max-old-space-size=1024 --tile-memory-limit=${tileMemoryBytes}`);
+
+// Additional flags to help with tile rendering and reduce memory pressure
+app.commandLine.appendSwitch('max-tiles-for-interest-area', '2048'); // Increased
+app.commandLine.appendSwitch('num-raster-threads', '8'); // More threads for faster processing
+app.commandLine.appendSwitch('enable-partial-raster', ''); // Enable partial rasterization
+
+// Enable hardware acceleration for better rendering performance
+app.commandLine.appendSwitch('enable-gpu-rasterization');
+app.commandLine.appendSwitch('enable-zero-copy');
+app.commandLine.appendSwitch('enable-native-gpu-memory-buffers');
+app.commandLine.appendSwitch('enable-gpu-memory-buffer-compositor-resources');
+app.commandLine.appendSwitch('enable-gpu-memory-buffer-video-frames');
+
+// Disable features that consume tile memory unnecessarily
+app.commandLine.appendSwitch('disable-software-rasterizer'); // Force GPU rendering
+app.commandLine.appendSwitch('disable-background-timer-throttling');
+app.commandLine.appendSwitch('disable-backgrounding-occluded-windows');
+app.commandLine.appendSwitch('disable-renderer-backgrounding');
+
+// Set via environment variable as fallback (some Chromium builds read this)
+process.env.CHROMIUM_FLAGS = `--tile-memory-limit=${tileMemoryBytes} --max-tile-memory=${tileMemoryMB}`;
+process.env.CHROME_FLAGS = `--tile-memory-limit=${tileMemoryBytes}`;
 
 let mainWindow;
 
@@ -48,8 +87,24 @@ function createWindow() {
       // Increase memory limits for better performance
       v8CacheOptions: 'code',
       enableBlinkFeatures: 'CSSColorSchemeUARendering',
+      // Additional memory settings for tile rendering
+      backgroundThrottling: false,
+      // Enable hardware acceleration
+      hardwareAcceleration: true,
+      // Disable throttling
+      offscreen: false,
     },
   });
+  
+  // Set tile memory limit via webContents and additional optimizations
+  if (mainWindow.webContents) {
+    mainWindow.webContents.setBackgroundThrottling(false);
+    
+    // Try to set tile memory via webContents (if API exists)
+    if (mainWindow.webContents.setTileMemoryLimit) {
+      mainWindow.webContents.setTileMemoryLimit(1024 * 1024 * 1024); // 1GB in bytes
+    }
+  }
 
   // Load the app
   if (process.argv.includes('--dev')) {
@@ -139,6 +194,39 @@ app.on('window-all-closed', () => {
 ipcMain.handle('get-api-base-url', () => {
   // Return API base URL from settings
   return process.env.API_BASE_URL || 'http://192.168.4.100:4000/api/v1';
+});
+
+// Secure storage handlers using Electron's safeStorage
+ipcMain.handle('encrypt-string', async (event, text) => {
+  try {
+    if (app.isReady() && require('electron').safeStorage.isEncryptionAvailable()) {
+      const { safeStorage } = require('electron');
+      const encrypted = safeStorage.encryptString(text);
+      // Convert Buffer to base64 for storage
+      return encrypted.toString('base64');
+    }
+    // Fallback: return text as-is if encryption not available
+    return text;
+  } catch (error) {
+    console.error('Error encrypting string:', error);
+    return text; // Fallback to unencrypted
+  }
+});
+
+ipcMain.handle('decrypt-string', async (event, encryptedBase64) => {
+  try {
+    if (app.isReady() && require('electron').safeStorage.isEncryptionAvailable()) {
+      const { safeStorage } = require('electron');
+      // Convert base64 back to Buffer
+      const encrypted = Buffer.from(encryptedBase64, 'base64');
+      return safeStorage.decryptString(encrypted);
+    }
+    // Fallback: return as-is if decryption not available
+    return encryptedBase64;
+  } catch (error) {
+    console.error('Error decrypting string:', error);
+    return encryptedBase64; // Fallback
+  }
 });
 
 

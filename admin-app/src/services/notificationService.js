@@ -74,6 +74,14 @@ export const notificationService = {
   info(message, options = {}) {
     return this.show({ type: 'info', message, ...options });
   },
+
+  /**
+   * Legacy compatibility method
+   * @deprecated Use success(), error(), warning(), or info() instead
+   */
+  showNotification(message, type = 'info', options = {}) {
+    return this[type](message, options);
+  },
 };
 
 

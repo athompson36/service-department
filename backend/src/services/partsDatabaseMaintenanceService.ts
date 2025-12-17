@@ -88,24 +88,35 @@ ${part.size ? `- Size: ${part.size}` : ''}
 ${part.type ? `- Type: ${part.type}` : ''}
 ${part.material ? `- Material: ${part.material}` : ''}
 
+CRITICAL: The category and defaultUnit fields are ALREADY CORRECTLY MAPPED from the CSV file. Your job is:
+- If category contains a valid electrical category (like "Conduit", "Wire", "Boxes"), KEEP IT
+- If category contains a unit value (like "ft", "each", "lb"), DO NOT USE IT AS CATEGORY - set category to "Uncategorized" or determine from part name
+- If defaultUnit contains a valid unit (like "ft", "each", "lb", "box"), KEEP IT
+- If defaultUnit contains a category value (like "Conduit", "Wire"), DO NOT USE IT AS UNIT - keep original or use "each"
+
 Your task:
 1. Normalize the part name (remove vendor prefixes, standardize terminology)
-2. Determine the correct category using standard electrical categories
+2. Determine the correct category:
+   - If current category is a valid electrical category (Conduit, Wire, Boxes, etc.), USE IT
+   - If current category looks like a unit (ft, each, lb), IGNORE IT and determine category from part name
+   - Use standard electrical categories from the rules
 3. Improve the description if needed (be concise but informative)
 4. Validate the part number format
-5. Ensure the unit is standardized
+5. Ensure the unit is standardized:
+   - If current unit is a valid unit (each, ft, lb, box, roll), USE IT
+   - If current unit looks like a category (Conduit, Wire), IGNORE IT and use "each" or determine from context
 6. Flag any issues or concerns
 
 Return a JSON object with:
 - name: Normalized part name
-- category: Correct category (use standard electrical terminology)
+- category: Correct category (use standard electrical terminology, PRESERVE if already correct)
 - description: Improved description (or original if good)
 - partNumber: Validated part number (or original)
-- defaultUnit: Standardized unit (each, ft, lb, box, etc.)
+- defaultUnit: Standardized unit (each, ft, lb, box, etc., PRESERVE if already correct)
 - normalized: true if changes were made
 - confidence: Confidence level 0-1
-- reasoning: Brief explanation of changes
-- flags: Array of any issues or concerns (e.g., ["duplicate_check_needed", "unclear_category"])
+- reasoning: Brief explanation of changes, especially if category/unit were corrected
+- flags: Array of any issues or concerns
 
 Example response:
 {
@@ -116,10 +127,29 @@ Example response:
   "defaultUnit": "ft",
   "normalized": true,
   "confidence": 0.95,
-  "reasoning": "Standardized name, categorized as Conduit, improved description",
+  "reasoning": "Standardized name, category was already correct (Conduit), unit was already correct (ft)",
   "flags": []
 }`;
 
+    console.log('[PartsDB Maintenance] ============================================');
+    console.log('[PartsDB Maintenance] Analyzing part:', part.name);
+    console.log('[PartsDB Maintenance] Input part data:', JSON.stringify(part, null, 2));
+    console.log('[PartsDB Maintenance] Using context rules for maintenance');
+    
+    // CRITICAL CHECK: Warn if category looks like a unit or unit looks like a category
+    if (part.category) {
+      const unitKeywords = ['each', 'ft', 'lb', 'box', 'roll', 'piece', 'pcs', 'pkg'];
+      if (unitKeywords.some(kw => part.category!.toLowerCase().includes(kw))) {
+        console.error(`[PartsDB Maintenance] ⚠️ WARNING: Category "${part.category}" looks like a UNIT!`);
+      }
+    }
+    if (part.defaultUnit) {
+      const categoryKeywords = ['conduit', 'wire', 'box', 'switch', 'breaker', 'outlet'];
+      if (categoryKeywords.some(kw => part.defaultUnit!.toLowerCase().includes(kw))) {
+        console.error(`[PartsDB Maintenance] ⚠️ WARNING: Unit "${part.defaultUnit}" looks like a CATEGORY!`);
+      }
+    }
+    
     const response = await executeAgentTask({
       agentId: 'master-ai',
       messages: [
@@ -135,7 +165,29 @@ Example response:
       responseFormat: 'json_object',
     });
 
+    console.log('[PartsDB Maintenance] ✅ AI response received for:', part.name);
+    console.log('[PartsDB Maintenance] AI raw response:', response);
+
     const result = JSON.parse(response) as PartMaintenanceResult;
+    console.log('[PartsDB Maintenance] Parsed result:', JSON.stringify(result, null, 2));
+    
+    // CRITICAL VALIDATION: Check if AI swapped category/unit
+    if (part.category && result.category) {
+      const originalIsUnit = ['each', 'ft', 'lb', 'box', 'roll'].some(kw => part.category!.toLowerCase().includes(kw));
+      const resultIsCategory = ['conduit', 'wire', 'box', 'switch', 'breaker'].some(kw => result.category.toLowerCase().includes(kw));
+      if (originalIsUnit && resultIsCategory) {
+        console.log(`[PartsDB Maintenance] ✅ AI correctly fixed: category was unit "${part.category}", now category "${result.category}"`);
+      }
+    }
+    if (part.defaultUnit && result.defaultUnit) {
+      const originalIsCategory = ['conduit', 'wire', 'box', 'switch'].some(kw => part.defaultUnit!.toLowerCase().includes(kw));
+      const resultIsUnit = ['each', 'ft', 'lb', 'box', 'roll'].some(kw => result.defaultUnit.toLowerCase().includes(kw));
+      if (originalIsCategory && resultIsUnit) {
+        console.log(`[PartsDB Maintenance] ✅ AI correctly fixed: unit was category "${part.defaultUnit}", now unit "${result.defaultUnit}"`);
+      }
+    }
+    
+    console.log('[PartsDB Maintenance] ============================================');
 
     // Validate required fields
     if (!result.name || result.name.trim() === '') {
@@ -188,25 +240,51 @@ export async function analyzeAndNormalizePartsBatch(
 ): Promise<Map<string, PartMaintenanceResult>> {
   const results = new Map<string, PartMaintenanceResult>();
 
+  console.log(`[PartsDB Maintenance] Starting batch analysis of ${parts.length} parts in batches of ${batchSize}`);
+  
   // Process in smaller batches for better quality
   for (let i = 0; i < parts.length; i += batchSize) {
     const batch = parts.slice(i, i + batchSize);
-    const batchPromises = batch.map(part => 
-      analyzeAndNormalizePart(part).then(result => ({ originalName: part.name, result }))
-    );
+    console.log(`[PartsDB Maintenance] Processing batch ${Math.floor(i/batchSize) + 1}/${Math.ceil(parts.length/batchSize)}: ${batch.length} parts`);
+    
+    const batchPromises = batch.map(part => {
+      console.log(`[PartsDB Maintenance] Queuing analysis for: ${part.name}`);
+      return analyzeAndNormalizePart(part)
+        .then(result => {
+          console.log(`[PartsDB Maintenance] Analyzed: ${part.name} -> Category: ${result.category}, Confidence: ${result.confidence}`);
+          return { originalName: part.name, result };
+        })
+        .catch(error => {
+          console.error(`[PartsDB Maintenance] Error analyzing ${part.name}:`, error);
+          return {
+            originalName: part.name,
+            result: {
+              name: part.name,
+              category: part.category || 'Uncategorized',
+              description: part.description,
+              partNumber: part.partNumber,
+              defaultUnit: part.defaultUnit || 'each',
+              normalized: false,
+              confidence: 0,
+              flags: ['analysis_error'],
+            },
+          };
+        });
+    });
 
     try {
       const batchResults = await Promise.all(batchPromises);
       batchResults.forEach(({ originalName, result }) => {
         results.set(originalName, result);
       });
+      console.log(`[PartsDB Maintenance] Batch ${Math.floor(i/batchSize) + 1} complete: ${batchResults.length} parts analyzed`);
       
       // Small delay between batches to avoid rate limiting
       if (i + batchSize < parts.length) {
         await new Promise(resolve => setTimeout(resolve, 500));
       }
     } catch (error) {
-      console.error(`Error processing batch ${i}-${i + batchSize}:`, error);
+      console.error(`[PartsDB Maintenance] Error processing batch ${i}-${i + batchSize}:`, error);
       // Fallback for failed batch
       batch.forEach(part => {
         results.set(part.name, {
