@@ -7,6 +7,7 @@
 import { Request, Response, NextFunction } from 'express';
 import { sendErrorResponse, AppError } from '../utils/errors';
 import { logger } from '../utils/logger';
+import { captureException, addBreadcrumb } from '../utils/errorTracking';
 
 const errorLogger = logger.withContext('ErrorHandler');
 
@@ -23,6 +24,30 @@ export function errorHandler(
   // If response already sent, delegate to default Express error handler
   if (res.headersSent) {
     return next(err);
+  }
+
+  // Add breadcrumb for error tracking
+  addBreadcrumb(
+    `Error in ${req.method} ${req.path}`,
+    'error',
+    'error',
+    {
+      method: req.method,
+      path: req.path,
+      errorMessage: err.message,
+      errorName: err.name,
+    }
+  );
+
+  // Capture non-operational errors to Sentry
+  if (!(err instanceof AppError) || !err.isOperational) {
+    captureException(err, {
+      method: req.method,
+      path: req.path,
+      requestId: (req as any).requestId,
+      userAgent: req.get('user-agent'),
+      ip: req.ip,
+    });
   }
 
   sendErrorResponse(res, err, `${req.method} ${req.path}`);

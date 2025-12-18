@@ -44,8 +44,12 @@ import { receiptsRouter } from "./routes/receipts";
 import { costSavingsRouter } from "./routes/cost-savings";
 import { serviceControlRouter } from "./routes/service-control";
 import { databaseUtilitiesRouter } from "./routes/database-utilities";
+import { initializeErrorTracking } from "./utils/errorTracking";
 
 dotenv.config();
+
+// Initialize error tracking (Sentry) if configured
+initializeErrorTracking();
 
 const app = express();
 app.use(cors());
