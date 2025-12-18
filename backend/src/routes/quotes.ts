@@ -8,30 +8,43 @@ import { generateQuoteDocument } from "../services/documentService";
 import { validateId, sanitizeString, validateUrl } from "../utils/validation";
 import { logger } from "../utils/logger";
 import { asyncHandler, NotFoundError, ValidationError } from "../utils/errors";
+import { parsePaginationParams, createPaginatedResponse } from "../utils/pagination";
+import { parseSearchParams, buildSearchWhere, buildSortOrder } from "../utils/search";
+import { exportToCSV, exportToJSON, exportToExcel } from "../utils/export";
 
 export const quotesRouter = Router();
 const routeLogger = logger.withContext('QuotesRoute');
 
 /**
  * GET /api/quotes
- * List all quotes with optional filtering
+ * List all quotes with pagination, search, and filtering
  */
 quotesRouter.get("/", asyncHandler(async (req: Request, res: Response) => {
-  const { jobId, status, limit } = req.query;
+  routeLogger.debug('Fetching quotes', { query: req.query });
   
-  routeLogger.debug('Fetching quotes', { jobId, status, limit });
-
-  const where: any = {};
-  if (jobId) {
-    if (!validateId(jobId as string)) {
+  // Parse pagination
+  const { skip, take, page, pageSize } = parsePaginationParams(req.query);
+  
+  // Parse search and filters
+  const searchParams = parseSearchParams(req.query, ['quoteNumber', 'notes']);
+  const where: any = buildSearchWhere(searchParams, ['quoteNumber', 'notes']);
+  
+  if (req.query.jobId) {
+    if (!validateId(req.query.jobId as string)) {
       throw new ValidationError('Invalid job ID format');
     }
-    where.jobId = jobId as string;
+    where.jobId = req.query.jobId as string;
   }
-  if (status) {
-    where.status = sanitizeString(status as string, 50);
+  if (req.query.status) {
+    where.status = sanitizeString(req.query.status as string, 50);
   }
 
+  const orderBy = buildSortOrder(searchParams.sortBy, searchParams.sortOrder, 'createdAt');
+
+  // Get total count for pagination
+  const total = await prisma.quote.count({ where });
+
+  // Fetch quotes
   const quotes = await prisma.quote.findMany({
     where,
     select: {
@@ -83,14 +96,13 @@ quotesRouter.get("/", asyncHandler(async (req: Request, res: Response) => {
         },
       },
     },
-    orderBy: {
-      createdAt: "desc",
-    },
-    take: limit ? parseInt(limit as string) : undefined,
+    orderBy,
+    skip,
+    take,
   });
 
-  routeLogger.info(`Fetched ${quotes.length} quotes`);
-  res.json({ data: quotes });
+  routeLogger.info(`Fetched ${quotes.length} quotes (page ${page})`);
+  res.json(createPaginatedResponse(quotes, page, pageSize, total));
 }));
 
 /**
@@ -550,5 +562,167 @@ quotesRouter.get("/:id/document", async (req: Request, res: Response) => {
       },
     });
   }
-});
+}));
+
+/**
+ * POST /api/quotes/bulk-update
+ * Bulk update multiple quotes
+ */
+quotesRouter.post("/bulk-update", asyncHandler(async (req: Request, res: Response) => {
+  const { ids, data } = req.body;
+
+  routeLogger.debug('Bulk updating quotes', { count: ids?.length });
+
+  if (!Array.isArray(ids) || ids.length === 0) {
+    throw new ValidationError('ids must be a non-empty array');
+  }
+
+  if (!data || typeof data !== 'object') {
+    throw new ValidationError('data must be an object');
+  }
+
+  // Validate all IDs
+  for (const id of ids) {
+    if (!validateId(id)) {
+      throw new ValidationError(`Invalid quote ID: ${id}`);
+    }
+  }
+
+  // Build update data
+  const updateData: any = {};
+  if (data.status !== undefined) {
+    updateData.status = sanitizeString(data.status, 50);
+  }
+  if (data.notes !== undefined) {
+    updateData.notes = data.notes ? sanitizeString(data.notes, 5000) : null;
+  }
+
+  // Perform bulk update
+  const result = await prisma.quote.updateMany({
+    where: {
+      id: { in: ids },
+    },
+    data: updateData,
+  });
+
+  routeLogger.info(`Bulk updated ${result.count} quotes`);
+  res.json({
+    data: {
+      updated: result.count,
+      ids,
+    },
+  });
+}));
+
+/**
+ * POST /api/quotes/bulk-delete
+ * Bulk delete multiple quotes
+ */
+quotesRouter.post("/bulk-delete", asyncHandler(async (req: Request, res: Response) => {
+  const { ids } = req.body;
+
+  routeLogger.debug('Bulk deleting quotes', { count: ids?.length });
+
+  if (!Array.isArray(ids) || ids.length === 0) {
+    throw new ValidationError('ids must be a non-empty array');
+  }
+
+  // Validate all IDs
+  for (const id of ids) {
+    if (!validateId(id)) {
+      throw new ValidationError(`Invalid quote ID: ${id}`);
+    }
+  }
+
+  // Perform bulk delete
+  const result = await prisma.quote.deleteMany({
+    where: {
+      id: { in: ids },
+    },
+  });
+
+  routeLogger.info(`Bulk deleted ${result.count} quotes`);
+  res.json({
+    data: {
+      deleted: result.count,
+      ids,
+    },
+  });
+}));
+
+/**
+ * GET /api/quotes/export
+ * Export quotes to CSV, JSON, or Excel
+ */
+quotesRouter.get("/export", asyncHandler(async (req: Request, res: Response) => {
+  const { format = 'csv' } = req.query;
+  const filename = `quotes-${new Date().toISOString().split('T')[0]}`;
+
+  routeLogger.debug('Exporting quotes', { format });
+
+  // Parse search and filters
+  const searchParams = parseSearchParams(req.query, ['quoteNumber', 'notes']);
+  const where: any = buildSearchWhere(searchParams, ['quoteNumber', 'notes']);
+  
+  if (req.query.jobId) {
+    if (validateId(req.query.jobId as string)) {
+      where.jobId = req.query.jobId as string;
+    }
+  }
+  if (req.query.status) {
+    where.status = sanitizeString(req.query.status as string, 50);
+  }
+
+  const orderBy = buildSortOrder(searchParams.sortBy, searchParams.sortOrder, 'createdAt');
+
+  // Fetch all matching quotes
+  const quotes = await prisma.quote.findMany({
+    where,
+    include: {
+      job: {
+        select: {
+          jobNumber: true,
+          customer: {
+            select: {
+              name: true,
+            },
+          },
+        },
+      },
+    },
+    orderBy,
+  });
+
+  // Flatten data for export
+  const exportData = quotes.map(quote => ({
+    id: quote.id,
+    quoteNumber: quote.quoteNumber || '',
+    jobNumber: quote.job?.jobNumber || '',
+    customerName: quote.job?.customer?.name || '',
+    status: quote.status,
+    subtotal: quote.subtotal.toString(),
+    tax: quote.tax.toString(),
+    total: quote.total.toString(),
+    createdAt: quote.createdAt.toISOString(),
+    updatedAt: quote.updatedAt.toISOString(),
+  }));
+
+  // Export based on format
+  switch (format) {
+    case 'csv':
+      exportToCSV(res, exportData, filename, Object.keys(exportData[0] || {}));
+      break;
+    case 'json':
+      exportToJSON(res, exportData, filename);
+      break;
+    case 'excel':
+    case 'xlsx':
+      exportToExcel(res, exportData, filename, Object.keys(exportData[0] || {}));
+      break;
+    default:
+      throw new ValidationError(`Unsupported export format: ${format}. Supported: csv, json, excel`);
+  }
+
+  routeLogger.info(`Exported ${exportData.length} quotes as ${format}`);
+}));
 

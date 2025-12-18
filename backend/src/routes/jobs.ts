@@ -5,18 +5,48 @@ import { interpretJob } from "../services/openaiService";
 import { validateJob, validateId, sanitizeString, validateEmail, validateUrl, validateAddress } from "../utils/validation";
 import { logger } from "../utils/logger";
 import { asyncHandler, NotFoundError, ValidationError, ConflictError } from "../utils/errors";
+import { parsePaginationParams, createPaginatedResponse } from "../utils/pagination";
+import { parseSearchParams, buildSearchWhere, buildSortOrder } from "../utils/search";
+import { exportToCSV, exportToJSON, exportToExcel } from "../utils/export";
 
 export const jobsRouter = Router();
 const routeLogger = logger.withContext('JobsRoute');
 
 /**
  * GET /api/jobs
- * List all jobs
+ * List all jobs with pagination, search, and filtering
  */
 jobsRouter.get("/", asyncHandler(async (req: Request, res: Response) => {
-  routeLogger.debug('Fetching jobs list');
+  routeLogger.debug('Fetching jobs list', { query: req.query });
   
+  // Parse pagination
+  const { skip, take, page, pageSize } = parsePaginationParams(req.query);
+  
+  // Parse search and filters
+  const searchParams = parseSearchParams(req.query, ['jobNumber', 'notes']);
+  const where: any = buildSearchWhere(searchParams, ['jobNumber', 'notes']);
+  
+  // Add status filter if provided
+  if (req.query.status) {
+    where.status = sanitizeString(req.query.status as string, 50);
+  }
+  
+  // Add customerId filter if provided
+  if (req.query.customerId) {
+    if (!validateId(req.query.customerId as string)) {
+      throw new ValidationError('Invalid customer ID format');
+    }
+    where.customerId = req.query.customerId as string;
+  }
+  
+  const orderBy = buildSortOrder(searchParams.sortBy, searchParams.sortOrder, 'createdAt');
+
+  // Get total count for pagination
+  const total = await prisma.job.count({ where });
+
+  // Fetch jobs
   const jobs = await prisma.job.findMany({
+    where,
     include: {
       customer: {
         select: {
@@ -40,13 +70,13 @@ jobsRouter.get("/", asyncHandler(async (req: Request, res: Response) => {
         },
       },
     },
-    orderBy: {
-      createdAt: "desc",
-    },
+    orderBy,
+    skip,
+    take,
   });
 
-  routeLogger.info(`Fetched ${jobs.length} jobs`);
-  res.json({ data: jobs });
+  routeLogger.info(`Fetched ${jobs.length} jobs (page ${page})`);
+  res.json(createPaginatedResponse(jobs, page, pageSize, total));
 }));
 
 /**
@@ -583,4 +613,174 @@ jobsRouter.delete("/:id/materials/:materialId", asyncHandler(async (req: Request
 
   routeLogger.info(`Deleted material ${materialId} from job ${id}`);
   res.status(204).send();
+}));
+
+/**
+ * POST /api/jobs/bulk-update
+ * Bulk update multiple jobs
+ */
+jobsRouter.post("/bulk-update", asyncHandler(async (req: Request, res: Response) => {
+  const { ids, data } = req.body;
+
+  routeLogger.debug('Bulk updating jobs', { count: ids?.length });
+
+  if (!Array.isArray(ids) || ids.length === 0) {
+    throw new ValidationError('ids must be a non-empty array');
+  }
+
+  if (!data || typeof data !== 'object') {
+    throw new ValidationError('data must be an object');
+  }
+
+  // Validate all IDs
+  for (const id of ids) {
+    if (!validateId(id)) {
+      throw new ValidationError(`Invalid job ID: ${id}`);
+    }
+  }
+
+  // Build update data (only include provided fields)
+  const updateData: any = {};
+  if (data.status !== undefined) {
+    updateData.status = sanitizeString(data.status, 50);
+  }
+  if (data.notes !== undefined) {
+    updateData.notes = data.notes ? sanitizeString(data.notes, 10000) : null;
+  }
+  if (data.scheduledFor !== undefined) {
+    updateData.scheduledFor = data.scheduledFor ? new Date(data.scheduledFor) : null;
+  }
+
+  // Perform bulk update
+  const result = await prisma.job.updateMany({
+    where: {
+      id: { in: ids },
+    },
+    data: updateData,
+  });
+
+  routeLogger.info(`Bulk updated ${result.count} jobs`);
+  res.json({
+    data: {
+      updated: result.count,
+      ids,
+    },
+  });
+}));
+
+/**
+ * POST /api/jobs/bulk-delete
+ * Bulk delete multiple jobs
+ */
+jobsRouter.post("/bulk-delete", asyncHandler(async (req: Request, res: Response) => {
+  const { ids } = req.body;
+
+  routeLogger.debug('Bulk deleting jobs', { count: ids?.length });
+
+  if (!Array.isArray(ids) || ids.length === 0) {
+    throw new ValidationError('ids must be a non-empty array');
+  }
+
+  // Validate all IDs
+  for (const id of ids) {
+    if (!validateId(id)) {
+      throw new ValidationError(`Invalid job ID: ${id}`);
+    }
+  }
+
+  // Perform bulk delete
+  const result = await prisma.job.deleteMany({
+    where: {
+      id: { in: ids },
+    },
+  });
+
+  routeLogger.info(`Bulk deleted ${result.count} jobs`);
+  res.json({
+    data: {
+      deleted: result.count,
+      ids,
+    },
+  });
+}));
+
+/**
+ * GET /api/jobs/export
+ * Export jobs to CSV, JSON, or Excel
+ */
+jobsRouter.get("/export", asyncHandler(async (req: Request, res: Response) => {
+  const { format = 'csv' } = req.query;
+  const filename = `jobs-${new Date().toISOString().split('T')[0]}`;
+
+  routeLogger.debug('Exporting jobs', { format });
+
+  // Parse search and filters
+  const searchParams = parseSearchParams(req.query, ['jobNumber', 'notes']);
+  const where: any = buildSearchWhere(searchParams, ['jobNumber', 'notes']);
+  
+  if (req.query.status) {
+    where.status = sanitizeString(req.query.status as string, 50);
+  }
+  if (req.query.customerId) {
+    if (validateId(req.query.customerId as string)) {
+      where.customerId = req.query.customerId as string;
+    }
+  }
+
+  const orderBy = buildSortOrder(searchParams.sortBy, searchParams.sortOrder, 'createdAt');
+
+  // Fetch all matching jobs
+  const jobs = await prisma.job.findMany({
+    where,
+    include: {
+      customer: {
+        select: {
+          name: true,
+          primaryEmail: true,
+          phone: true,
+        },
+      },
+      _count: {
+        select: {
+          materials: true,
+          invoices: true,
+        },
+      },
+    },
+    orderBy,
+  });
+
+  // Flatten data for export
+  const exportData = jobs.map(job => ({
+    id: job.id,
+    jobNumber: job.jobNumber || '',
+    customerName: job.customer.name,
+    customerEmail: job.customer.primaryEmail || '',
+    customerPhone: job.customer.phone || '',
+    status: job.status,
+    jobSiteAddress: `${job.jobSiteAddressLine1}, ${job.city}, ${job.state} ${job.postalCode}`,
+    scheduledFor: job.scheduledFor?.toISOString() || '',
+    materialCount: job._count.materials,
+    invoiceCount: job._count.invoices,
+    createdAt: job.createdAt.toISOString(),
+    updatedAt: job.updatedAt.toISOString(),
+  }));
+
+  // Export based on format
+  switch (format) {
+    case 'csv':
+      exportToCSV(res, exportData, filename, Object.keys(exportData[0] || {}));
+      break;
+    case 'json':
+      exportToJSON(res, exportData, filename);
+      break;
+    case 'excel':
+    case 'xlsx':
+      exportToExcel(res, exportData, filename, Object.keys(exportData[0] || {}));
+      break;
+    default:
+      throw new ValidationError(`Unsupported export format: ${format}. Supported: csv, json, excel`);
+  }
+
+  routeLogger.info(`Exported ${exportData.length} jobs as ${format}`);
 }));

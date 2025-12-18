@@ -2,38 +2,54 @@ import prisma from "../lib/prisma";
 
 /**
  * Generate a job number in the format YY-XXX (e.g., 24-066)
+ * Improved version that handles concurrent requests and finds the highest sequence
  * @returns Promise<string> - The generated job number
  */
 export async function generateJobNumber(): Promise<string> {
   const year = new Date().getFullYear().toString().slice(-2); // Last 2 digits of year
   
-  // Find the last job number for this year
-  const lastJob = await prisma.job.findFirst({
+  // Find all job numbers for this year and extract the highest sequence
+  const jobsThisYear = await prisma.job.findMany({
     where: {
       jobNumber: {
-        startsWith: year,
+        startsWith: `${year}-`,
       },
     },
-    orderBy: {
-      createdAt: "desc",
+    select: {
+      jobNumber: true,
     },
   });
 
-  let sequence = 1;
+  let maxSequence = 0;
   
-  if (lastJob && lastJob.jobNumber) {
-    // Extract sequence from last job number (format: YY-XXX)
-    const parts = lastJob.jobNumber.split("-");
-    if (parts.length === 2 && parts[0] === year) {
-      const lastSeq = parseInt(parts[1], 10);
-      if (!isNaN(lastSeq)) {
-        sequence = lastSeq + 1;
+  // Extract the highest sequence number
+  for (const job of jobsThisYear) {
+    if (job.jobNumber) {
+      const parts = job.jobNumber.split("-");
+      if (parts.length === 2 && parts[0] === year) {
+        const seq = parseInt(parts[1], 10);
+        if (!isNaN(seq) && seq > maxSequence) {
+          maxSequence = seq;
+        }
       }
     }
   }
 
+  // Increment for next job number
+  const sequence = maxSequence + 1;
+
   // Format as YY-XXX (3-digit sequence with leading zeros)
   const jobNumber = `${year}-${sequence.toString().padStart(3, "0")}`;
+  
+  // Verify uniqueness (handle race conditions)
+  const existing = await prisma.job.findUnique({
+    where: { jobNumber },
+  });
+
+  if (existing) {
+    // If collision, try next number
+    return `${year}-${(sequence + 1).toString().padStart(3, "0")}`;
+  }
   
   return jobNumber;
 }

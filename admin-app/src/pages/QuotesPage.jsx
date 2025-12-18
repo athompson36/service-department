@@ -12,6 +12,10 @@ import { validateRequired, validateNumber, validateForm } from '../utils/validat
 import logger from '../services/logger';
 import Modal from '../components/Modal';
 import AdvancedSearch from '../components/AdvancedSearch';
+import LoadingState from '../components/LoadingState';
+import ErrorState from '../components/ErrorState';
+import EmptyState from '../components/EmptyState';
+import BulkActionsBar from '../components/BulkActionsBar';
 import './QuotesPage.css';
 
 const log = logger.withContext('QuotesPage');
@@ -20,6 +24,7 @@ function QuotesPage({ apiKey }) {
   const [quotes, setQuotes] = useState([]);
   const [jobs, setJobs] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
   const [showModal, setShowModal] = useState(false);
   const [showDetailModal, setShowDetailModal] = useState(false);
   const [editingQuote, setEditingQuote] = useState(null);
@@ -27,6 +32,8 @@ function QuotesPage({ apiKey }) {
   const [saving, setSaving] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
   const [filters, setFilters] = useState({});
+  const [selectedQuotes, setSelectedQuotes] = useState(new Set());
+  const [bulkOperationLoading, setBulkOperationLoading] = useState(false);
 
   useEffect(() => {
     apiService.setApiKey(apiKey);
@@ -35,16 +42,22 @@ function QuotesPage({ apiKey }) {
 
   const loadData = async () => {
     try {
+      setLoading(true);
+      setError(null);
       const [quotesData, jobsData] = await Promise.all([
         apiService.getQuotes().catch(() => []),
         apiService.getJobs().catch(() => []),
       ]);
-      setQuotes(quotesData || []);
-      setJobs(jobsData || []);
-      setLoading(false);
-    } catch (error) {
-      log.error('Error loading data', error);
-      handleApiError(error, 'Loading quotes');
+      // Handle paginated response
+      const quotes = quotesData?.data || quotesData || [];
+      setQuotes(Array.isArray(quotes) ? quotes : []);
+      setJobs(jobsData?.data || jobsData || []);
+      setSelectedQuotes(new Set()); // Clear selections on reload
+    } catch (err) {
+      log.error('Error loading data', err);
+      setError(err);
+      handleApiError(err, 'Loading quotes');
+    } finally {
       setLoading(false);
     }
   };
@@ -137,26 +150,95 @@ function QuotesPage({ apiKey }) {
     return matchesSearch && matchesStatus;
   });
 
-  const handleExport = (format) => {
-    if (filteredQuotes.length === 0) {
-      notificationService.showNotification('No quotes to export', 'warning');
+  const handleExport = async (format) => {
+    try {
+      // Use backend export endpoint if available
+      const blob = await apiService.exportQuotes(format, { search: searchTerm, ...filters });
+      
+      const url = window.URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `quotes-${new Date().toISOString().split('T')[0]}.${format === 'excel' ? 'xlsx' : format}`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      window.URL.revokeObjectURL(url);
+      
+      notificationService.showNotification(`Quotes exported to ${format.toUpperCase()}`, 'success');
+    } catch (err) {
+      log.error('Error exporting quotes', err);
+      // Fallback to client-side export
+      if (filteredQuotes.length === 0) {
+        notificationService.showNotification('No quotes to export', 'warning');
+        return;
+      }
+
+      const exportData = filteredQuotes.map(quote => ({
+        'Quote Number': quote.quoteNumber || '',
+        'Job': quote.job?.jobNumber || 'N/A',
+        'Customer': quote.job?.customer?.name || 'N/A',
+        'Status': quote.status || '',
+        'Total': quote.total ? `$${parseFloat(quote.total).toFixed(2)}` : 'N/A',
+        'Created': new Date(quote.createdAt).toLocaleDateString(),
+      }));
+
+      if (format === 'csv') {
+        exportService.exportToCsv(exportData, `quotes-${Date.now()}.csv`);
+      } else if (format === 'json') {
+        exportService.exportToJson(exportData, `quotes-${Date.now()}.json`);
+      }
+    }
+  };
+
+  // Bulk operations
+  const handleSelectQuote = (quoteId) => {
+    const newSelected = new Set(selectedQuotes);
+    if (newSelected.has(quoteId)) {
+      newSelected.delete(quoteId);
+    } else {
+      newSelected.add(quoteId);
+    }
+    setSelectedQuotes(newSelected);
+  };
+
+  const handleBulkDelete = async () => {
+    if (selectedQuotes.size === 0) return;
+    
+    if (!window.confirm(`Are you sure you want to delete ${selectedQuotes.size} quote(s)?`)) {
       return;
     }
 
-    const exportData = filteredQuotes.map(quote => ({
+    try {
+      setBulkOperationLoading(true);
+      const ids = Array.from(selectedQuotes);
+      await apiService.bulkDeleteQuotes(ids);
+      notificationService.showNotification(`${ids.length} quote(s) deleted successfully`, 'success');
+      setSelectedQuotes(new Set());
+      loadData();
+    } catch (err) {
+      log.error('Error bulk deleting quotes', err);
+      handleApiError(err, 'Bulk deleting quotes');
+    } finally {
+      setBulkOperationLoading(false);
+    }
+  };
+
+  const handleBulkExport = () => {
+    if (selectedQuotes.size === 0) {
+      notificationService.showNotification('Please select quotes to export', 'warning');
+      return;
+    }
+
+    const selectedData = filteredQuotes.filter(q => selectedQuotes.has(q.id));
+    const exportData = selectedData.map(quote => ({
       'Quote Number': quote.quoteNumber || '',
       'Job': quote.job?.jobNumber || 'N/A',
       'Customer': quote.job?.customer?.name || 'N/A',
       'Status': quote.status || '',
-      'Total': quote.total ? `$${parseFloat(quote.total).toFixed(2)}` : 'N/A',
-      'Created': new Date(quote.createdAt).toLocaleDateString(),
     }));
 
-    if (format === 'csv') {
-      exportService.exportToCsv(exportData, `quotes-${Date.now()}.csv`);
-    } else if (format === 'json') {
-      exportService.exportToJson(exportData, `quotes-${Date.now()}.json`);
-    }
+    exportService.exportToCsv(exportData, `quotes-selected-${Date.now()}.csv`);
+    notificationService.showNotification(`${selectedData.length} quote(s) exported`, 'success');
   };
 
   const searchFilters = [
@@ -175,7 +257,11 @@ function QuotesPage({ apiKey }) {
   ];
 
   if (loading) {
-    return <div className="page-loading">Loading quotes...</div>;
+    return <LoadingState message="Loading quotes..." />;
+  }
+
+  if (error) {
+    return <ErrorState error={error} onRetry={loadData} />;
   }
 
   return (
@@ -188,10 +274,13 @@ function QuotesPage({ apiKey }) {
           </button>
           <div className="export-buttons">
             <button onClick={() => handleExport('csv')} className="glass-button glass-button-secondary">
-              Export CSV
+              📥 Export CSV
             </button>
             <button onClick={() => handleExport('json')} className="glass-button glass-button-secondary">
-              Export JSON
+              📥 Export JSON
+            </button>
+            <button onClick={() => handleExport('excel')} className="glass-button glass-button-secondary">
+              📥 Export Excel
             </button>
           </div>
         </div>
@@ -206,23 +295,73 @@ function QuotesPage({ apiKey }) {
         initialFilters={filters}
       />
 
-      <div className="quotes-table-container glass-card">
-        <table className="quotes-table">
-          <thead>
-            <tr>
-              <th>Quote #</th>
-              <th>Job</th>
-              <th>Customer</th>
-              <th>Status</th>
-              <th>Total</th>
-              <th>Created</th>
-              <th>Actions</th>
-            </tr>
-          </thead>
-          <tbody>
-            {filteredQuotes.map((quote) => (
-              <tr key={quote.id}>
-                <td>{quote.quoteNumber}</td>
+      {selectedQuotes.size > 0 && (
+        <BulkActionsBar
+          selectedCount={selectedQuotes.size}
+          totalCount={filteredQuotes.length}
+          onSelectAll={() => {
+            if (selectedQuotes.size === filteredQuotes.length) {
+              setSelectedQuotes(new Set());
+            } else {
+              setSelectedQuotes(new Set(filteredQuotes.map(q => q.id)));
+            }
+          }}
+          onDeselectAll={() => setSelectedQuotes(new Set())}
+          onBulkDelete={handleBulkDelete}
+          onBulkExport={handleBulkExport}
+          isAllSelected={selectedQuotes.size === filteredQuotes.length}
+          isIndeterminate={selectedQuotes.size > 0 && selectedQuotes.size < filteredQuotes.length}
+        />
+      )}
+
+      {filteredQuotes.length === 0 ? (
+        <EmptyState
+          icon="💰"
+          title="No quotes found"
+          message={searchTerm || Object.keys(filters).length > 0 
+            ? "Try adjusting your search or filters" 
+            : "Get started by creating your first quote"}
+          actionLabel="+ Create Quote"
+          onAction={handleAdd}
+        />
+      ) : (
+        <div className="quotes-table-container glass-card">
+          <table className="quotes-table">
+            <thead>
+              <tr>
+                <th style={{ width: '40px' }}>
+                  <input
+                    type="checkbox"
+                    checked={selectedQuotes.size === filteredQuotes.length && filteredQuotes.length > 0}
+                    onChange={(e) => {
+                      if (e.target.checked) {
+                        setSelectedQuotes(new Set(filteredQuotes.map(q => q.id)));
+                      } else {
+                        setSelectedQuotes(new Set());
+                      }
+                    }}
+                  />
+                </th>
+                <th>Quote #</th>
+                <th>Job</th>
+                <th>Customer</th>
+                <th>Status</th>
+                <th>Total</th>
+                <th>Created</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              {filteredQuotes.map((quote) => (
+                <tr key={quote.id}>
+                  <td>
+                    <input
+                      type="checkbox"
+                      checked={selectedQuotes.has(quote.id)}
+                      onChange={() => handleSelectQuote(quote.id)}
+                    />
+                  </td>
+                  <td>{quote.quoteNumber}</td>
                 <td>{quote.job?.jobNumber || 'N/A'}</td>
                 <td>{quote.job?.customer?.name || 'N/A'}</td>
                 <td>

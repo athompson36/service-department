@@ -7,30 +7,43 @@ import { generateInvoiceDocument } from "../services/documentService";
 import { validateId, sanitizeString } from "../utils/validation";
 import { logger } from "../utils/logger";
 import { asyncHandler, NotFoundError, ValidationError } from "../utils/errors";
+import { parsePaginationParams, createPaginatedResponse } from "../utils/pagination";
+import { parseSearchParams, buildSearchWhere, buildSortOrder } from "../utils/search";
+import { exportToCSV, exportToJSON, exportToExcel } from "../utils/export";
 
 export const invoicesRouter = Router();
 const routeLogger = logger.withContext('InvoicesRoute');
 
 /**
  * GET /api/invoices
- * List all invoices with optional filtering
+ * List all invoices with pagination, search, and filtering
  */
 invoicesRouter.get("/", asyncHandler(async (req: Request, res: Response) => {
-  const { jobId, status, limit } = req.query;
+  routeLogger.debug('Fetching invoices', { query: req.query });
   
-  routeLogger.debug('Fetching invoices', { jobId, status, limit });
-
-  const where: any = {};
-  if (jobId) {
-    if (!validateId(jobId as string)) {
+  // Parse pagination
+  const { skip, take, page, pageSize } = parsePaginationParams(req.query);
+  
+  // Parse search and filters
+  const searchParams = parseSearchParams(req.query, ['invoiceNumber']);
+  const where: any = buildSearchWhere(searchParams, ['invoiceNumber']);
+  
+  if (req.query.jobId) {
+    if (!validateId(req.query.jobId as string)) {
       throw new ValidationError('Invalid job ID format');
     }
-    where.jobId = jobId as string;
+    where.jobId = req.query.jobId as string;
   }
-  if (status) {
-    where.status = sanitizeString(status as string, 50);
+  if (req.query.status) {
+    where.status = sanitizeString(req.query.status as string, 50);
   }
 
+  const orderBy = buildSortOrder(searchParams.sortBy, searchParams.sortOrder, 'createdAt');
+
+  // Get total count for pagination
+  const total = await prisma.invoice.count({ where });
+
+  // Fetch invoices
   const invoices = await prisma.invoice.findMany({
     where,
     select: {
@@ -70,14 +83,13 @@ invoicesRouter.get("/", asyncHandler(async (req: Request, res: Response) => {
         },
       },
     },
-    orderBy: {
-      createdAt: "desc",
-    },
-    take: limit ? parseInt(limit as string) : undefined,
+    orderBy,
+    skip,
+    take,
   });
 
-  routeLogger.info(`Fetched ${invoices.length} invoices`);
-  res.json({ data: invoices });
+  routeLogger.info(`Fetched ${invoices.length} invoices (page ${page})`);
+  res.json(createPaginatedResponse(invoices, page, pageSize, total));
 }));
 
 /**
@@ -545,6 +557,168 @@ invoicesRouter.get("/:id/document", asyncHandler(async (req: Request, res: Respo
   );
 
   res.send(document.content);
+}));
+
+/**
+ * POST /api/invoices/bulk-update
+ * Bulk update multiple invoices
+ */
+invoicesRouter.post("/bulk-update", asyncHandler(async (req: Request, res: Response) => {
+  const { ids, data } = req.body;
+
+  routeLogger.debug('Bulk updating invoices', { count: ids?.length });
+
+  if (!Array.isArray(ids) || ids.length === 0) {
+    throw new ValidationError('ids must be a non-empty array');
+  }
+
+  if (!data || typeof data !== 'object') {
+    throw new ValidationError('data must be an object');
+  }
+
+  // Validate all IDs
+  for (const id of ids) {
+    if (!validateId(id)) {
+      throw new ValidationError(`Invalid invoice ID: ${id}`);
+    }
+  }
+
+  // Build update data
+  const updateData: any = {};
+  if (data.status !== undefined) {
+    updateData.status = sanitizeString(data.status, 50);
+  }
+
+  // Perform bulk update
+  const result = await prisma.invoice.updateMany({
+    where: {
+      id: { in: ids },
+    },
+    data: updateData,
+  });
+
+  routeLogger.info(`Bulk updated ${result.count} invoices`);
+  res.json({
+    data: {
+      updated: result.count,
+      ids,
+    },
+  });
+}));
+
+/**
+ * POST /api/invoices/bulk-delete
+ * Bulk delete multiple invoices
+ */
+invoicesRouter.post("/bulk-delete", asyncHandler(async (req: Request, res: Response) => {
+  const { ids } = req.body;
+
+  routeLogger.debug('Bulk deleting invoices', { count: ids?.length });
+
+  if (!Array.isArray(ids) || ids.length === 0) {
+    throw new ValidationError('ids must be a non-empty array');
+  }
+
+  // Validate all IDs
+  for (const id of ids) {
+    if (!validateId(id)) {
+      throw new ValidationError(`Invalid invoice ID: ${id}`);
+    }
+  }
+
+  // Perform bulk delete
+  const result = await prisma.invoice.deleteMany({
+    where: {
+      id: { in: ids },
+    },
+  });
+
+  routeLogger.info(`Bulk deleted ${result.count} invoices`);
+  res.json({
+    data: {
+      deleted: result.count,
+      ids,
+    },
+  });
+}));
+
+/**
+ * GET /api/invoices/export
+ * Export invoices to CSV, JSON, or Excel
+ */
+invoicesRouter.get("/export", asyncHandler(async (req: Request, res: Response) => {
+  const { format = 'csv' } = req.query;
+  const filename = `invoices-${new Date().toISOString().split('T')[0]}`;
+
+  routeLogger.debug('Exporting invoices', { format });
+
+  // Parse search and filters
+  const searchParams = parseSearchParams(req.query, ['invoiceNumber']);
+  const where: any = buildSearchWhere(searchParams, ['invoiceNumber']);
+  
+  if (req.query.jobId) {
+    if (validateId(req.query.jobId as string)) {
+      where.jobId = req.query.jobId as string;
+    }
+  }
+  if (req.query.status) {
+    where.status = sanitizeString(req.query.status as string, 50);
+  }
+
+  const orderBy = buildSortOrder(searchParams.sortBy, searchParams.sortOrder, 'createdAt');
+
+  // Fetch all matching invoices
+  const invoices = await prisma.invoice.findMany({
+    where,
+    include: {
+      job: {
+        select: {
+          jobNumber: true,
+          customer: {
+            select: {
+              name: true,
+            },
+          },
+        },
+      },
+    },
+    orderBy,
+  });
+
+  // Flatten data for export
+  const exportData = invoices.map(invoice => ({
+    id: invoice.id,
+    invoiceNumber: invoice.invoiceNumber || '',
+    jobNumber: invoice.job?.jobNumber || '',
+    customerName: invoice.job?.customer?.name || '',
+    status: invoice.status,
+    subtotal: invoice.subtotal.toString(),
+    tax: invoice.tax.toString(),
+    total: invoice.total.toString(),
+    dueDate: invoice.dueDate?.toISOString() || '',
+    issuedAt: invoice.issuedAt?.toISOString() || '',
+    paidAt: invoice.paidAt?.toISOString() || '',
+    createdAt: invoice.createdAt.toISOString(),
+    updatedAt: invoice.updatedAt.toISOString(),
+  }));
+
+  // Export based on format
+  switch (format) {
+    case 'csv':
+      exportToCSV(res, exportData, filename, Object.keys(exportData[0] || {}));
+      break;
+    case 'json':
+      exportToJSON(res, exportData, filename);
+      break;
+    case 'excel':
+    case 'xlsx':
+      exportToExcel(res, exportData, filename, Object.keys(exportData[0] || {}));
+      break;
+    default:
+      throw new ValidationError(`Unsupported export format: ${format}. Supported: csv, json, excel`);
+  }
+
+  routeLogger.info(`Exported ${exportData.length} invoices as ${format}`);
 }));
 
 

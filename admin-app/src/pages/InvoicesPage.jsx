@@ -12,6 +12,10 @@ import { validateNumber, validateForm } from '../utils/validation';
 import logger from '../services/logger';
 import Modal from '../components/Modal';
 import AdvancedSearch from '../components/AdvancedSearch';
+import LoadingState from '../components/LoadingState';
+import ErrorState from '../components/ErrorState';
+import EmptyState from '../components/EmptyState';
+import BulkActionsBar from '../components/BulkActionsBar';
 import './InvoicesPage.css';
 
 const log = logger.withContext('InvoicesPage');
@@ -20,6 +24,7 @@ function InvoicesPage({ apiKey }) {
   const [invoices, setInvoices] = useState([]);
   const [jobs, setJobs] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
   const [showModal, setShowModal] = useState(false);
   const [showGenerateModal, setShowGenerateModal] = useState(false);
   const [showDetailModal, setShowDetailModal] = useState(false);
@@ -29,6 +34,8 @@ function InvoicesPage({ apiKey }) {
   const [saving, setSaving] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
   const [filters, setFilters] = useState({});
+  const [selectedInvoices, setSelectedInvoices] = useState(new Set());
+  const [bulkOperationLoading, setBulkOperationLoading] = useState(false);
 
   useEffect(() => {
     apiService.setApiKey(apiKey);
@@ -37,16 +44,22 @@ function InvoicesPage({ apiKey }) {
 
   const loadData = async () => {
     try {
+      setLoading(true);
+      setError(null);
       const [invoicesData, jobsData] = await Promise.all([
         apiService.getInvoices().catch(() => []),
         apiService.getJobs().catch(() => []),
       ]);
-      setInvoices(invoicesData || []);
-      setJobs(jobsData || []);
-      setLoading(false);
-    } catch (error) {
-      log.error('Error loading data', error);
-      handleApiError(error, 'Loading invoices');
+      // Handle paginated response
+      const invoices = invoicesData?.data || invoicesData || [];
+      setInvoices(Array.isArray(invoices) ? invoices : []);
+      setJobs(jobsData?.data || jobsData || []);
+      setSelectedInvoices(new Set()); // Clear selections on reload
+    } catch (err) {
+      log.error('Error loading data', err);
+      setError(err);
+      handleApiError(err, 'Loading invoices');
+    } finally {
       setLoading(false);
     }
   };
@@ -186,30 +199,99 @@ function InvoicesPage({ apiKey }) {
     return matchesSearch && matchesStatus;
   });
 
-  const handleExport = (format) => {
-    if (filteredInvoices.length === 0) {
-      notificationService.showNotification('No invoices to export', 'warning');
+  const handleExport = async (format) => {
+    try {
+      // Use backend export endpoint if available
+      const blob = await apiService.exportInvoices(format, { search: searchTerm, ...filters });
+      
+      const url = window.URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `invoices-${new Date().toISOString().split('T')[0]}.${format === 'excel' ? 'xlsx' : format}`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      window.URL.revokeObjectURL(url);
+      
+      notificationService.showNotification(`Invoices exported to ${format.toUpperCase()}`, 'success');
+    } catch (err) {
+      log.error('Error exporting invoices', err);
+      // Fallback to client-side export
+      if (filteredInvoices.length === 0) {
+        notificationService.showNotification('No invoices to export', 'warning');
+        return;
+      }
+
+      const exportData = filteredInvoices.map(invoice => ({
+        'Invoice Number': invoice.invoiceNumber || '',
+        'Job': invoice.job?.jobNumber || 'N/A',
+        'Customer': invoice.job?.customer?.name || 'N/A',
+        'Status': invoice.status || '',
+        'Subtotal': invoice.subtotal ? `$${parseFloat(invoice.subtotal).toFixed(2)}` : 'N/A',
+        'Tax': invoice.tax ? `$${parseFloat(invoice.tax).toFixed(2)}` : 'N/A',
+        'Total': invoice.total ? `$${parseFloat(invoice.total).toFixed(2)}` : 'N/A',
+        'Due Date': invoice.dueDate ? new Date(invoice.dueDate).toLocaleDateString() : 'N/A',
+        'Issued': invoice.issuedAt ? new Date(invoice.issuedAt).toLocaleDateString() : 'N/A',
+        'Paid': invoice.paidAt ? new Date(invoice.paidAt).toLocaleDateString() : 'N/A',
+      }));
+
+      if (format === 'csv') {
+        exportService.exportToCsv(exportData, `invoices-${Date.now()}.csv`);
+      } else if (format === 'json') {
+        exportService.exportToJson(exportData, `invoices-${Date.now()}.json`);
+      }
+    }
+  };
+
+  // Bulk operations
+  const handleSelectInvoice = (invoiceId) => {
+    const newSelected = new Set(selectedInvoices);
+    if (newSelected.has(invoiceId)) {
+      newSelected.delete(invoiceId);
+    } else {
+      newSelected.add(invoiceId);
+    }
+    setSelectedInvoices(newSelected);
+  };
+
+  const handleBulkDelete = async () => {
+    if (selectedInvoices.size === 0) return;
+    
+    if (!window.confirm(`Are you sure you want to delete ${selectedInvoices.size} invoice(s)?`)) {
       return;
     }
 
-    const exportData = filteredInvoices.map(invoice => ({
+    try {
+      setBulkOperationLoading(true);
+      const ids = Array.from(selectedInvoices);
+      await apiService.bulkDeleteInvoices(ids);
+      notificationService.showNotification(`${ids.length} invoice(s) deleted successfully`, 'success');
+      setSelectedInvoices(new Set());
+      loadData();
+    } catch (err) {
+      log.error('Error bulk deleting invoices', err);
+      handleApiError(err, 'Bulk deleting invoices');
+    } finally {
+      setBulkOperationLoading(false);
+    }
+  };
+
+  const handleBulkExport = () => {
+    if (selectedInvoices.size === 0) {
+      notificationService.showNotification('Please select invoices to export', 'warning');
+      return;
+    }
+
+    const selectedData = filteredInvoices.filter(i => selectedInvoices.has(i.id));
+    const exportData = selectedData.map(invoice => ({
       'Invoice Number': invoice.invoiceNumber || '',
       'Job': invoice.job?.jobNumber || 'N/A',
       'Customer': invoice.job?.customer?.name || 'N/A',
       'Status': invoice.status || '',
-      'Subtotal': invoice.subtotal ? `$${parseFloat(invoice.subtotal).toFixed(2)}` : 'N/A',
-      'Tax': invoice.tax ? `$${parseFloat(invoice.tax).toFixed(2)}` : 'N/A',
-      'Total': invoice.total ? `$${parseFloat(invoice.total).toFixed(2)}` : 'N/A',
-      'Due Date': invoice.dueDate ? new Date(invoice.dueDate).toLocaleDateString() : 'N/A',
-      'Issued': invoice.issuedAt ? new Date(invoice.issuedAt).toLocaleDateString() : 'N/A',
-      'Paid': invoice.paidAt ? new Date(invoice.paidAt).toLocaleDateString() : 'N/A',
     }));
 
-    if (format === 'csv') {
-      exportService.exportToCsv(exportData, `invoices-${Date.now()}.csv`);
-    } else if (format === 'json') {
-      exportService.exportToJson(exportData, `invoices-${Date.now()}.json`);
-    }
+    exportService.exportToCsv(exportData, `invoices-selected-${Date.now()}.csv`);
+    notificationService.showNotification(`${selectedData.length} invoice(s) exported`, 'success');
   };
 
   const searchFilters = [
@@ -232,7 +314,11 @@ function InvoicesPage({ apiKey }) {
   );
 
   if (loading) {
-    return <div className="page-loading">Loading invoices...</div>;
+    return <LoadingState message="Loading invoices..." />;
+  }
+
+  if (error) {
+    return <ErrorState error={error} onRetry={loadData} />;
   }
 
   return (
@@ -250,10 +336,13 @@ function InvoicesPage({ apiKey }) {
           </button>
           <div className="export-buttons">
             <button onClick={() => handleExport('csv')} className="glass-button glass-button-secondary">
-              Export CSV
+              📥 Export CSV
             </button>
             <button onClick={() => handleExport('json')} className="glass-button glass-button-secondary">
-              Export JSON
+              📥 Export JSON
+            </button>
+            <button onClick={() => handleExport('excel')} className="glass-button glass-button-secondary">
+              📥 Export Excel
             </button>
           </div>
         </div>
@@ -268,10 +357,53 @@ function InvoicesPage({ apiKey }) {
         initialFilters={filters}
       />
 
-      <div className="invoices-table-container glass-card">
+      {selectedInvoices.size > 0 && (
+        <BulkActionsBar
+          selectedCount={selectedInvoices.size}
+          totalCount={filteredInvoices.length}
+          onSelectAll={() => {
+            if (selectedInvoices.size === filteredInvoices.length) {
+              setSelectedInvoices(new Set());
+            } else {
+              setSelectedInvoices(new Set(filteredInvoices.map(i => i.id)));
+            }
+          }}
+          onDeselectAll={() => setSelectedInvoices(new Set())}
+          onBulkDelete={handleBulkDelete}
+          onBulkExport={handleBulkExport}
+          isAllSelected={selectedInvoices.size === filteredInvoices.length}
+          isIndeterminate={selectedInvoices.size > 0 && selectedInvoices.size < filteredInvoices.length}
+        />
+      )}
+
+      {filteredInvoices.length === 0 ? (
+        <EmptyState
+          icon="🧾"
+          title="No invoices found"
+          message={searchTerm || Object.keys(filters).length > 0 
+            ? "Try adjusting your search or filters" 
+            : "Get started by generating your first invoice"}
+          actionLabel="+ Generate Invoice"
+          onAction={() => setShowGenerateModal(true)}
+        />
+      ) : (
+        <div className="invoices-table-container glass-card">
         <table className="invoices-table">
           <thead>
             <tr>
+              <th style={{ width: '40px' }}>
+                <input
+                  type="checkbox"
+                  checked={selectedInvoices.size === filteredInvoices.length && filteredInvoices.length > 0}
+                  onChange={(e) => {
+                    if (e.target.checked) {
+                      setSelectedInvoices(new Set(filteredInvoices.map(i => i.id)));
+                    } else {
+                      setSelectedInvoices(new Set());
+                    }
+                  }}
+                />
+              </th>
               <th>Invoice #</th>
               <th>Job</th>
               <th>Customer</th>
@@ -283,16 +415,16 @@ function InvoicesPage({ apiKey }) {
             </tr>
           </thead>
           <tbody>
-            {filteredInvoices.length === 0 ? (
-              <tr>
-                <td colSpan="8" className="empty-state">
-                  No invoices found
+            {filteredInvoices.map((invoice) => (
+              <tr key={invoice.id}>
+                <td>
+                  <input
+                    type="checkbox"
+                    checked={selectedInvoices.has(invoice.id)}
+                    onChange={() => handleSelectInvoice(invoice.id)}
+                  />
                 </td>
-              </tr>
-            ) : (
-              filteredInvoices.map((invoice) => (
-                <tr key={invoice.id}>
-                  <td>{invoice.invoiceNumber}</td>
+                <td>{invoice.invoiceNumber}</td>
                   <td>{invoice.job?.jobNumber || 'N/A'}</td>
                   <td>{invoice.job?.customer?.name || 'N/A'}</td>
                   <td>
@@ -339,11 +471,11 @@ function InvoicesPage({ apiKey }) {
                     </div>
                   </td>
                 </tr>
-              ))
-            )}
+              ))}
           </tbody>
         </table>
       </div>
+      )}
 
       <Modal
         isOpen={showModal}

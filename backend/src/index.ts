@@ -36,6 +36,7 @@ import { requestLogger, errorLogger } from "./middleware/logging";
 import { healthMonitoringMiddleware } from "./middleware/healthMonitoring";
 import { healthRouter } from "./routes/health";
 import { errorHandler, notFoundHandler } from "./middleware/errorHandler";
+import compression from "compression";
 import { bookkeepingRouter } from "./routes/bookkeeping";
 import { taxRouter } from "./routes/tax";
 import { complianceScannerRouter } from "./routes/compliance-scanner";
@@ -54,6 +55,20 @@ initializeErrorTracking();
 const app = express();
 app.use(cors());
 app.use(express.json());
+
+// Response compression (gzip/deflate)
+app.use(compression({
+  filter: (req, res) => {
+    // Don't compress if client doesn't support it
+    if (req.headers['x-no-compression']) {
+      return false;
+    }
+    // Use compression for all other requests
+    return compression.filter(req, res);
+  },
+  level: 6, // Compression level (1-9, 6 is a good balance)
+  threshold: 1024, // Only compress responses larger than 1KB
+}));
 
 // Apply logging middleware
 app.use(requestLogger);

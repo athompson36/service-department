@@ -12,6 +12,10 @@ import { validateRequired, validateEmail, validatePhone, validateForm } from '..
 import logger from '../services/logger';
 import AdvancedSearch from '../components/AdvancedSearch';
 import Modal from '../components/Modal';
+import LoadingState from '../components/LoadingState';
+import ErrorState from '../components/ErrorState';
+import EmptyState from '../components/EmptyState';
+import BulkActionsBar from '../components/BulkActionsBar';
 import './JobsPage.css';
 
 const log = logger.withContext('JobsPage');
@@ -20,6 +24,7 @@ function JobsPage({ apiKey }) {
   const [jobs, setJobs] = useState([]);
   const [customers, setCustomers] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
   const [showModal, setShowModal] = useState(false);
   const [showScheduleModal, setShowScheduleModal] = useState(false);
   const [editingJob, setEditingJob] = useState(null);
@@ -27,6 +32,8 @@ function JobsPage({ apiKey }) {
   const [saving, setSaving] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
   const [filters, setFilters] = useState({});
+  const [selectedJobs, setSelectedJobs] = useState(new Set());
+  const [bulkOperationLoading, setBulkOperationLoading] = useState(false);
 
   useEffect(() => {
     apiService.setApiKey(apiKey);
@@ -35,16 +42,22 @@ function JobsPage({ apiKey }) {
 
   const loadData = async () => {
     try {
+      setLoading(true);
+      setError(null);
       const [jobsData, customersData] = await Promise.all([
         apiService.getJobs().catch(() => []),
         apiService.getCustomers().catch(() => []),
       ]);
-      setJobs(jobsData || []);
-      setCustomers(customersData || []);
-      setLoading(false);
-    } catch (error) {
-      log.error('Error loading data', error);
-      handleApiError(error, 'Loading jobs');
+      // Handle paginated response
+      const jobs = jobsData?.data || jobsData || [];
+      setJobs(Array.isArray(jobs) ? jobs : []);
+      setCustomers(customersData?.data || customersData || []);
+      setSelectedJobs(new Set()); // Clear selections on reload
+    } catch (err) {
+      log.error('Error loading data', err);
+      setError(err);
+      handleApiError(err, 'Loading jobs');
+    } finally {
       setLoading(false);
     }
   };
@@ -153,27 +166,95 @@ function JobsPage({ apiKey }) {
     return matchesSearch && matchesStatus && matchesType;
   });
 
-  const handleExport = (format) => {
-    if (filteredJobs.length === 0) {
-      notificationService.showNotification('No jobs to export', 'warning');
+  const handleExport = async (format) => {
+    try {
+      // Use backend export endpoint if available
+      const blob = await apiService.exportJobs(format, { search: searchTerm, ...filters });
+      
+      const url = window.URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `jobs-${new Date().toISOString().split('T')[0]}.${format === 'excel' ? 'xlsx' : format}`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      window.URL.revokeObjectURL(url);
+      
+      notificationService.showNotification(`Jobs exported to ${format.toUpperCase()}`, 'success');
+    } catch (err) {
+      log.error('Error exporting jobs', err);
+      // Fallback to client-side export
+      if (filteredJobs.length === 0) {
+        notificationService.showNotification('No jobs to export', 'warning');
+        return;
+      }
+
+      const exportData = filteredJobs.map(job => ({
+        'Job Number': job.jobNumber || '',
+        'Customer': job.customer?.name || 'N/A',
+        'Status': job.status || '',
+        'Type': job.jobType || '',
+        'Scheduled': job.scheduledDate ? new Date(job.scheduledDate).toLocaleDateString() : 'N/A',
+        'Created': new Date(job.createdAt).toLocaleDateString(),
+        'Total': job.total ? `$${parseFloat(job.total).toFixed(2)}` : 'N/A',
+      }));
+
+      if (format === 'csv') {
+        exportService.exportToCsv(exportData, `jobs-${Date.now()}.csv`);
+      } else if (format === 'json') {
+        exportService.exportToJson(exportData, `jobs-${Date.now()}.json`);
+      }
+    }
+  };
+
+  // Bulk operations
+  const handleSelectJob = (jobId) => {
+    const newSelected = new Set(selectedJobs);
+    if (newSelected.has(jobId)) {
+      newSelected.delete(jobId);
+    } else {
+      newSelected.add(jobId);
+    }
+    setSelectedJobs(newSelected);
+  };
+
+  const handleBulkDelete = async () => {
+    if (selectedJobs.size === 0) return;
+    
+    if (!window.confirm(`Are you sure you want to delete ${selectedJobs.size} job(s)?`)) {
       return;
     }
 
-    const exportData = filteredJobs.map(job => ({
+    try {
+      setBulkOperationLoading(true);
+      const ids = Array.from(selectedJobs);
+      await apiService.bulkDeleteJobs(ids);
+      notificationService.showNotification(`${ids.length} job(s) deleted successfully`, 'success');
+      setSelectedJobs(new Set());
+      loadData();
+    } catch (err) {
+      log.error('Error bulk deleting jobs', err);
+      handleApiError(err, 'Bulk deleting jobs');
+    } finally {
+      setBulkOperationLoading(false);
+    }
+  };
+
+  const handleBulkExport = () => {
+    if (selectedJobs.size === 0) {
+      notificationService.showNotification('Please select jobs to export', 'warning');
+      return;
+    }
+
+    const selectedData = filteredJobs.filter(j => selectedJobs.has(j.id));
+    const exportData = selectedData.map(job => ({
       'Job Number': job.jobNumber || '',
       'Customer': job.customer?.name || 'N/A',
       'Status': job.status || '',
-      'Type': job.jobType || '',
-      'Scheduled': job.scheduledDate ? new Date(job.scheduledDate).toLocaleDateString() : 'N/A',
-      'Created': new Date(job.createdAt).toLocaleDateString(),
-      'Total': job.total ? `$${parseFloat(job.total).toFixed(2)}` : 'N/A',
     }));
 
-    if (format === 'csv') {
-      exportService.exportToCsv(exportData, `jobs-${Date.now()}.csv`);
-    } else if (format === 'json') {
-      exportService.exportToJson(exportData, `jobs-${Date.now()}.json`);
-    }
+    exportService.exportToCsv(exportData, `jobs-selected-${Date.now()}.csv`);
+    notificationService.showNotification(`${selectedData.length} job(s) exported`, 'success');
   };
 
   const searchFilters = [
@@ -204,7 +285,11 @@ function JobsPage({ apiKey }) {
   ];
 
   if (loading) {
-    return <div className="page-loading">Loading jobs...</div>;
+    return <LoadingState message="Loading jobs..." />;
+  }
+
+  if (error) {
+    return <ErrorState error={error} onRetry={loadData} />;
   }
 
   return (
@@ -217,10 +302,13 @@ function JobsPage({ apiKey }) {
           </button>
           <div className="export-buttons">
             <button onClick={() => handleExport('csv')} className="glass-button glass-button-secondary">
-              Export CSV
+              📥 Export CSV
             </button>
             <button onClick={() => handleExport('json')} className="glass-button glass-button-secondary">
-              Export JSON
+              📥 Export JSON
+            </button>
+            <button onClick={() => handleExport('excel')} className="glass-button glass-button-secondary">
+              📥 Export Excel
             </button>
           </div>
         </div>
@@ -235,55 +323,105 @@ function JobsPage({ apiKey }) {
         initialFilters={filters}
       />
 
-      <div className="jobs-table-container glass-card">
-        <table className="jobs-table">
-          <thead>
-            <tr>
-              <th>Job #</th>
-              <th>Customer</th>
-              <th>Status</th>
-              <th>Type</th>
-              <th>Scheduled</th>
-              <th>Created</th>
-              <th>Actions</th>
-            </tr>
-          </thead>
-          <tbody>
-            {filteredJobs.map((job) => (
-              <tr key={job.id}>
-                <td>{job.jobNumber}</td>
-                <td>{job.customer?.name || 'N/A'}</td>
-                <td>
-                  <span className={`status-badge status-${job.status?.toLowerCase().replace(' ', '-')}`}>
-                    {job.status}
-                  </span>
-                </td>
-                <td>{job.jobType || 'N/A'}</td>
-                <td>{job.scheduledDate ? new Date(job.scheduledDate).toLocaleDateString() : 'Not Scheduled'}</td>
-                <td>{new Date(job.createdAt).toLocaleDateString()}</td>
-                <td>
-                  <div className="table-actions">
-                    <button onClick={() => handleEdit(job)} className="icon-button" title="Edit">
-                      ✏️
-                    </button>
-                    <button onClick={() => handleSchedule(job)} className="icon-button" title="Schedule">
-                      📅
-                    </button>
-                    {job.validNextStatuses && job.validNextStatuses.length > 0 && (
-                      <select
-                        value=""
-                        onChange={(e) => {
-                          if (e.target.value) {
-                            handleStatusChange(job, e.target.value);
-                            e.target.value = '';
-                          }
-                        }}
-                        className="status-select"
-                        title="Change Status"
-                      >
-                        <option value="">Status...</option>
-                        {job.validNextStatuses.map(status => (
-                          <option key={status} value={status}>{status}</option>
+      {selectedJobs.size > 0 && (
+        <BulkActionsBar
+          selectedCount={selectedJobs.size}
+          totalCount={filteredJobs.length}
+          onSelectAll={() => {
+            if (selectedJobs.size === filteredJobs.length) {
+              setSelectedJobs(new Set());
+            } else {
+              setSelectedJobs(new Set(filteredJobs.map(j => j.id)));
+            }
+          }}
+          onDeselectAll={() => setSelectedJobs(new Set())}
+          onBulkDelete={handleBulkDelete}
+          onBulkExport={handleBulkExport}
+          isAllSelected={selectedJobs.size === filteredJobs.length}
+          isIndeterminate={selectedJobs.size > 0 && selectedJobs.size < filteredJobs.length}
+        />
+      )}
+
+      {filteredJobs.length === 0 ? (
+        <EmptyState
+          icon="🔧"
+          title="No jobs found"
+          message={searchTerm || Object.keys(filters).length > 0 
+            ? "Try adjusting your search or filters" 
+            : "Get started by creating your first job"}
+          actionLabel="+ Add Job"
+          onAction={handleAdd}
+        />
+      ) : (
+        <div className="jobs-table-container glass-card">
+          <table className="jobs-table">
+            <thead>
+              <tr>
+                <th style={{ width: '40px' }}>
+                  <input
+                    type="checkbox"
+                    checked={selectedJobs.size === filteredJobs.length && filteredJobs.length > 0}
+                    onChange={(e) => {
+                      if (e.target.checked) {
+                        setSelectedJobs(new Set(filteredJobs.map(j => j.id)));
+                      } else {
+                        setSelectedJobs(new Set());
+                      }
+                    }}
+                  />
+                </th>
+                <th>Job #</th>
+                <th>Customer</th>
+                <th>Status</th>
+                <th>Type</th>
+                <th>Scheduled</th>
+                <th>Created</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              {filteredJobs.map((job) => (
+                <tr key={job.id}>
+                  <td>
+                    <input
+                      type="checkbox"
+                      checked={selectedJobs.has(job.id)}
+                      onChange={() => handleSelectJob(job.id)}
+                    />
+                  </td>
+                  <td>{job.jobNumber}</td>
+                  <td>{job.customer?.name || 'N/A'}</td>
+                  <td>
+                    <span className={`status-badge status-${job.status?.toLowerCase().replace(' ', '-')}`}>
+                      {job.status}
+                    </span>
+                  </td>
+                  <td>{job.jobType || 'N/A'}</td>
+                  <td>{job.scheduledDate ? new Date(job.scheduledDate).toLocaleDateString() : 'Not Scheduled'}</td>
+                  <td>{new Date(job.createdAt).toLocaleDateString()}</td>
+                  <td>
+                    <div className="table-actions">
+                      <button onClick={() => handleEdit(job)} className="icon-button" title="Edit">
+                        ✏️
+                      </button>
+                      <button onClick={() => handleSchedule(job)} className="icon-button" title="Schedule">
+                        📅
+                      </button>
+                      {job.validNextStatuses && job.validNextStatuses.length > 0 && (
+                        <select
+                          value=""
+                          onChange={(e) => {
+                            if (e.target.value) {
+                              handleStatusChange(job, e.target.value);
+                              e.target.value = '';
+                            }
+                          }}
+                          className="status-select"
+                          title="Change Status"
+                        >
+                          <option value="">Status...</option>
+                          {job.validNextStatuses.map(status => (
+                            <option key={status} value={status}>{status}</option>
                         ))}
                       </select>
                     )}

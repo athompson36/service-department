@@ -229,6 +229,41 @@ export const apiService = {
     return response.data.data;
   },
 
+  /**
+   * Bulk update customers
+   * @param {Array<string>} ids - Array of customer IDs
+   * @param {Object} data - Update data to apply to all customers
+   * @returns {Promise<Object>} Update result with count
+   */
+  async bulkUpdateCustomers(ids, data) {
+    const response = await apiClient.post('/customers/bulk-update', { ids, data });
+    return response.data.data;
+  },
+
+  /**
+   * Bulk delete customers
+   * @param {Array<string>} ids - Array of customer IDs
+   * @returns {Promise<Object>} Deletion result with count
+   */
+  async bulkDeleteCustomers(ids) {
+    const response = await apiClient.post('/customers/bulk-delete', { ids });
+    return response.data.data;
+  },
+
+  /**
+   * Export customers
+   * @param {string} format - Export format (csv, json, excel)
+   * @param {Object} filters - Optional filters for export
+   * @returns {Promise<Blob>} Exported file blob
+   */
+  async exportCustomers(format = 'csv', filters = {}) {
+    const params = new URLSearchParams({ format, ...filters });
+    const response = await apiClient.get(`/customers/export?${params}`, {
+      responseType: 'blob',
+    });
+    return response.data;
+  },
+
   // Job CRUD
   async getJob(id) {
     const response = await apiClient.get(`/jobs/${id}`);
@@ -253,6 +288,41 @@ export const apiService = {
   async deleteJob(id) {
     const response = await apiClient.delete(`/jobs/${id}`);
     return response.data.data;
+  },
+
+  /**
+   * Bulk update jobs
+   * @param {Array<string>} ids - Array of job IDs
+   * @param {Object} data - Update data to apply to all jobs
+   * @returns {Promise<Object>} Update result with count
+   */
+  async bulkUpdateJobs(ids, data) {
+    const response = await apiClient.post('/jobs/bulk-update', { ids, data });
+    return response.data.data;
+  },
+
+  /**
+   * Bulk delete jobs
+   * @param {Array<string>} ids - Array of job IDs
+   * @returns {Promise<Object>} Deletion result with count
+   */
+  async bulkDeleteJobs(ids) {
+    const response = await apiClient.post('/jobs/bulk-delete', { ids });
+    return response.data.data;
+  },
+
+  /**
+   * Export jobs
+   * @param {string} format - Export format (csv, json, excel)
+   * @param {Object} filters - Optional filters for export
+   * @returns {Promise<Blob>} Exported file blob
+   */
+  async exportJobs(format = 'csv', filters = {}) {
+    const params = new URLSearchParams({ format, ...filters });
+    const response = await apiClient.get(`/jobs/export?${params}`, {
+      responseType: 'blob',
+    });
+    return response.data;
   },
 
   // Quote/Estimate CRUD
@@ -284,6 +354,41 @@ export const apiService = {
   async rejectQuote(id, reason) {
     const response = await apiClient.post(`/quotes/${id}/reject`, { reason });
     return response.data.data;
+  },
+
+  /**
+   * Bulk update quotes
+   * @param {Array<string>} ids - Array of quote IDs
+   * @param {Object} data - Update data to apply to all quotes
+   * @returns {Promise<Object>} Update result with count
+   */
+  async bulkUpdateQuotes(ids, data) {
+    const response = await apiClient.post('/quotes/bulk-update', { ids, data });
+    return response.data.data;
+  },
+
+  /**
+   * Bulk delete quotes
+   * @param {Array<string>} ids - Array of quote IDs
+   * @returns {Promise<Object>} Deletion result with count
+   */
+  async bulkDeleteQuotes(ids) {
+    const response = await apiClient.post('/quotes/bulk-delete', { ids });
+    return response.data.data;
+  },
+
+  /**
+   * Export quotes
+   * @param {string} format - Export format (csv, json, excel)
+   * @param {Object} filters - Optional filters for export
+   * @returns {Promise<Blob>} Exported file blob
+   */
+  async exportQuotes(format = 'csv', filters = {}) {
+    const params = new URLSearchParams({ format, ...filters });
+    const response = await apiClient.get(`/quotes/export?${params}`, {
+      responseType: 'blob',
+    });
+    return response.data;
   },
 
   // Invoice CRUD
@@ -445,6 +550,41 @@ export const apiService = {
   async deleteInvoice(id) {
     const response = await apiClient.delete(`/invoices/${id}`);
     return response.data.data;
+  },
+
+  /**
+   * Bulk update invoices
+   * @param {Array<string>} ids - Array of invoice IDs
+   * @param {Object} data - Update data to apply to all invoices
+   * @returns {Promise<Object>} Update result with count
+   */
+  async bulkUpdateInvoices(ids, data) {
+    const response = await apiClient.post('/invoices/bulk-update', { ids, data });
+    return response.data.data;
+  },
+
+  /**
+   * Bulk delete invoices
+   * @param {Array<string>} ids - Array of invoice IDs
+   * @returns {Promise<Object>} Deletion result with count
+   */
+  async bulkDeleteInvoices(ids) {
+    const response = await apiClient.post('/invoices/bulk-delete', { ids });
+    return response.data.data;
+  },
+
+  /**
+   * Export invoices
+   * @param {string} format - Export format (csv, json, excel)
+   * @param {Object} filters - Optional filters for export
+   * @returns {Promise<Blob>} Exported file blob
+   */
+  async exportInvoices(format = 'csv', filters = {}) {
+    const params = new URLSearchParams({ format, ...filters });
+    const response = await apiClient.get(`/invoices/export?${params}`, {
+      responseType: 'blob',
+    });
+    return response.data;
   },
 
   // Payment methods

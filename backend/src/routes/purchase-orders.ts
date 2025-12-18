@@ -1,8 +1,14 @@
 import { Router, Request, Response } from "express";
 import prisma from "../lib/prisma";
 import { generatePONumber, calculatePOTotal } from "../services/purchaseOrderService";
+import { authenticateApiKey, AuthenticatedRequest } from "../middleware/auth";
+import { requireAdmin } from "../middleware/authorization";
+import { validateId, sanitizeString } from "../utils/validation";
+import { logger } from "../utils/logger";
+import { asyncHandler, NotFoundError, ValidationError } from "../utils/errors";
 
 export const purchaseOrdersRouter = Router();
+const routeLogger = logger.withContext('PurchaseOrdersRoute');
 
 /**
  * GET /api/purchase-orders
@@ -199,8 +205,59 @@ purchaseOrdersRouter.post("/", asyncHandler(async (req: Request, res: Response) 
 }));
 
 /**
+ * POST /api/purchase-orders/:id/approve
+ * Approve a purchase order (moves it to approved status, ready to issue)
+ * Requires admin role
+ */
+purchaseOrdersRouter.post("/:id/approve", authenticateApiKey, requireAdmin, asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
+  const { id } = req.params;
+  
+  routeLogger.debug(`Approving purchase order: ${id}`);
+
+  if (!validateId(id)) {
+    throw new ValidationError('Invalid purchase order ID format');
+  }
+
+  const purchaseOrder = await prisma.purchaseOrder.findUnique({
+    where: { id },
+  });
+
+  if (!purchaseOrder) {
+    throw new NotFoundError('Purchase order', id);
+  }
+
+  if (purchaseOrder.status !== "draft") {
+    throw new ValidationError(`Purchase order cannot be approved from status: ${purchaseOrder.status}`);
+  }
+
+  const updated = await prisma.purchaseOrder.update({
+    where: { id },
+    data: {
+      status: "approved",
+      approvedAt: new Date(),
+    },
+    include: {
+      supplier: true,
+      job: {
+        select: {
+          id: true,
+          jobNumber: true,
+        },
+      },
+    },
+  });
+
+  routeLogger.info(`Approved purchase order: ${id}`);
+  res.json({
+    data: updated,
+    message: "Purchase order approved successfully",
+  });
+}));
+
+/**
  * POST /api/purchase-orders/:id/issue
  * Issue a purchase order (moves it to issued status)
+ * Requires approval first
  */
 purchaseOrdersRouter.post("/:id/issue", asyncHandler(async (req: Request, res: Response) => {
   const { id } = req.params;
@@ -219,7 +276,8 @@ purchaseOrdersRouter.post("/:id/issue", asyncHandler(async (req: Request, res: R
     throw new NotFoundError('Purchase order', id);
   }
 
-  if (purchaseOrder.status !== "draft") {
+  // Allow issuing from either draft (legacy) or approved status
+  if (purchaseOrder.status !== "draft" && purchaseOrder.status !== "approved") {
     throw new ValidationError(`Purchase order cannot be issued from status: ${purchaseOrder.status}`);
   }
 
