@@ -1,6 +1,23 @@
 /**
  * Advanced Search Component
- * Provides advanced filtering and search capabilities
+ * Provides advanced filtering and search capabilities with expandable filter options
+ * 
+ * @component
+ * @param {Function} onSearch - Callback when search term or filters change
+ * @param {Function} [onFilterChange] - Callback when filters change independently
+ * @param {Array<Object>} [filters=[]] - Array of filter field definitions
+ * @param {string} [placeholder='Search...'] - Placeholder text for search input
+ * @param {boolean} [showAdvanced=true] - Whether to show advanced filter toggle
+ * @returns {React.ReactElement} Advanced search component
+ * 
+ * @example
+ * <AdvancedSearch
+ *   onSearch={(term, filters) => handleSearch(term, filters)}
+ *   filters={[
+ *     { key: 'status', label: 'Status', type: 'select', options: [...] }
+ *   ]}
+ *   placeholder="Search customers..."
+ * />
  */
 
 import React, { useState } from 'react';
@@ -141,6 +158,8 @@ function AdvancedSearch({
 }
 
 export default AdvancedSearch;
+
+
 
 
 

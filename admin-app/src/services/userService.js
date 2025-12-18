@@ -66,7 +66,7 @@ export const userService = {
       localStorage.setItem(USERS_KEY, JSON.stringify(users));
       return newUser;
     } catch (error) {
-      console.error('Error adding user:', error);
+      log.error('Error adding user', error);
       return null;
     }
   },
@@ -85,7 +85,7 @@ export const userService = {
       }
       return null;
     } catch (error) {
-      console.error('Error updating user:', error);
+      log.error('Error updating user', error);
       return null;
     }
   },
@@ -106,7 +106,7 @@ export const userService = {
       
       return true;
     } catch (error) {
-      console.error('Error deleting user:', error);
+      log.error('Error deleting user', error);
       return false;
     }
   },
@@ -119,6 +119,8 @@ export const userService = {
     return users.find(u => u.id === userId) || null;
   },
 };
+
+
 
 
 

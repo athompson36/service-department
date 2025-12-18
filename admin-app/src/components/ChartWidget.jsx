@@ -1,6 +1,19 @@
 /**
  * Chart Widget Component
- * Renders different chart types
+ * Renders different chart types using Recharts library
+ * 
+ * @component
+ * @param {('chart_pie'|'chart_bar'|'chart_line')} type - Type of chart to render
+ * @param {Array<Object>} data - Chart data array with name/value pairs
+ * @param {string} [color='#007AFF'] - Primary color for chart elements
+ * @returns {React.ReactElement} Chart widget component
+ * 
+ * @example
+ * <ChartWidget
+ *   type="chart_bar"
+ *   data={[{ name: 'Jan', value: 100 }, { name: 'Feb', value: 200 }]}
+ *   color="#34C759"
+ * />
  */
 
 import React from 'react';
@@ -73,6 +86,8 @@ function ChartWidget({ type, data, color = '#007AFF' }) {
 }
 
 export default ChartWidget;
+
+
 
 
 

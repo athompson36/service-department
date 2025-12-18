@@ -1,33 +1,98 @@
 /**
  * API Service
  * Handles all API communication with the backend
+ * 
+ * @module services/apiService
+ * @description Centralized API client with retry logic, error handling, and request interceptors.
+ * Provides methods for all backend API endpoints including health, CRUD operations, and specialized services.
+ * 
+ * @example
+ * import apiService from './services/apiService';
+ * 
+ * // Set API key
+ * apiService.setApiKey('your-api-key');
+ * 
+ * // Make API call
+ * const customers = await apiService.getCustomers();
  */
 
 import axios from 'axios';
+import configService from './configService';
+import logger from './logger';
 
-// Initialize API base URL
-let API_BASE_URL = 'http://192.168.4.100:4000/api/v1';
+const log = logger.withContext('APIService');
 
-// Get API base URL from Electron if available
-if (window.electronAPI) {
-  window.electronAPI.getApiBaseUrl().then(url => {
-    API_BASE_URL = url;
-    apiClient.defaults.baseURL = API_BASE_URL;
-  });
-}
+// Initialize API base URL from config service
+let API_BASE_URL = configService.getDefaultApiBaseUrl();
 
+// Initialize config service and set up API client
+configService.init().then(() => {
+  API_BASE_URL = configService.getApiBaseUrl();
+  apiClient.defaults.baseURL = API_BASE_URL;
+  log.debug('API client initialized with base URL:', API_BASE_URL);
+});
+
+// Create axios instance with interceptors for retry logic
 const apiClient = axios.create({
   baseURL: API_BASE_URL,
-  timeout: 10000,
+  timeout: 30000, // Increased timeout for retries
   headers: {
     'Content-Type': 'application/json',
   },
 });
 
+// Request interceptor for retry logic
+apiClient.interceptors.request.use(
+  (config) => {
+    // Add retry count if not present
+    if (!config.retryCount) {
+      config.retryCount = 0;
+    }
+    return config;
+  },
+  (error) => {
+    return Promise.reject(error);
+  }
+);
+
+// Response interceptor for retry logic
+apiClient.interceptors.response.use(
+  (response) => response,
+  async (error) => {
+    const config = error.config;
+    
+    // Don't retry if retry count exceeded or no config
+    if (!config || config.retryCount >= 3) {
+      return Promise.reject(error);
+    }
+
+    // Only retry on network errors or 5xx errors
+    const shouldRetry = 
+      !error.response || // Network error
+      (error.response.status >= 500 && error.response.status < 600); // Server error
+
+    if (shouldRetry) {
+      config.retryCount = (config.retryCount || 0) + 1;
+      const delay = Math.min(1000 * Math.pow(2, config.retryCount - 1), 5000); // Exponential backoff, max 5s
+      
+      log.debug(`Retrying request (attempt ${config.retryCount}/3) after ${delay}ms:`, config.url);
+      
+      await new Promise(resolve => setTimeout(resolve, delay));
+      return apiClient(config);
+    }
+
+    return Promise.reject(error);
+  }
+);
+
 // Store API key
 let apiKey = null;
 
 export const apiService = {
+  /**
+   * Set the API key for authentication
+   * @param {string} key - The API key to use for authentication
+   */
   setApiKey(key) {
     apiKey = key;
     if (apiKey) {
@@ -37,16 +102,29 @@ export const apiService = {
     }
   },
 
+  /**
+   * Get the current API key
+   * @returns {string|null} The current API key or null if not set
+   */
   getApiKey() {
     return apiKey;
   },
 
   // Health endpoints
+  
+  /**
+   * Get system health status
+   * @returns {Promise<Object>} System health data including status, uptime, and metrics
+   */
   async getSystemHealth() {
     const response = await apiClient.get('/health/system');
     return response.data.data;
   },
 
+  /**
+   * Get database health status
+   * @returns {Promise<Object>} Database health data including connection status and metrics
+   */
   async getDatabaseHealth() {
     const response = await apiClient.get('/health/database');
     return response.data.data;
@@ -100,26 +178,52 @@ export const apiService = {
   },
 
   // Customer CRUD
+  
+  /**
+   * Get all customers
+   * @returns {Promise<Array>} Array of customer objects
+   */
   async getCustomers() {
     const response = await apiClient.get('/customers');
     return response.data.data;
   },
 
+  /**
+   * Get a single customer by ID
+   * @param {string|number} id - Customer ID
+   * @returns {Promise<Object>} Customer object
+   */
   async getCustomer(id) {
     const response = await apiClient.get(`/customers/${id}`);
     return response.data.data;
   },
 
+  /**
+   * Create a new customer
+   * @param {Object} data - Customer data (name, email, phone, address, etc.)
+   * @returns {Promise<Object>} Created customer object
+   */
   async createCustomer(data) {
     const response = await apiClient.post('/customers', data);
     return response.data.data;
   },
 
+  /**
+   * Update an existing customer
+   * @param {string|number} id - Customer ID
+   * @param {Object} data - Updated customer data
+   * @returns {Promise<Object>} Updated customer object
+   */
   async updateCustomer(id, data) {
     const response = await apiClient.put(`/customers/${id}`, data);
     return response.data.data;
   },
 
+  /**
+   * Delete a customer
+   * @param {string|number} id - Customer ID
+   * @returns {Promise<Object>} Deletion confirmation
+   */
   async deleteCustomer(id) {
     const response = await apiClient.delete(`/customers/${id}`);
     return response.data.data;
@@ -259,14 +363,12 @@ export const apiService = {
   // Parts/Materials
   async getParts() {
     try {
-      console.log('[apiService] Getting parts from:', apiClient.defaults.baseURL + '/parts');
+      log.debug('Getting parts from:', apiClient.defaults.baseURL + '/parts');
       const response = await apiClient.get('/parts');
-      console.log('[apiService] Parts response status:', response.status);
-      console.log('[apiService] Parts response data:', response.data);
+      log.debug('Parts response status:', response.status);
       return response.data.data;
     } catch (error) {
-      console.error('[apiService] Error in getParts:', error);
-      console.error('[apiService] Error response:', error.response?.data);
+      log.error('Error in getParts', error);
       throw error;
     }
   },
@@ -426,7 +528,7 @@ export const apiService = {
     try {
       // Get base URL without /api/v1 suffix (apiClient already includes it)
       const baseURL = apiClient.defaults.baseURL.replace('/api/v1', '');
-      const apiKey = apiClient.defaults.headers.common['Authorization']?.replace('Bearer ', '') || localStorage.getItem('admin_api_key');
+      const apiKey = apiClient.defaults.headers.common['Authorization']?.replace('Bearer ', '') || apiService.getApiKey();
       
       const response = await fetch(`${baseURL}/api/master-ai/chat/stream`, {
         method: 'POST',
@@ -470,7 +572,7 @@ export const apiService = {
                 else throw new Error(data.message);
               }
             } catch (parseError) {
-              console.error('Error parsing SSE data:', parseError);
+              log.error('Error parsing SSE data', parseError);
             }
           }
         }
@@ -485,7 +587,7 @@ export const apiService = {
     try {
       // Get base URL without /api/v1 suffix (apiClient already includes it)
       const baseURL = apiClient.defaults.baseURL.replace('/api/v1', '');
-      const apiKey = apiClient.defaults.headers.common['Authorization']?.replace('Bearer ', '') || localStorage.getItem('admin_api_key');
+      const apiKey = apiClient.defaults.headers.common['Authorization']?.replace('Bearer ', '') || apiService.getApiKey();
       
       const response = await fetch(`${baseURL}/api/master-ai/execute-command/stream`, {
         method: 'POST',
@@ -529,7 +631,7 @@ export const apiService = {
                 else throw new Error(data.message);
               }
             } catch (parseError) {
-              console.error('Error parsing SSE data:', parseError);
+              log.error('Error parsing SSE data', parseError);
             }
           }
         }
@@ -754,17 +856,15 @@ export const apiService = {
   // Database Utilities endpoints
   async getDatabaseStatus() {
     try {
-      console.log('[apiService] Getting database status...');
+      log.debug('Getting database status...');
       const response = await apiClient.get('/database-utilities/status');
-      console.log('[apiService] Database status response:', response);
-      console.log('[apiService] Database status data:', response.data);
       // Handle both response.data.data and response.data structures
       if (response.data && response.data.data) {
         return response.data.data;
       }
       return response.data;
     } catch (error) {
-      console.error('[apiService] Error getting database status:', error);
+      log.error('Error getting database status', error);
       throw error;
     }
   },
@@ -776,19 +876,15 @@ export const apiService = {
 
   async clearDatabaseTable(tableName, isCritical = false) {
     try {
-      console.log('[apiService] Clearing table:', tableName, 'isCritical:', isCritical);
+      log.debug('Clearing table:', tableName, 'isCritical:', isCritical);
       const requestBody = {
         confirm: true,
       };
       if (isCritical) {
         requestBody.force = true;
       }
-      console.log('[apiService] Request body:', requestBody);
       
       const response = await apiClient.post(`/database-utilities/clear/${tableName}`, requestBody);
-      console.log('[apiService] Clear response status:', response.status);
-      console.log('[apiService] Clear response:', response);
-      console.log('[apiService] Clear response.data:', response.data);
       
       // Return the full response data structure
       if (response.data) {
@@ -796,11 +892,7 @@ export const apiService = {
       }
       return { success: true, data: response.data };
     } catch (error) {
-      console.error('[apiService] Clear error:', error);
-      console.error('[apiService] Clear error.response:', error.response);
-      console.error('[apiService] Clear error.response?.data:', error.response?.data);
-      console.error('[apiService] Clear error.response?.status:', error.response?.status);
-      console.error('[apiService] Clear error.message:', error.message);
+      log.error('Error clearing database table', error);
       throw error;
     }
   },
@@ -847,6 +939,22 @@ export const apiService = {
   },
 
   // Add more endpoints as needed...
+
+  /**
+   * Update API base URL
+   */
+  async updateApiBaseUrl(url) {
+    await configService.setApiBaseUrl(url);
+    apiClient.defaults.baseURL = url;
+    log.debug('API base URL updated:', url);
+  },
+
+  /**
+   * Get API base URL
+   */
+  getApiBaseUrl() {
+    return configService.getApiBaseUrl();
+  },
 };
 
 export { apiClient };

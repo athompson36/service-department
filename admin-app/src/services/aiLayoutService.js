@@ -4,6 +4,9 @@
  */
 
 import apiService from './apiService';
+import logger from './logger';
+
+const log = logger.withContext('AILayoutService');
 
 export const aiLayoutService = {
   /**
@@ -43,7 +46,7 @@ export const aiLayoutService = {
 
       return null;
     } catch (error) {
-      console.error('Error getting AI layout suggestion:', error);
+      log.error('Error getting AI layout suggestion', error);
       return null;
     }
   },
@@ -78,7 +81,7 @@ export const aiLayoutService = {
 
       return null;
     } catch (error) {
-      console.error('Error creating widget with AI:', error);
+      log.error('Error creating widget with AI', error);
       return null;
     }
   },
@@ -118,7 +121,7 @@ export const aiLayoutService = {
 
       return null;
     } catch (error) {
-      console.error('Error optimizing layout with AI:', error);
+      log.error('Error optimizing layout with AI', error);
       return null;
     }
   },

@@ -7,9 +7,14 @@ import React, { useState, useEffect } from 'react';
 import apiService from '../services/apiService';
 import { exportService } from '../services/exportService';
 import { notificationService } from '../services/notificationService';
+import { handleApiError } from '../services/errorHandler';
+import { validateRequired, validateDate, validateForm } from '../utils/validation';
+import logger from '../services/logger';
 import Modal from '../components/Modal';
 import AdvancedSearch from '../components/AdvancedSearch';
 import './TimeCardsPage.css';
+
+const log = logger.withContext('TimeCardsPage');
 
 function TimeCardsPage({ apiKey }) {
   const [timeCards, setTimeCards] = useState([]);
@@ -38,7 +43,8 @@ function TimeCardsPage({ apiKey }) {
       setEmployees(employeesData || []);
       loadTimeCards();
     } catch (error) {
-      console.error('Error loading data:', error);
+      log.error('Error loading data', error);
+      handleApiError(error, 'Loading time cards data');
       setLoading(false);
     }
   };
@@ -56,13 +62,14 @@ function TimeCardsPage({ apiKey }) {
           );
           allTimeCards.push(...cards.map(card => ({ ...card, employeeName: employee.name })));
         } catch (error) {
-          console.error(`Error loading time cards for ${employee.name}:`, error);
+          log.error(`Error loading time cards for ${employee.name}`, error);
         }
       }
       setTimeCards(allTimeCards);
       setLoading(false);
     } catch (error) {
-      console.error('Error loading time cards:', error);
+      log.error('Error loading time cards', error);
+      handleApiError(error, 'Loading time cards');
       setLoading(false);
     }
   };
@@ -88,11 +95,8 @@ function TimeCardsPage({ apiKey }) {
       notificationService.showNotification('Time card approved successfully', 'success');
       loadTimeCards();
     } catch (error) {
-      console.error('Error approving time card:', error);
-      notificationService.showNotification(
-        `Failed to approve time card: ${error.response?.data?.error?.message || error.message}`,
-        'error'
-      );
+      log.error('Error approving time card', error);
+      handleApiError(error, 'Approving time card');
     }
   };
 
@@ -105,11 +109,8 @@ function TimeCardsPage({ apiKey }) {
       setEditingTimeCard(null);
       loadTimeCards();
     } catch (error) {
-      console.error('Error saving time card:', error);
-      notificationService.showNotification(
-        `Failed to save time card: ${error.response?.data?.error?.message || error.message}`,
-        'error'
-      );
+      log.error('Error saving time card', error);
+      handleApiError(error, 'Saving time card');
     } finally {
       setSaving(false);
     }
@@ -291,6 +292,8 @@ function TimeCardForm({ timeCard, onSave, onCancel, loading }) {
     notes: '',
   });
 
+  const [errors, setErrors] = useState({});
+
   useEffect(() => {
     if (timeCard) {
       const clockIn = timeCard.clockInAt ? new Date(timeCard.clockInAt) : null;
@@ -307,15 +310,46 @@ function TimeCardForm({ timeCard, onSave, onCancel, loading }) {
   const handleChange = (e) => {
     const { name, value } = e.target;
     setFormData(prev => ({ ...prev, [name]: value }));
+    if (errors[name]) {
+      setErrors(prev => ({ ...prev, [name]: null }));
+    }
+  };
+
+  const validate = () => {
+    const schema = {
+      clockInAt: [
+        (v) => validateRequired(v, 'Clock In Time'),
+        (v) => validateDate(v, { required: true }).valid 
+          ? { valid: true } 
+          : validateDate(v, { required: true }),
+      ],
+      clockOutAt: [
+        (v) => {
+          if (!v) return { valid: true }; // Optional
+          const clockIn = formData.clockInAt ? new Date(formData.clockInAt) : null;
+          const clockOut = v ? new Date(v) : null;
+          if (clockIn && clockOut && clockOut <= clockIn) {
+            return { valid: false, error: 'Clock out must be after clock in' };
+          }
+          return validateDate(v, { required: false });
+        },
+      ],
+    };
+    
+    const result = validateForm(formData, schema);
+    setErrors(result.errors);
+    return result.valid;
   };
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    onSave({
-      clockInAt: formData.clockInAt ? new Date(formData.clockInAt) : null,
-      clockOutAt: formData.clockOutAt ? new Date(formData.clockOutAt) : null,
-      notes: formData.notes,
-    });
+    if (validate()) {
+      onSave({
+        clockInAt: formData.clockInAt ? new Date(formData.clockInAt) : null,
+        clockOutAt: formData.clockOutAt ? new Date(formData.clockOutAt) : null,
+        notes: formData.notes,
+      });
+    }
   };
 
   return (
@@ -329,7 +363,9 @@ function TimeCardForm({ timeCard, onSave, onCancel, loading }) {
             value={formData.clockInAt}
             onChange={handleChange}
             required
+            className={errors.clockInAt ? 'error' : ''}
           />
+          {errors.clockInAt && <span className="error-message">{errors.clockInAt}</span>}
         </div>
         <div className="form-group">
           <label>Clock Out</label>
@@ -338,7 +374,9 @@ function TimeCardForm({ timeCard, onSave, onCancel, loading }) {
             name="clockOutAt"
             value={formData.clockOutAt}
             onChange={handleChange}
+            className={errors.clockOutAt ? 'error' : ''}
           />
+          {errors.clockOutAt && <span className="error-message">{errors.clockOutAt}</span>}
         </div>
       </div>
 
@@ -367,6 +405,8 @@ function TimeCardForm({ timeCard, onSave, onCancel, loading }) {
 }
 
 export default TimeCardsPage;
+
+
 
 
 

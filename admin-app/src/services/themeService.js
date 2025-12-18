@@ -3,6 +3,9 @@
  * Manages theme switching and preferences
  */
 
+import logger from './logger';
+
+const log = logger.withContext('ThemeService');
 const THEME_KEY = 'admin_theme';
 const THEMES = {
   dark: 'dark',
@@ -33,7 +36,7 @@ export const themeService = {
         return true;
       }
     } catch (error) {
-      console.error('Error setting theme:', error);
+      log.error('Error setting theme', error);
     }
     return false;
   },
@@ -81,6 +84,8 @@ export const themeService = {
     return THEMES;
   },
 };
+
+
 
 
 

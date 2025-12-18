@@ -3,6 +3,10 @@
  * Manages dashboard configuration, widgets, and layouts
  */
 
+import logger from './logger';
+
+const log = logger.withContext('DashboardService');
+
 // In a real app, this would use localStorage or a backend API
 // For now, using localStorage for persistence
 
@@ -41,7 +45,7 @@ export const dashboardService = {
         return JSON.parse(saved);
       }
     } catch (error) {
-      console.error('Error loading dashboard config:', error);
+      log.error('Error loading dashboard config', error);
     }
     return this.getDefaultConfig();
   },
@@ -53,7 +57,7 @@ export const dashboardService = {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(config));
     } catch (error) {
-      console.error('Error saving dashboard config:', error);
+      log.error('Error saving dashboard config', error);
       throw error;
     }
   },

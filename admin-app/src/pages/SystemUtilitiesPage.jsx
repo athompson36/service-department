@@ -1,6 +1,18 @@
 /**
  * System Utilities Page
- * Database maintenance and system utilities
+ * Database maintenance and system utilities for administration
+ * 
+ * @component
+ * @param {string} apiKey - API key for backend authentication
+ * @returns {React.ReactElement} System utilities page component
+ * 
+ * Features:
+ * - Database status monitoring
+ * - Table repair and optimization
+ * - Backup and restore operations
+ * - Service health monitoring
+ * - Endpoint health checks
+ * - Server process monitoring
  */
 
 import React, { useState, useEffect, useCallback } from 'react';
@@ -8,6 +20,13 @@ import apiService from '../services/apiService';
 import { notificationService } from '../services/notificationService';
 import { handleApiError } from '../services/errorHandler';
 import logger from '../services/logger';
+import DatabaseOverview from '../components/DatabaseOverview';
+import DatabaseTablesList from '../components/DatabaseTablesList';
+import BackendServiceControl from '../components/BackendServiceControl';
+import EndpointHealthTable from '../components/EndpointHealthTable';
+import ServerProcessesTable from '../components/ServerProcessesTable';
+import ClearConfirmModal from '../components/ClearConfirmModal';
+import RestoreConfirmModal from '../components/RestoreConfirmModal';
 import './SystemUtilitiesPage.css';
 
 const log = logger.withContext('SystemUtilities');
@@ -376,21 +395,6 @@ function SystemUtilitiesPage({ apiKey }) {
     return backupStatus?.tables?.find(t => t.table === tableName);
   };
 
-  const getServiceStatusColor = (status, healthy) => {
-    if (!status) return '#666';
-    if (status === 'running' && healthy) return '#34C759';
-    if (status === 'running' && !healthy) return '#FF9500';
-    if (status === 'stopped') return '#FF3B30';
-    return '#666';
-  };
-
-  const getServiceStatusText = (status, healthy) => {
-    if (!status) return 'Checking...';
-    if (status === 'running' && healthy) return 'Running';
-    if (status === 'running' && !healthy) return 'Degraded';
-    if (status === 'stopped') return 'Stopped';
-    return 'Unknown';
-  };
 
   const getEndpointStatusColor = (status) => {
     switch (status) {
@@ -420,45 +424,6 @@ function SystemUtilitiesPage({ apiKey }) {
     }
   };
 
-  const handleServiceAction = async (action) => {
-    if (!window.confirm(`Are you sure you want to ${action} the backend service?`)) {
-      return;
-    }
-
-    setActionLoading(prev => ({ ...prev, [`service-${action}`]: true }));
-    try {
-      let result;
-      switch (action) {
-        case 'restart':
-          result = await apiService.restartBackendService();
-          notificationService.showNotification('Backend service restart initiated', 'info');
-          break;
-        case 'stop':
-          result = await apiService.stopBackendService();
-          notificationService.showNotification('Backend service stopped', 'warning');
-          break;
-        case 'fix':
-          result = await apiService.fixBackendService();
-          notificationService.showNotification('Backend service fix initiated', 'info');
-          break;
-        default:
-          return;
-      }
-
-      // Wait a bit then refresh status
-      setTimeout(() => {
-        loadServiceStatus();
-        setActionLoading(prev => ({ ...prev, [`service-${action}`]: false }));
-      }, 3000);
-    } catch (error) {
-      handleApiError(error, `${action} backend service`);
-      notificationService.showNotification(
-        `Failed to ${action} backend: ${error.response?.data?.error?.message || error.message}`,
-        'error'
-      );
-      setActionLoading(prev => ({ ...prev, [`service-${action}`]: false }));
-    }
-  };
 
   const getStatusColor = (status) => {
     switch (status) {
@@ -498,27 +463,7 @@ function SystemUtilitiesPage({ apiKey }) {
       <div className="utilities-section">
         <h2>Database Utilities</h2>
         
-        <div className="database-overview">
-          <div className="overview-card">
-            <div className="overview-label">Overall Status</div>
-            <div 
-              className="overview-value"
-              style={{ color: getStatusColor(dbStatus?.overall) }}
-            >
-              {dbStatus?.overall?.toUpperCase() || 'UNKNOWN'}
-            </div>
-          </div>
-          <div className="overview-card">
-            <div className="overview-label">Total Tables</div>
-            <div className="overview-value">{dbStatus?.tables?.length || 0}</div>
-          </div>
-          <div className="overview-card">
-            <div className="overview-label">Total Records</div>
-            <div className="overview-value">
-              {dbStatus?.tables?.reduce((sum, table) => sum + (table.count || 0), 0) || 0}
-            </div>
-          </div>
-        </div>
+        <DatabaseOverview dbStatus={dbStatus} getStatusColor={getStatusColor} />
 
         <div className="database-actions">
           <button
@@ -544,133 +489,20 @@ function SystemUtilitiesPage({ apiKey }) {
           </button>
         </div>
 
-        <div className={`database-tables ${tablesExpanded ? 'expanded' : 'collapsed'}`}>
-          <div 
-            className="database-tables-header"
-            onClick={() => setTablesExpanded(!tablesExpanded)}
-            style={{ cursor: 'pointer' }}
-          >
-            <h3>Database Tables</h3>
-            <div className="tables-summary">
-              <span className="summary-item">
-                <strong>{dbStatus?.tables?.length || 0}</strong> tables
-              </span>
-              <span className="summary-item">
-                <strong>
-                  {dbStatus?.tables?.reduce((sum, table) => sum + (table.count || 0), 0)?.toLocaleString() || 0}
-                </strong> total records
-              </span>
-              <span className="summary-item">
-                Status: <strong style={{ color: getStatusColor(dbStatus?.overall) }}>
-                  {dbStatus?.overall?.toUpperCase() || 'UNKNOWN'}
-                </strong>
-              </span>
-            </div>
-            <button 
-              className="expand-toggle"
-              onClick={(e) => {
-                e.stopPropagation();
-                setTablesExpanded(!tablesExpanded);
-              }}
-            >
-              {tablesExpanded ? '▼' : '▶'}
-            </button>
-          </div>
-          
-          {tablesExpanded && (
-            <div className="tables-table-container">
-              <table className="tables-table">
-                <thead>
-                  <tr>
-                    <th>Table Name</th>
-                    <th>Status</th>
-                    <th>Records</th>
-                    <th>Backup</th>
-                    <th>Actions</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {dbStatus?.tables?.map((table) => {
-                    const backupInfo = getTableBackupStatus(table.name);
-                    return (
-                      <tr key={table.name}>
-                        <td className="table-name-cell">
-                          <strong>{formatTableName(table.name)}</strong>
-                          {table.error && (
-                            <div className="table-error-inline">{table.error}</div>
-                          )}
-                        </td>
-                        <td className="table-status-cell">
-                          <span 
-                            className="status-indicator"
-                            style={{ color: getStatusColor(table.status) }}
-                          >
-                            {table.status === 'ok' ? '✓' : '✗'} {table.status.toUpperCase()}
-                          </span>
-                        </td>
-                        <td className="table-count-cell">
-                          {table.count?.toLocaleString() || 0}
-                        </td>
-                        <td className="table-backup-cell">
-                          {backupInfo?.hasBackup ? (
-                            <div className="backup-status">
-                              <span 
-                                className={`backup-indicator ${backupInfo.isCurrent ? 'current' : 'outdated'}`}
-                                title={backupInfo.latestBackup ? `Backup from ${new Date(backupInfo.latestBackup.timestamp).toLocaleString()}` : ''}
-                              >
-                                {backupInfo.isCurrent ? '✓ Current' : '⚠ Outdated'}
-                              </span>
-                            </div>
-                          ) : (
-                            <span className="backup-indicator none">No backup</span>
-                          )}
-                        </td>
-                        <td className="table-actions-cell">
-                          <div className="table-actions-inline">
-                            <button
-                              className="glass-button-small glass-button-secondary"
-                              onClick={() => handleRepair(table.name)}
-                              disabled={actionLoading[`repair-${table.name}`]}
-                              title="Repair and optimize table"
-                            >
-                              {actionLoading[`repair-${table.name}`] ? '⏳' : '🔧'} Repair
-                            </button>
-                            <button
-                              className="glass-button-small"
-                              onClick={() => handleBackupTable(table.name)}
-                              disabled={actionLoading[`backup-${table.name}`]}
-                              title="Backup table"
-                              style={{ background: 'rgba(0, 122, 255, 0.2)', borderColor: 'rgba(0, 122, 255, 0.3)', color: '#007AFF' }}
-                            >
-                              {actionLoading[`backup-${table.name}`] ? '⏳' : '💾'} Backup
-                            </button>
-                            <button
-                              className="glass-button-small"
-                              onClick={() => handleRestoreTable(table.name)}
-                              disabled={actionLoading[`restore-${table.name}`] || !backupInfo?.hasBackup}
-                              title="Restore table from backup"
-                              style={{ background: 'rgba(52, 199, 89, 0.2)', borderColor: 'rgba(52, 199, 89, 0.3)', color: '#34C759' }}
-                            >
-                              {actionLoading[`restore-${table.name}`] ? '⏳' : '📥'} Restore
-                            </button>
-                            <button
-                              className="glass-button-small glass-button-danger"
-                              onClick={() => handleClearClick(table.name)}
-                              disabled={actionLoading[`clear-${table.name}`] || table.count === 0}
-                              title="Clear all records from table"
-                            >
-                              {actionLoading[`clear-${table.name}`] ? '⏳' : '🗑️'} Clear
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </div>
+        <DatabaseTablesList
+          dbStatus={dbStatus}
+          backupStatus={backupStatus}
+          expanded={tablesExpanded}
+          onToggleExpanded={() => setTablesExpanded(!tablesExpanded)}
+          actionLoading={actionLoading}
+          onRepair={handleRepair}
+          onBackup={handleBackupTable}
+          onRestore={handleRestoreTable}
+          onClear={handleClearClick}
+          getStatusColor={getStatusColor}
+          getTableBackupStatus={getTableBackupStatus}
+          formatTableName={formatTableName}
+        />
       </div>
 
       <div className="utilities-section">
@@ -731,220 +563,24 @@ function SystemUtilitiesPage({ apiKey }) {
               {/* Backend Service Control */}
               <div className="service-section">
                 <h4>Backend Service</h4>
-                <div className="service-card">
-                  <div className="service-header">
-                    <div className="service-info">
-                      <div className="service-name">
-                        <span 
-                          className="service-status-dot"
-                          style={{ backgroundColor: getServiceStatusColor(serviceStatus?.status, serviceStatus?.healthy) }}
-                        ></span>
-                        <strong>Backend Service</strong>
-                      </div>
-                      <div className="service-details">
-                        {serviceStatus?.status && (
-                          <div className="service-detail">
-                            <span className="detail-label">Status:</span>
-                            <span 
-                              className="detail-value"
-                              style={{ color: getServiceStatusColor(serviceStatus.status, serviceStatus.healthy) }}
-                            >
-                              {getServiceStatusText(serviceStatus.status, serviceStatus.healthy)}
-                            </span>
-                          </div>
-                        )}
-                        {serviceStatus?.uptime && (
-                          <div className="service-detail">
-                            <span className="detail-label">Uptime:</span>
-                            <span className="detail-value">{serviceStatus.uptime}</span>
-                          </div>
-                        )}
-                        {serviceStatus?.version && (
-                          <div className="service-detail">
-                            <span className="detail-label">Version:</span>
-                            <span className="detail-value">{serviceStatus.version}</span>
-                          </div>
-                        )}
-                        {serviceStatus?.containerId && (
-                          <div className="service-detail">
-                            <span className="detail-label">Container ID:</span>
-                            <span className="detail-value" style={{ fontFamily: 'monospace', fontSize: '0.85rem' }}>
-                              {serviceStatus.containerId.substring(0, 12)}
-                            </span>
-                          </div>
-                        )}
-                      </div>
-                    </div>
-                    <div className="service-actions">
-                      <button
-                        className="glass-button-small glass-button-secondary"
-                        onClick={() => handleServiceAction('restart')}
-                        disabled={actionLoading['service-restart']}
-                        title="Restart the backend service"
-                      >
-                        {actionLoading['service-restart'] ? '⏳' : '🔄'} Restart
-                      </button>
-                      <button
-                        className="glass-button-small"
-                        onClick={() => handleServiceAction('stop')}
-                        disabled={actionLoading['service-stop'] || serviceStatus?.status === 'stopped'}
-                        title="Stop the backend service"
-                        style={{ background: 'rgba(255, 149, 0, 0.2)', borderColor: 'rgba(255, 149, 0, 0.3)', color: '#FF9500' }}
-                      >
-                        {actionLoading['service-stop'] ? '⏳' : '⏹️'} Stop
-                      </button>
-                      <button
-                        className="glass-button-small"
-                        onClick={() => handleServiceAction('fix')}
-                        disabled={actionLoading['service-fix']}
-                        title="Fix backend service (restart + health check)"
-                        style={{ background: 'rgba(0, 122, 255, 0.2)', borderColor: 'rgba(0, 122, 255, 0.3)', color: '#007AFF' }}
-                      >
-                        {actionLoading['service-fix'] ? '⏳' : '🔧'} Fix
-                      </button>
-                    </div>
-                  </div>
-                  {serviceStatus?.error && (
-                    <div className="service-error">
-                      ⚠️ {serviceStatus.error}
-                    </div>
-                  )}
-                </div>
+                <BackendServiceControl apiKey={apiKey} />
               </div>
 
               {/* API Endpoints Health */}
               <div className="service-section">
                 <h4>API Endpoints ({endpointHealth?.summary?.total || endpointHealth?.data?.length || 0})</h4>
-                {endpointHealth?.summary && (
-                  <div style={{ marginBottom: '12px', fontSize: '12px', color: 'rgba(255, 255, 255, 0.7)' }}>
-                    {endpointHealth.summary.withMetrics > 0 && (
-                      <span style={{ marginRight: '12px' }}>
-                        {endpointHealth.summary.withMetrics} with metrics
-                      </span>
-                    )}
-                    {endpointHealth.summary.withoutMetrics > 0 && (
-                      <span>
-                        {endpointHealth.summary.withoutMetrics} without metrics
-                      </span>
-                    )}
-                  </div>
-                )}
-                {endpointHealth && endpointHealth.data && endpointHealth.data.length > 0 ? (
-                  <div className="endpoints-table-container">
-                    <table className="endpoints-table">
-                      <thead>
-                        <tr>
-                          <th>Endpoint</th>
-                          <th>Status</th>
-                          <th>Requests</th>
-                          <th>Response Time</th>
-                          <th>Error Rate</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {endpointHealth.data.map((endpoint, idx) => (
-                          <tr key={idx}>
-                            <td className="endpoint-path">
-                              <span className="method-badge" style={{ 
-                                background: getMethodColor(endpoint.method),
-                                marginRight: '8px'
-                              }}>
-                                {endpoint.method || 'GET'}
-                              </span>
-                              <code>{endpoint.path || 'N/A'}</code>
-                            </td>
-                            <td className="endpoint-status">
-                              <span 
-                                className="status-badge"
-                                style={{ color: getEndpointStatusColor(endpoint.status) }}
-                              >
-                                {endpoint.status === 'healthy' ? '✓' : endpoint.status === 'degraded' ? '⚠' : '✗'} {endpoint.status || 'unknown'}
-                              </span>
-                            </td>
-                            <td className="endpoint-metric">
-                              <div>
-                                {endpoint.requestCount?.toLocaleString() || 0}
-                                {endpoint.requestCount === 0 && (
-                                  <span style={{ color: '#8E8E93', fontSize: '11px', marginLeft: '4px', display: 'block' }}>(no requests)</span>
-                                )}
-                              </div>
-                            </td>
-                            <td className="endpoint-metric">
-                              {endpoint.responseTime ? `${endpoint.responseTime.toFixed(0)}ms` : (endpoint.requestCount === 0 ? '—' : 'N/A')}
-                            </td>
-                            <td className="endpoint-metric">
-                              {endpoint.errorRate ? `${endpoint.errorRate.toFixed(1)}%` : (endpoint.requestCount === 0 ? '—' : '0%')}
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                ) : (
-                  <div className="empty-state" style={{ padding: '20px', textAlign: 'center', color: 'rgba(255, 255, 255, 0.7)' }}>
-                    {endpointHealth === null ? (
-                      'Loading endpoint health...'
-                    ) : (
-                      'No endpoint metrics available yet. Endpoints will appear here as they receive requests.'
-                    )}
-                  </div>
-                )}
+                <EndpointHealthTable
+                  endpointHealth={endpointHealth}
+                  getEndpointStatusColor={getEndpointStatusColor}
+                  getMethodColor={getMethodColor}
+                />
               </div>
 
               {/* Server Processes */}
               {serverProcesses && (
                 <div className="service-section">
                   <h4>Server Processes ({serverProcesses.summary?.total || 0})</h4>
-                  <div className="processes-table-container">
-                    <table className="processes-table">
-                      <thead>
-                        <tr>
-                          <th>Type</th>
-                          <th>Name/ID</th>
-                          <th>Status</th>
-                          <th>Details</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {serverProcesses.processes?.map((process, idx) => (
-                          <tr key={idx}>
-                            <td className="process-type">
-                              {process.type === 'docker' ? '🐳 Docker' : '⚙️ Process'}
-                            </td>
-                            <td className="process-name">
-                              {process.name || process.pid || process.id}
-                            </td>
-                            <td className="process-status">
-                              {process.status ? (
-                                <span 
-                                  className="status-badge"
-                                  style={{ color: process.status === 'running' ? '#34C759' : '#FF3B30' }}
-                                >
-                                  {process.status === 'running' ? '✓ Running' : '✗ Stopped'}
-                                </span>
-                              ) : (
-                                <span className="status-badge" style={{ color: '#666' }}>Active</span>
-                              )}
-                            </td>
-                            <td className="process-details">
-                              {process.type === 'docker' ? (
-                                <div>
-                                  {process.image && <div><strong>Image:</strong> {process.image}</div>}
-                                  {process.ports && <div><strong>Ports:</strong> {process.ports}</div>}
-                                </div>
-                              ) : (
-                                <div>
-                                  {process.cpu && <div><strong>CPU:</strong> {process.cpu}%</div>}
-                                  {process.mem && <div><strong>Memory:</strong> {process.mem}%</div>}
-                                  {process.command && <div><strong>Command:</strong> <code style={{ fontSize: '0.85rem' }}>{process.command}</code></div>}
-                                </div>
-                              )}
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
+                  <ServerProcessesTable serverProcesses={serverProcesses} />
                 </div>
               )}
             </div>
@@ -952,162 +588,33 @@ function SystemUtilitiesPage({ apiKey }) {
         </div>
       </div>
 
-      {/* Restore Confirmation Modal */}
-      {showRestoreModal && restoreTarget && (
-        <div className="modal-overlay" onClick={() => setShowRestoreModal(false)}>
-          <div className="modal-content glass-card" onClick={(e) => e.stopPropagation()}>
-            <div className="modal-header">
-              <h2>⚠️ Confirm Restore</h2>
-              <button className="modal-close" onClick={() => setShowRestoreModal(false)}>×</button>
-            </div>
-            <div className="modal-body">
-              <p style={{ marginBottom: '20px', fontSize: '1.1rem', color: '#fff' }}>
-                <strong style={{ color: '#f44336' }}>WARNING: This will replace all data!</strong><br />
-                You are about to restore <strong>{restoreTarget.name}</strong> from backup:
-                <br /><br />
-                <code style={{ background: 'rgba(0,0,0,0.3)', padding: '8px', borderRadius: '4px' }}>
-                  {restoreTarget.backupFile}
-                </code>
-                <br /><br />
-                This action cannot be undone!
-              </p>
-              <p style={{ marginBottom: '20px', color: '#ccc' }}>
-                To confirm, please type "RESTORE" in the box below:
-              </p>
-              <input
-                type="text"
-                value={restoreConfirmText}
-                onChange={(e) => setRestoreConfirmText(e.target.value)}
-                placeholder="Type RESTORE to confirm"
-                className="confirmation-input"
-                style={{
-                  width: '100%',
-                  padding: '10px',
-                  borderRadius: '8px',
-                  border: '1px solid var(--glass-border)',
-                  background: 'var(--input-bg)',
-                  color: 'var(--text-primary)',
-                  fontSize: '1rem',
-                }}
-              />
-            </div>
-            <div className="modal-footer">
-              <button 
-                className="glass-button glass-button-secondary"
-                onClick={() => {
-                  setShowRestoreModal(false);
-                  setRestoreTarget(null);
-                  setRestoreConfirmText('');
-                }}
-              >
-                Cancel
-              </button>
-              <button
-                className="glass-button glass-button-danger"
-                onClick={handleRestoreConfirm}
-                disabled={restoreConfirmText !== 'RESTORE' || actionLoading[`restore-${restoreTarget.name}`]}
-              >
-                {actionLoading[`restore-${restoreTarget.name}`] ? '⏳ Restoring...' : '📥 Restore'}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      <RestoreConfirmModal
+        isOpen={showRestoreModal}
+        restoreTarget={restoreTarget}
+        restoreConfirmText={restoreConfirmText}
+        onConfirmTextChange={setRestoreConfirmText}
+        onConfirm={handleRestoreConfirm}
+        onCancel={() => {
+          setShowRestoreModal(false);
+          setRestoreTarget(null);
+          setRestoreConfirmText('');
+        }}
+        loading={actionLoading[`restore-${restoreTarget?.name}`]}
+      />
 
-      {/* Clear Confirmation Modal */}
-      {showClearConfirm && clearTarget && (
-        <div 
-          className="modal-overlay" 
-          onClick={() => {
-            log.debug('Modal overlay clicked, closing');
-            setShowClearConfirm(false);
-            setClearTarget(null);
-            setClearConfirmText('');
-          }}
-          style={{ zIndex: 10000 }}
-        >
-          <div 
-            className="modal-content glass-card" 
-            onClick={(e) => {
-              e.stopPropagation();
-              console.log('[SystemUtilities] Modal content clicked, preventing close');
-            }}
-            style={{ zIndex: 10001 }}
-          >
-            <div className="modal-header">
-              <h2>⚠️ Confirm Clear Database</h2>
-              <button 
-                className="modal-close"
-                onClick={() => {
-                  setShowClearConfirm(false);
-                  setClearTarget(null);
-                  setClearConfirmText('');
-                }}
-              >
-                ×
-              </button>
-            </div>
-            <div className="modal-body">
-              <p style={{ marginBottom: '20px', fontSize: '1.1rem', color: '#fff' }}>
-                {clearTarget.isCritical ? (
-                  <>
-                    <strong style={{ color: '#f44336' }}>WARNING: This is a CRITICAL table!</strong><br />
-                    You are about to delete <strong>{clearTarget.count.toLocaleString()}</strong> records from the <strong>{clearTarget.name}</strong> table.
-                    <br /><br />
-                    This action cannot be undone!
-                  </>
-                ) : (
-                  <>
-                    You are about to delete <strong>{clearTarget.count.toLocaleString()}</strong> records from the <strong>{clearTarget.name}</strong> table.
-                    <br /><br />
-                    This action cannot be undone!
-                  </>
-                )}
-              </p>
-              <div style={{ marginBottom: '20px' }}>
-                <label style={{ display: 'block', marginBottom: '10px', color: '#fff', fontWeight: 'bold' }}>
-                  Type "DELETE" to confirm:
-                </label>
-                <input
-                  type="text"
-                  value={clearConfirmText}
-                  onChange={(e) => setClearConfirmText(e.target.value)}
-                  placeholder="Type DELETE here"
-                  style={{
-                    width: '100%',
-                    padding: '12px',
-                    fontSize: '1rem',
-                    borderRadius: '8px',
-                    border: '1px solid rgba(255, 255, 255, 0.2)',
-                    background: 'rgba(255, 255, 255, 0.1)',
-                    color: '#fff',
-                  }}
-                  autoFocus
-                />
-              </div>
-            </div>
-            <div className="modal-footer">
-              <button
-                className="glass-button glass-button-secondary"
-                onClick={() => {
-                  setShowClearConfirm(false);
-                  setClearTarget(null);
-                  setClearConfirmText('');
-                }}
-              >
-                Cancel
-              </button>
-              <button
-                className="glass-button glass-button-danger"
-                onClick={handleClearConfirm}
-                disabled={clearConfirmText !== 'DELETE' || actionLoading[`clear-${clearTarget.name}`]}
-              >
-                {actionLoading[`clear-${clearTarget.name}`] ? '⏳ Clearing...' : '🗑️ Clear Database'}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      <ClearConfirmModal
+        isOpen={showClearConfirm}
+        clearTarget={clearTarget}
+        clearConfirmText={clearConfirmText}
+        onConfirmTextChange={setClearConfirmText}
+        onConfirm={handleClearConfirm}
+        onCancel={() => {
+          setShowClearConfirm(false);
+          setClearTarget(null);
+          setClearConfirmText('');
+        }}
+        loading={actionLoading[`clear-${clearTarget?.name}`]}
+      />
     </div>
   );
 }

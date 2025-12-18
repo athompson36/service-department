@@ -1,0 +1,34 @@
+.database-overview {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 20px;
+  margin-bottom: 30px;
+}
+
+.overview-card {
+  background: rgba(42, 42, 42, 0.8);
+  border-radius: 15px;
+  padding: 20px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  text-align: center;
+  transition: border-color 0.2s ease;
+}
+
+.overview-card:hover {
+  border-color: rgba(255, 255, 255, 0.2);
+}
+
+.overview-label {
+  font-size: 0.9rem;
+  color: rgba(255, 255, 255, 0.7);
+  margin-bottom: 10px;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+}
+
+.overview-value {
+  font-size: 2rem;
+  font-weight: bold;
+  color: #fff;
+}
+

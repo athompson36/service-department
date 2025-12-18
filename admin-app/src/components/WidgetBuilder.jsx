@@ -5,7 +5,11 @@
 
 import React, { useState } from 'react';
 import { widgetTypes, dataSources } from '../services/dashboardService';
+import { handleApiError } from '../services/errorHandler';
+import logger from '../services/logger';
 import './WidgetBuilder.css';
+
+const log = logger.withContext('WidgetBuilder');
 
 function WidgetBuilder({ visible, widget, onSave, onClose, onAICreate }) {
   const [formData, setFormData] = useState({
@@ -61,8 +65,8 @@ function WidgetBuilder({ visible, widget, onSave, onClose, onAICreate }) {
         setAiDescription('');
       }
     } catch (error) {
-      console.error('Error creating widget with AI:', error);
-      alert('Failed to create widget with AI');
+      log.error('Error creating widget with AI', error);
+      handleApiError(error, 'Creating widget with AI');
     } finally {
       setAiLoading(false);
     }

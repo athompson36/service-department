@@ -6,6 +6,9 @@
 const { app, BrowserWindow, Menu, ipcMain } = require('electron');
 const path = require('path');
 const fs = require('fs');
+const logger = require('./main-logger');
+
+const log = logger.withContext('MainProcess');
 
 // Increase memory limits BEFORE app initialization (1024MB = 1GB)
 app.commandLine.appendSwitch('js-flags', '--max-old-space-size=1024');
@@ -62,14 +65,16 @@ function createWindow() {
   
   // Verify files exist
   if (!fs.existsSync(indexPath)) {
-    console.error(`❌ Index file not found at: ${indexPath}`);
-    console.error(`   Current working directory: ${process.cwd()}`);
-    console.error(`   __dirname: ${__dirname}`);
-    console.error(`   appRoot: ${appRoot}`);
+    log.error('Index file not found', {
+      path: indexPath,
+      cwd: process.cwd(),
+      __dirname: __dirname,
+      appRoot: appRoot,
+    });
   }
   
   if (!fs.existsSync(preloadPath)) {
-    console.warn(`⚠️  Preload file not found at: ${preloadPath}`);
+    log.warn('Preload file not found', { path: preloadPath });
   }
 
   mainWindow = new BrowserWindow({
@@ -110,8 +115,9 @@ function createWindow() {
   if (process.argv.includes('--dev')) {
     mainWindow.loadURL('http://localhost:3000');
     mainWindow.webContents.openDevTools();
+    log.debug('Loading app in development mode');
   } else {
-    console.log(`Loading index.html from: ${indexPath}`);
+    log.info('Loading index.html', { path: indexPath });
     mainWindow.loadFile(indexPath);
   }
 
@@ -208,7 +214,7 @@ ipcMain.handle('encrypt-string', async (event, text) => {
     // Fallback: return text as-is if encryption not available
     return text;
   } catch (error) {
-    console.error('Error encrypting string:', error);
+    log.error('Error encrypting string', error);
     return text; // Fallback to unencrypted
   }
 });
@@ -224,7 +230,7 @@ ipcMain.handle('decrypt-string', async (event, encryptedBase64) => {
     // Fallback: return as-is if decryption not available
     return encryptedBase64;
   } catch (error) {
-    console.error('Error decrypting string:', error);
+    log.error('Error decrypting string', error);
     return encryptedBase64; // Fallback
   }
 });

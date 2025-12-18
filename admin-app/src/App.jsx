@@ -3,29 +3,9 @@
  * Service Department Admin Dashboard
  */
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, Suspense, lazy } from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
 import LoginPage from './pages/LoginPage';
-import DashboardPage from './pages/DashboardPage';
-import HealthPage from './pages/HealthPage';
-import JobsPage from './pages/JobsPage';
-import CustomersPage from './pages/CustomersPage';
-import EmployeesPage from './pages/EmployeesPage';
-import SettingsPage from './pages/SettingsPage';
-import AIAgentsPage from './pages/AIAgentsPage';
-import BookkeepingPage from './pages/BookkeepingPage';
-import TaxPage from './pages/TaxPage';
-import CompliancePage from './pages/CompliancePage';
-import LegalAidPage from './pages/LegalAidPage';
-import SyncManagementPage from './pages/SyncManagementPage';
-import MaterialsPage from './pages/MaterialsPage';
-import QuotesPage from './pages/QuotesPage';
-import TimeCardsPage from './pages/TimeCardsPage';
-import EmailsPage from './pages/EmailsPage';
-import SchedulingPage from './pages/SchedulingPage';
-import InvoicesPage from './pages/InvoicesPage';
-import PaymentsPage from './pages/PaymentsPage';
-import SystemUtilitiesPage from './pages/SystemUtilitiesPage';
 import Sidebar from './components/Sidebar';
 import MasterAIChat from './components/MasterAIChat';
 import ErrorBoundary from './components/ErrorBoundary';
@@ -35,6 +15,36 @@ import { getSecureItem, setSecureItem, removeSecureItem } from './services/secur
 import './App.css';
 import './theme/glassTheme.css';
 import './theme/lightTheme.css';
+
+// Lazy load page components for code splitting
+const DashboardPage = lazy(() => import('./pages/DashboardPage'));
+const HealthPage = lazy(() => import('./pages/HealthPage'));
+const JobsPage = lazy(() => import('./pages/JobsPage'));
+const CustomersPage = lazy(() => import('./pages/CustomersPage'));
+const EmployeesPage = lazy(() => import('./pages/EmployeesPage'));
+const SettingsPage = lazy(() => import('./pages/SettingsPage'));
+const AIAgentsPage = lazy(() => import('./pages/AIAgentsPage'));
+const BookkeepingPage = lazy(() => import('./pages/BookkeepingPage'));
+const TaxPage = lazy(() => import('./pages/TaxPage'));
+const CompliancePage = lazy(() => import('./pages/CompliancePage'));
+const LegalAidPage = lazy(() => import('./pages/LegalAidPage'));
+const SyncManagementPage = lazy(() => import('./pages/SyncManagementPage'));
+const MaterialsPage = lazy(() => import('./pages/MaterialsPage'));
+const QuotesPage = lazy(() => import('./pages/QuotesPage'));
+const TimeCardsPage = lazy(() => import('./pages/TimeCardsPage'));
+const EmailsPage = lazy(() => import('./pages/EmailsPage'));
+const SchedulingPage = lazy(() => import('./pages/SchedulingPage'));
+const InvoicesPage = lazy(() => import('./pages/InvoicesPage'));
+const PaymentsPage = lazy(() => import('./pages/PaymentsPage'));
+const SystemUtilitiesPage = lazy(() => import('./pages/SystemUtilitiesPage'));
+
+// Loading component for lazy-loaded routes
+const PageLoader = () => (
+  <div className="page-loading">
+    <div className="spinner"></div>
+    <p>Loading...</p>
+  </div>
+);
 
 function App() {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
@@ -106,29 +116,31 @@ function App() {
           <Sidebar onLogout={handleLogout} />
           <div className="main-content">
             <ErrorBoundary>
-              <Routes>
-                <Route path="/" element={<DashboardPage apiKey={apiKey} />} />
-                <Route path="/health" element={<HealthPage apiKey={apiKey} />} />
-                <Route path="/jobs" element={<JobsPage apiKey={apiKey} />} />
-                <Route path="/customers" element={<CustomersPage apiKey={apiKey} />} />
-                <Route path="/employees" element={<EmployeesPage apiKey={apiKey} />} />
-                <Route path="/ai-agents" element={<AIAgentsPage apiKey={apiKey} />} />
-                <Route path="/bookkeeping" element={<BookkeepingPage apiKey={apiKey} />} />
-                <Route path="/tax" element={<TaxPage apiKey={apiKey} />} />
-                <Route path="/compliance" element={<CompliancePage apiKey={apiKey} />} />
-                <Route path="/legal" element={<LegalAidPage apiKey={apiKey} />} />
-                <Route path="/sync" element={<SyncManagementPage apiKey={apiKey} />} />
-                    <Route path="/settings" element={<SettingsPage apiKey={apiKey} />} />
-                    <Route path="/materials" element={<MaterialsPage apiKey={apiKey} />} />
-                    <Route path="/quotes" element={<QuotesPage apiKey={apiKey} />} />
-                    <Route path="/time-cards" element={<TimeCardsPage apiKey={apiKey} />} />
-                    <Route path="/emails" element={<EmailsPage apiKey={apiKey} />} />
-                    <Route path="/scheduling" element={<SchedulingPage apiKey={apiKey} />} />
-                    <Route path="/invoices" element={<InvoicesPage apiKey={apiKey} />} />
-                    <Route path="/payments" element={<PaymentsPage apiKey={apiKey} />} />
-                    <Route path="/system-utilities" element={<SystemUtilitiesPage apiKey={apiKey} />} />
-                    <Route path="*" element={<Navigate to="/" replace />} />
-              </Routes>
+              <Suspense fallback={<PageLoader />}>
+                <Routes>
+                  <Route path="/" element={<DashboardPage apiKey={apiKey} />} />
+                  <Route path="/health" element={<HealthPage apiKey={apiKey} />} />
+                  <Route path="/jobs" element={<JobsPage apiKey={apiKey} />} />
+                  <Route path="/customers" element={<CustomersPage apiKey={apiKey} />} />
+                  <Route path="/employees" element={<EmployeesPage apiKey={apiKey} />} />
+                  <Route path="/ai-agents" element={<AIAgentsPage apiKey={apiKey} />} />
+                  <Route path="/bookkeeping" element={<BookkeepingPage apiKey={apiKey} />} />
+                  <Route path="/tax" element={<TaxPage apiKey={apiKey} />} />
+                  <Route path="/compliance" element={<CompliancePage apiKey={apiKey} />} />
+                  <Route path="/legal" element={<LegalAidPage apiKey={apiKey} />} />
+                  <Route path="/sync" element={<SyncManagementPage apiKey={apiKey} />} />
+                  <Route path="/settings" element={<SettingsPage apiKey={apiKey} />} />
+                  <Route path="/materials" element={<MaterialsPage apiKey={apiKey} />} />
+                  <Route path="/quotes" element={<QuotesPage apiKey={apiKey} />} />
+                  <Route path="/time-cards" element={<TimeCardsPage apiKey={apiKey} />} />
+                  <Route path="/emails" element={<EmailsPage apiKey={apiKey} />} />
+                  <Route path="/scheduling" element={<SchedulingPage apiKey={apiKey} />} />
+                  <Route path="/invoices" element={<InvoicesPage apiKey={apiKey} />} />
+                  <Route path="/payments" element={<PaymentsPage apiKey={apiKey} />} />
+                  <Route path="/system-utilities" element={<SystemUtilitiesPage apiKey={apiKey} />} />
+                  <Route path="*" element={<Navigate to="/" replace />} />
+                </Routes>
+              </Suspense>
             </ErrorBoundary>
           </div>
         </div>

@@ -7,9 +7,14 @@ import React, { useState, useEffect } from 'react';
 import apiService from '../services/apiService';
 import { exportService } from '../services/exportService';
 import { notificationService } from '../services/notificationService';
+import { handleApiError } from '../services/errorHandler';
+import { validateRequired, validateEmail, validatePhone, validateForm } from '../utils/validation';
+import logger from '../services/logger';
 import AdvancedSearch from '../components/AdvancedSearch';
 import Modal from '../components/Modal';
 import './JobsPage.css';
+
+const log = logger.withContext('JobsPage');
 
 function JobsPage({ apiKey }) {
   const [jobs, setJobs] = useState([]);
@@ -38,7 +43,8 @@ function JobsPage({ apiKey }) {
       setCustomers(customersData || []);
       setLoading(false);
     } catch (error) {
-      console.error('Error loading data:', error);
+      log.error('Error loading data', error);
+      handleApiError(error, 'Loading jobs');
       setLoading(false);
     }
   };
@@ -54,8 +60,8 @@ function JobsPage({ apiKey }) {
       setEditingJob(fullJob);
       setShowModal(true);
     } catch (error) {
-      console.error('Error loading job:', error);
-      notificationService.showNotification('Failed to load job details', 'error');
+      log.error('Error loading job', error);
+      handleApiError(error, 'Loading job details');
     }
   };
 
@@ -65,8 +71,8 @@ function JobsPage({ apiKey }) {
       setSchedulingJob(fullJob);
       setShowScheduleModal(true);
     } catch (error) {
-      console.error('Error loading job:', error);
-      notificationService.showNotification('Failed to load job details', 'error');
+      log.error('Error loading job', error);
+      handleApiError(error, 'Loading job details');
     }
   };
 
@@ -76,11 +82,8 @@ function JobsPage({ apiKey }) {
       notificationService.showNotification(`Job status updated to ${newStatus}`, 'success');
       loadData();
     } catch (error) {
-      console.error('Error updating status:', error);
-      notificationService.showNotification(
-        `Failed to update status: ${error.response?.data?.error?.message || error.message}`,
-        'error'
-      );
+      log.error('Error updating status', error);
+      handleApiError(error, 'Updating job status');
     }
   };
 
@@ -94,11 +97,8 @@ function JobsPage({ apiKey }) {
       notificationService.showNotification('Job deleted successfully', 'success');
       loadData();
     } catch (error) {
-      console.error('Error deleting job:', error);
-      notificationService.showNotification(
-        `Failed to delete job: ${error.response?.data?.error?.message || error.message}`,
-        'error'
-      );
+      log.error('Error deleting job', error);
+      handleApiError(error, 'Deleting job');
     }
   };
 
@@ -116,11 +116,8 @@ function JobsPage({ apiKey }) {
       setEditingJob(null);
       loadData();
     } catch (error) {
-      console.error('Error saving job:', error);
-      notificationService.showNotification(
-        `Failed to save job: ${error.response?.data?.error?.message || error.message}`,
-        'error'
-      );
+      log.error('Error saving job', error);
+      handleApiError(error, 'Saving job');
     } finally {
       setSaving(false);
     }
@@ -138,11 +135,8 @@ function JobsPage({ apiKey }) {
       setSchedulingJob(null);
       loadData();
     } catch (error) {
-      console.error('Error scheduling job:', error);
-      notificationService.showNotification(
-        `Failed to schedule job: ${error.response?.data?.error?.message || error.message}`,
-        'error'
-      );
+      log.error('Error scheduling job', error);
+      handleApiError(error, 'Scheduling job');
     } finally {
       setSaving(false);
     }
@@ -363,6 +357,8 @@ function JobForm({ job, customers, onSave, onCancel, loading }) {
     notes: '',
   });
 
+  const [errors, setErrors] = useState({});
+
   useEffect(() => {
     if (job) {
       setFormData({
@@ -384,11 +380,33 @@ function JobForm({ job, customers, onSave, onCancel, loading }) {
   const handleChange = (e) => {
     const { name, value } = e.target;
     setFormData(prev => ({ ...prev, [name]: value }));
+    if (errors[name]) {
+      setErrors(prev => ({ ...prev, [name]: null }));
+    }
+  };
+
+  const validate = () => {
+    const schema = {
+      customerId: [(v) => validateRequired(v, 'Customer')],
+      jobSiteAddressLine1: [(v) => validateRequired(v, 'Job Site Address')],
+      contactEmail: [
+        (v) => !v || validateEmail(v).valid ? { valid: true } : validateEmail(v),
+      ],
+      contactPhone: [
+        (v) => !v || validatePhone(v).valid ? { valid: true } : validatePhone(v),
+      ],
+    };
+    
+    const result = validateForm(formData, schema);
+    setErrors(result.errors);
+    return result.valid;
   };
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    onSave(formData);
+    if (validate()) {
+      onSave(formData);
+    }
   };
 
   return (
@@ -402,12 +420,14 @@ function JobForm({ job, customers, onSave, onCancel, loading }) {
             onChange={handleChange}
             required
             disabled={!!job}
+            className={errors.customerId ? 'error' : ''}
           >
             <option value="">Select Customer</option>
             {customers.map(customer => (
               <option key={customer.id} value={customer.id}>{customer.name}</option>
             ))}
           </select>
+          {errors.customerId && <span className="error-message">{errors.customerId}</span>}
         </div>
       </div>
 
@@ -428,7 +448,9 @@ function JobForm({ job, customers, onSave, onCancel, loading }) {
             name="contactPhone"
             value={formData.contactPhone}
             onChange={handleChange}
+            className={errors.contactPhone ? 'error' : ''}
           />
+          {errors.contactPhone && <span className="error-message">{errors.contactPhone}</span>}
         </div>
         <div className="form-group">
           <label>Contact Email</label>
@@ -437,7 +459,9 @@ function JobForm({ job, customers, onSave, onCancel, loading }) {
             name="contactEmail"
             value={formData.contactEmail}
             onChange={handleChange}
+            className={errors.contactEmail ? 'error' : ''}
           />
+          {errors.contactEmail && <span className="error-message">{errors.contactEmail}</span>}
         </div>
       </div>
 
@@ -450,7 +474,9 @@ function JobForm({ job, customers, onSave, onCancel, loading }) {
             value={formData.jobSiteAddressLine1}
             onChange={handleChange}
             required
+            className={errors.jobSiteAddressLine1 ? 'error' : ''}
           />
+          {errors.jobSiteAddressLine1 && <span className="error-message">{errors.jobSiteAddressLine1}</span>}
         </div>
       </div>
 

@@ -7,9 +7,14 @@ import React, { useState, useEffect } from 'react';
 import apiService from '../services/apiService';
 import { exportService } from '../services/exportService';
 import { notificationService } from '../services/notificationService';
+import { handleApiError } from '../services/errorHandler';
+import { validateNumber, validateForm } from '../utils/validation';
+import logger from '../services/logger';
 import Modal from '../components/Modal';
 import AdvancedSearch from '../components/AdvancedSearch';
 import './InvoicesPage.css';
+
+const log = logger.withContext('InvoicesPage');
 
 function InvoicesPage({ apiKey }) {
   const [invoices, setInvoices] = useState([]);
@@ -40,7 +45,8 @@ function InvoicesPage({ apiKey }) {
       setJobs(jobsData || []);
       setLoading(false);
     } catch (error) {
-      console.error('Error loading data:', error);
+      log.error('Error loading data', error);
+      handleApiError(error, 'Loading invoices');
       setLoading(false);
     }
   };
@@ -56,8 +62,8 @@ function InvoicesPage({ apiKey }) {
       setEditingInvoice(fullInvoice);
       setShowModal(true);
     } catch (error) {
-      console.error('Error loading invoice:', error);
-      notificationService.showNotification('Failed to load invoice details', 'error');
+      log.error('Error loading invoice', error);
+      handleApiError(error, 'Loading invoice details');
     }
   };
 
@@ -67,8 +73,8 @@ function InvoicesPage({ apiKey }) {
       setViewingInvoice(fullInvoice);
       setShowDetailModal(true);
     } catch (error) {
-      console.error('Error loading invoice:', error);
-      notificationService.showNotification('Failed to load invoice details', 'error');
+      log.error('Error loading invoice', error);
+      handleApiError(error, 'Loading invoice details');
     }
   };
 
@@ -82,11 +88,8 @@ function InvoicesPage({ apiKey }) {
       notificationService.showNotification('Invoice approved and sent successfully', 'success');
       loadData();
     } catch (error) {
-      console.error('Error approving invoice:', error);
-      notificationService.showNotification(
-        `Failed to approve invoice: ${error.response?.data?.error?.message || error.message}`,
-        'error'
-      );
+      log.error('Error approving invoice', error);
+      handleApiError(error, 'Approving invoice');
     }
   };
 
@@ -100,11 +103,8 @@ function InvoicesPage({ apiKey }) {
       notificationService.showNotification('Invoice marked as paid', 'success');
       loadData();
     } catch (error) {
-      console.error('Error marking invoice as paid:', error);
-      notificationService.showNotification(
-        `Failed to mark invoice as paid: ${error.response?.data?.error?.message || error.message}`,
-        'error'
-      );
+      log.error('Error marking invoice as paid', error);
+      handleApiError(error, 'Marking invoice as paid');
     }
   };
 
@@ -121,11 +121,8 @@ function InvoicesPage({ apiKey }) {
       notificationService.showNotification('Invoice voided', 'info');
       loadData();
     } catch (error) {
-      console.error('Error voiding invoice:', error);
-      notificationService.showNotification(
-        `Failed to void invoice: ${error.response?.data?.error?.message || error.message}`,
-        'error'
-      );
+      log.error('Error voiding invoice', error);
+      handleApiError(error, 'Voiding invoice');
     }
   };
 
@@ -139,11 +136,8 @@ function InvoicesPage({ apiKey }) {
       notificationService.showNotification('Invoice deleted successfully', 'success');
       loadData();
     } catch (error) {
-      console.error('Error deleting invoice:', error);
-      notificationService.showNotification(
-        `Failed to delete invoice: ${error.response?.data?.error?.message || error.message}`,
-        'error'
-      );
+      log.error('Error deleting invoice', error);
+      handleApiError(error, 'Deleting invoice');
     }
   };
 
@@ -158,11 +152,8 @@ function InvoicesPage({ apiKey }) {
       setEditingInvoice(null);
       loadData();
     } catch (error) {
-      console.error('Error saving invoice:', error);
-      notificationService.showNotification(
-        `Failed to save invoice: ${error.response?.data?.error?.message || error.message}`,
-        'error'
-      );
+      log.error('Error saving invoice', error);
+      handleApiError(error, 'Saving invoice');
     } finally {
       setSaving(false);
     }
@@ -177,11 +168,8 @@ function InvoicesPage({ apiKey }) {
       setGeneratingJob(null);
       loadData();
     } catch (error) {
-      console.error('Error generating invoice:', error);
-      notificationService.showNotification(
-        `Failed to generate invoice: ${error.response?.data?.error?.message || error.message}`,
-        'error'
-      );
+      log.error('Error generating invoice', error);
+      handleApiError(error, 'Generating invoice');
     } finally {
       setSaving(false);
     }
@@ -422,6 +410,8 @@ function InvoiceForm({ invoice, onSave, onCancel, loading }) {
     notes: '',
   });
 
+  const [errors, setErrors] = useState({});
+
   useEffect(() => {
     if (invoice) {
       setFormData({
@@ -436,17 +426,46 @@ function InvoiceForm({ invoice, onSave, onCancel, loading }) {
   const handleChange = (e) => {
     const { name, value } = e.target;
     setFormData(prev => ({ ...prev, [name]: value }));
+    if (errors[name]) {
+      setErrors(prev => ({ ...prev, [name]: null }));
+    }
+  };
+
+  const validate = () => {
+    const schema = {
+      subtotal: [
+        (v) => !v || validateNumber(v, { min: 0, required: false }).valid 
+          ? { valid: true } 
+          : validateNumber(v, { min: 0, required: false }),
+      ],
+      tax: [
+        (v) => !v || validateNumber(v, { min: 0, required: false }).valid 
+          ? { valid: true } 
+          : validateNumber(v, { min: 0, required: false }),
+      ],
+      total: [
+        (v) => !v || validateNumber(v, { min: 0, required: false }).valid 
+          ? { valid: true } 
+          : validateNumber(v, { min: 0, required: false }),
+      ],
+    };
+    
+    const result = validateForm(formData, schema);
+    setErrors(result.errors);
+    return result.valid;
   };
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    const submitData = {
-      ...formData,
-      subtotal: formData.subtotal ? parseFloat(formData.subtotal) : 0,
-      tax: formData.tax ? parseFloat(formData.tax) : 0,
-      total: formData.total ? parseFloat(formData.total) : 0,
-    };
-    onSave(submitData);
+    if (validate()) {
+      const submitData = {
+        ...formData,
+        subtotal: formData.subtotal ? parseFloat(formData.subtotal) : 0,
+        tax: formData.tax ? parseFloat(formData.tax) : 0,
+        total: formData.total ? parseFloat(formData.total) : 0,
+      };
+      onSave(submitData);
+    }
   };
 
   return (
@@ -460,7 +479,9 @@ function InvoiceForm({ invoice, onSave, onCancel, loading }) {
             name="subtotal"
             value={formData.subtotal}
             onChange={handleChange}
+            className={errors.subtotal ? 'error' : ''}
           />
+          {errors.subtotal && <span className="error-message">{errors.subtotal}</span>}
         </div>
         <div className="form-group">
           <label>Tax</label>
@@ -470,7 +491,9 @@ function InvoiceForm({ invoice, onSave, onCancel, loading }) {
             name="tax"
             value={formData.tax}
             onChange={handleChange}
+            className={errors.tax ? 'error' : ''}
           />
+          {errors.tax && <span className="error-message">{errors.tax}</span>}
         </div>
         <div className="form-group">
           <label>Total</label>
@@ -480,7 +503,9 @@ function InvoiceForm({ invoice, onSave, onCancel, loading }) {
             name="total"
             value={formData.total}
             onChange={handleChange}
+            className={errors.total ? 'error' : ''}
           />
+          {errors.total && <span className="error-message">{errors.total}</span>}
         </div>
       </div>
 

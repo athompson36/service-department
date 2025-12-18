@@ -1,9 +1,23 @@
 /**
  * Error Boundary Component
- * Catches React errors and displays a fallback UI
+ * Catches React errors in child components and displays a fallback UI
+ * 
+ * @component
+ * @class
+ * @extends {React.Component}
+ * 
+ * @property {React.ReactNode} children - Child components to wrap
+ * 
+ * @example
+ * <ErrorBoundary>
+ *   <App />
+ * </ErrorBoundary>
  */
 
 import React from 'react';
+import logger from '../services/logger';
+
+const log = logger.withContext('ErrorBoundary');
 
 class ErrorBoundary extends React.Component {
   constructor(props) {
@@ -16,7 +30,7 @@ class ErrorBoundary extends React.Component {
   }
 
   componentDidCatch(error, errorInfo) {
-    console.error('Error caught by boundary:', error, errorInfo);
+    log.error('Error caught by boundary', error, errorInfo);
     this.setState({
       error,
       errorInfo,
@@ -83,6 +97,8 @@ class ErrorBoundary extends React.Component {
 }
 
 export default ErrorBoundary;
+
+
 
 
 

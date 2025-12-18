@@ -1,9 +1,25 @@
 /**
  * Customer Form Component
- * Reusable form for creating/editing customers
+ * Reusable form for creating and editing customer records
+ * 
+ * @component
+ * @param {Object} [customer] - Existing customer object to edit (if provided, form is in edit mode)
+ * @param {Function} onSave - Callback when form is submitted with valid data
+ * @param {Function} onCancel - Callback when cancel button is clicked
+ * @param {boolean} [loading=false] - Whether form is in loading state (disables submit)
+ * @returns {React.ReactElement} Customer form component
+ * 
+ * @example
+ * <CustomerForm
+ *   customer={selectedCustomer}
+ *   onSave={(data) => handleSave(data)}
+ *   onCancel={() => setShowForm(false)}
+ *   loading={saving}
+ * />
  */
 
 import React, { useState, useEffect } from 'react';
+import { validateRequired, validateEmail, validatePhone, validateForm } from '../utils/validation';
 import './CustomerForm.css';
 
 function CustomerForm({ customer, onSave, onCancel, loading = false }) {
@@ -46,15 +62,19 @@ function CustomerForm({ customer, onSave, onCancel, loading = false }) {
   };
 
   const validate = () => {
-    const newErrors = {};
-    if (!formData.name.trim()) {
-      newErrors.name = 'Name is required';
-    }
-    if (formData.primaryEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.primaryEmail)) {
-      newErrors.primaryEmail = 'Invalid email format';
-    }
-    setErrors(newErrors);
-    return Object.keys(newErrors).length === 0;
+    const schema = {
+      name: [(v) => validateRequired(v, 'Name')],
+      primaryEmail: [
+        (v) => !v || validateEmail(v).valid ? { valid: true } : validateEmail(v),
+      ],
+      phone: [
+        (v) => !v || validatePhone(v).valid ? { valid: true } : validatePhone(v),
+      ],
+    };
+    
+    const result = validateForm(formData, schema);
+    setErrors(result.errors);
+    return result.valid;
   };
 
   const handleSubmit = (e) => {
@@ -186,6 +206,8 @@ function CustomerForm({ customer, onSave, onCancel, loading = false }) {
 }
 
 export default CustomerForm;
+
+
 
 
 

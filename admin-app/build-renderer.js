@@ -48,16 +48,19 @@ function collectCSS() {
   if (cssContents.length > 0) {
     const combinedCSS = cssContents.join('\n\n');
     fs.writeFileSync(cssOutfile, combinedCSS);
-    console.log('✅ CSS files collected and bundled');
-    console.log(`   Found ${cssFiles.length} CSS files`);
-    console.log(`   Output: ${cssOutfile}`);
-    console.log(`   CSS size: ${(combinedCSS.length / 1024).toFixed(2)} KB`);
+    const jsStats = fs.statSync(outfile);
+    console.log('✅ Build completed successfully');
+    console.log(`   CSS: ${cssFiles.length} files, ${(combinedCSS.length / 1024).toFixed(2)} KB`);
+    console.log(`   JS: ${(jsStats.size / 1024).toFixed(2)} KB`);
+    console.log(`   Total: ${((combinedCSS.length + jsStats.size) / 1024).toFixed(2)} KB`);
   } else {
     console.warn('⚠️  No CSS files found');
   }
 }
 
 // Build JavaScript bundle (CSS will be handled separately)
+const isProduction = process.env.NODE_ENV === 'production' || !process.argv.includes('--dev');
+
 esbuild.build({
   entryPoints: [entryPoint],
   bundle: true,
@@ -65,17 +68,20 @@ esbuild.build({
   platform: 'browser',
   target: 'es2020',
   format: 'iife',
-  minify: true,
-  sourcemap: false,
+  minify: isProduction,
+  sourcemap: isProduction ? false : 'inline', // Source maps in dev, none in production
+  treeShaking: true, // Enable tree shaking
   loader: {
     '.js': 'jsx',
     '.jsx': 'jsx',
     '.css': 'empty', // CSS files excluded from JS bundle
   },
   define: {
-    'process.env.NODE_ENV': '"production"',
+    'process.env.NODE_ENV': isProduction ? '"production"' : '"development"',
   },
   inject: [],
+  legalComments: 'none', // Remove comments in production
+  drop: isProduction ? ['console'] : [], // Remove console in production
 }).then(() => {
   collectCSS();
   console.log('✅ Renderer bundle built successfully');

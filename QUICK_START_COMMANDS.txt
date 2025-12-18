@@ -35,3 +35,5 @@ docker-compose exec backend node -e "require('./src/lib/prisma').default.\$conne
 
 
 
+
+

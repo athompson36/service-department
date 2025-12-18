@@ -1,9 +1,20 @@
 /**
  * Dashboard Page
  * Fully editable and configurable dashboard with AI integration
+ * 
+ * @component
+ * @param {string} apiKey - API key for backend authentication
+ * @returns {React.ReactElement} Dashboard page component
+ * 
+ * Features:
+ * - Editable widget layout with drag-and-drop
+ * - AI-powered widget suggestions
+ * - Real-time data updates
+ * - Multiple chart types (line, bar, pie)
+ * - Customizable timeframes
  */
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { LineChart, Line, BarChart, Bar, PieChart, Pie, Cell, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from 'recharts';
 import EditableWidget from '../components/EditableWidget';
 import WidgetBuilder from '../components/WidgetBuilder';
@@ -11,11 +22,14 @@ import ChartWidget from '../components/ChartWidget';
 import apiService from '../services/apiService';
 import { dashboardService, widgetTypes, dataSources } from '../services/dashboardService';
 import { aiLayoutService } from '../services/aiLayoutService';
+import { handleApiError } from '../services/errorHandler';
+import logger from '../services/logger';
 import './DashboardPage.css';
 
 const COLORS = ['#007AFF', '#34C759', '#FF9500', '#FF3B30', '#AF52DE', '#FF2D55'];
 
 function DashboardPage({ apiKey }) {
+  const log = logger.withContext('DashboardPage');
   const [config, setConfig] = useState(null);
   const [widgets, setWidgets] = useState([]);
   const [editMode, setEditMode] = useState(false);
@@ -29,9 +43,14 @@ function DashboardPage({ apiKey }) {
   useEffect(() => {
     apiService.setApiKey(apiKey);
     loadDashboard();
-    const interval = setInterval(loadDashboardData, 30000);
-    return () => clearInterval(interval);
   }, [apiKey]);
+
+  useEffect(() => {
+    const interval = setInterval(() => {
+      loadDashboardData();
+    }, 30000);
+    return () => clearInterval(interval);
+  }, [loadDashboardData]);
 
   const loadDashboard = async () => {
     try {
@@ -41,13 +60,13 @@ function DashboardPage({ apiKey }) {
       setWidgets(dashboardConfig.widgets || []);
       await loadDashboardData();
     } catch (error) {
-      console.error('Error loading dashboard:', error);
+      handleApiError(error, 'Loading dashboard');
     } finally {
       setLoading(false);
     }
   };
 
-  const loadDashboardData = async () => {
+  const loadDashboardData = useCallback(async () => {
     try {
       const [healthData, metricsData, jobsData, customersData, agentsData, costSavingsData] = await Promise.all([
         apiService.getSystemHealth().catch(() => null),
@@ -67,9 +86,9 @@ function DashboardPage({ apiKey }) {
         cost_savings: costSavingsData,
       });
     } catch (error) {
-      console.error('Error loading dashboard data:', error);
+      handleApiError(error, 'Loading dashboard data');
     }
-  };
+  }, []);
 
   const getWidgetValue = (widget) => {
     const data = dataCache[widget.dataSource];
@@ -198,7 +217,7 @@ function DashboardPage({ apiKey }) {
         };
       }
     } catch (error) {
-      console.error('Error creating widget with AI:', error);
+      handleApiError(error, 'Creating widget with AI');
     }
     return null;
   };
@@ -218,7 +237,7 @@ function DashboardPage({ apiKey }) {
         alert('AI could not generate a layout suggestion. Please try again.');
       }
     } catch (error) {
-      console.error('Error getting AI layout suggestion:', error);
+      handleApiError(error, 'Getting AI layout suggestion');
       alert('Failed to get AI layout suggestion');
     } finally {
       setAiSuggesting(false);
@@ -237,7 +256,7 @@ function DashboardPage({ apiKey }) {
         alert('AI could not optimize the layout. Please try again.');
       }
     } catch (error) {
-      console.error('Error optimizing layout with AI:', error);
+      handleApiError(error, 'Optimizing layout with AI');
       alert('Failed to optimize layout');
     } finally {
       setAiSuggesting(false);
@@ -249,7 +268,7 @@ function DashboardPage({ apiKey }) {
       await dashboardService.saveConfig(newConfig);
       setConfig(newConfig);
     } catch (error) {
-      console.error('Error saving dashboard config:', error);
+      handleApiError(error, 'Saving dashboard config');
       alert('Failed to save dashboard configuration');
     }
   };
@@ -408,7 +427,7 @@ function DashboardPage({ apiKey }) {
                   }
                 }
               } catch (error) {
-                console.error('Error extracting chart data:', error);
+                log.error('Error extracting chart data', error);
               }
             }
 

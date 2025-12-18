@@ -5,7 +5,11 @@
 
 import React, { useState, useEffect } from 'react';
 import apiService from '../services/apiService';
+import { handleApiError } from '../services/errorHandler';
+import logger from '../services/logger';
 import './BookkeepingPage.css';
+
+const log = logger.withContext('BookkeepingPage');
 
 function BookkeepingPage({ apiKey }) {
   const [loading, setLoading] = useState(false);
@@ -28,7 +32,8 @@ function BookkeepingPage({ apiKey }) {
       const data = await apiService.getFinancialTrends(12);
       setTrends(data);
     } catch (error) {
-      console.error('Error loading trends:', error);
+      log.error('Error loading trends', error);
+      handleApiError(error, 'Loading financial trends');
     } finally {
       setLoading(false);
     }
@@ -40,8 +45,8 @@ function BookkeepingPage({ apiKey }) {
       const data = await apiService.generateFinancialReport(startDate, endDate, reportType);
       setReport(data);
     } catch (error) {
-      console.error('Error generating report:', error);
-      alert('Error generating report: ' + (error.response?.data?.error?.message || error.message));
+      log.error('Error generating report', error);
+      handleApiError(error, 'Generating financial report');
     } finally {
       setLoading(false);
     }
@@ -121,6 +126,8 @@ function BookkeepingPage({ apiKey }) {
 }
 
 export default BookkeepingPage;
+
+
 
 
 

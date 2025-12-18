@@ -7,9 +7,14 @@ import React, { useState, useEffect } from 'react';
 import apiService from '../services/apiService';
 import { exportService } from '../services/exportService';
 import { notificationService } from '../services/notificationService';
+import { handleApiError } from '../services/errorHandler';
+import { validateRequired, validateNumber, validateForm } from '../utils/validation';
+import logger from '../services/logger';
 import Modal from '../components/Modal';
 import AdvancedSearch from '../components/AdvancedSearch';
 import './QuotesPage.css';
+
+const log = logger.withContext('QuotesPage');
 
 function QuotesPage({ apiKey }) {
   const [quotes, setQuotes] = useState([]);
@@ -38,7 +43,8 @@ function QuotesPage({ apiKey }) {
       setJobs(jobsData || []);
       setLoading(false);
     } catch (error) {
-      console.error('Error loading data:', error);
+      log.error('Error loading data', error);
+      handleApiError(error, 'Loading quotes');
       setLoading(false);
     }
   };
@@ -54,8 +60,8 @@ function QuotesPage({ apiKey }) {
       setEditingQuote(fullQuote);
       setShowModal(true);
     } catch (error) {
-      console.error('Error loading quote:', error);
-      notificationService.showNotification('Failed to load quote details', 'error');
+      log.error('Error loading quote', error);
+      handleApiError(error, 'Loading quote details');
     }
   };
 
@@ -65,8 +71,8 @@ function QuotesPage({ apiKey }) {
       setViewingQuote(fullQuote);
       setShowDetailModal(true);
     } catch (error) {
-      console.error('Error loading quote:', error);
-      notificationService.showNotification('Failed to load quote details', 'error');
+      log.error('Error loading quote', error);
+      handleApiError(error, 'Loading quote details');
     }
   };
 
@@ -80,11 +86,8 @@ function QuotesPage({ apiKey }) {
       notificationService.showNotification('Quote approved successfully', 'success');
       loadData();
     } catch (error) {
-      console.error('Error approving quote:', error);
-      notificationService.showNotification(
-        `Failed to approve quote: ${error.response?.data?.error?.message || error.message}`,
-        'error'
-      );
+      log.error('Error approving quote', error);
+      handleApiError(error, 'Approving quote');
     }
   };
 
@@ -97,11 +100,8 @@ function QuotesPage({ apiKey }) {
       notificationService.showNotification('Quote rejected', 'info');
       loadData();
     } catch (error) {
-      console.error('Error rejecting quote:', error);
-      notificationService.showNotification(
-        `Failed to reject quote: ${error.response?.data?.error?.message || error.message}`,
-        'error'
-      );
+      log.error('Error rejecting quote', error);
+      handleApiError(error, 'Rejecting quote');
     }
   };
 
@@ -119,11 +119,8 @@ function QuotesPage({ apiKey }) {
       setEditingQuote(null);
       loadData();
     } catch (error) {
-      console.error('Error saving quote:', error);
-      notificationService.showNotification(
-        `Failed to save quote: ${error.response?.data?.error?.message || error.message}`,
-        'error'
-      );
+      log.error('Error saving quote', error);
+      handleApiError(error, 'Saving quote');
     } finally {
       setSaving(false);
     }
@@ -311,6 +308,8 @@ function QuoteForm({ quote, jobs, onSave, onCancel, loading }) {
     notes: '',
   });
 
+  const [errors, setErrors] = useState({});
+
   useEffect(() => {
     if (quote) {
       setFormData({
@@ -331,22 +330,52 @@ function QuoteForm({ quote, jobs, onSave, onCancel, loading }) {
   const handleChange = (e) => {
     const { name, value } = e.target;
     setFormData(prev => ({ ...prev, [name]: value }));
+    if (errors[name]) {
+      setErrors(prev => ({ ...prev, [name]: null }));
+    }
+  };
+
+  const validate = () => {
+    const schema = {
+      jobId: [(v) => validateRequired(v, 'Job')],
+      subtotal: [
+        (v) => !v || validateNumber(v, { min: 0, required: false }).valid 
+          ? { valid: true } 
+          : validateNumber(v, { min: 0, required: false }),
+      ],
+      tax: [
+        (v) => !v || validateNumber(v, { min: 0, required: false }).valid 
+          ? { valid: true } 
+          : validateNumber(v, { min: 0, required: false }),
+      ],
+      total: [
+        (v) => !v || validateNumber(v, { min: 0, required: false }).valid 
+          ? { valid: true } 
+          : validateNumber(v, { min: 0, required: false }),
+      ],
+    };
+    
+    const result = validateForm(formData, schema);
+    setErrors(result.errors);
+    return result.valid;
   };
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    const submitData = {
-      ...formData,
-      subtotal: formData.subtotal ? parseFloat(formData.subtotal) : 0,
-      tax: formData.tax ? parseFloat(formData.tax) : 0,
-      total: formData.total ? parseFloat(formData.total) : 0,
-      laborHours: formData.laborHours ? parseFloat(formData.laborHours) : null,
-      laborRate: formData.laborRate ? parseFloat(formData.laborRate) : null,
-      materialMarkup: formData.materialMarkup ? parseFloat(formData.materialMarkup) : null,
-      serviceFee: formData.serviceFee ? parseFloat(formData.serviceFee) : null,
-      minimumCharge: formData.minimumCharge ? parseFloat(formData.minimumCharge) : null,
-    };
-    onSave(submitData);
+    if (validate()) {
+      const submitData = {
+        ...formData,
+        subtotal: formData.subtotal ? parseFloat(formData.subtotal) : 0,
+        tax: formData.tax ? parseFloat(formData.tax) : 0,
+        total: formData.total ? parseFloat(formData.total) : 0,
+        laborHours: formData.laborHours ? parseFloat(formData.laborHours) : null,
+        laborRate: formData.laborRate ? parseFloat(formData.laborRate) : null,
+        materialMarkup: formData.materialMarkup ? parseFloat(formData.materialMarkup) : null,
+        serviceFee: formData.serviceFee ? parseFloat(formData.serviceFee) : null,
+        minimumCharge: formData.minimumCharge ? parseFloat(formData.minimumCharge) : null,
+      };
+      onSave(submitData);
+    }
   };
 
   return (
@@ -360,6 +389,7 @@ function QuoteForm({ quote, jobs, onSave, onCancel, loading }) {
             onChange={handleChange}
             required
             disabled={!!quote}
+            className={errors.jobId ? 'error' : ''}
           >
             <option value="">Select Job</option>
             {jobs.map(job => (
@@ -368,6 +398,7 @@ function QuoteForm({ quote, jobs, onSave, onCancel, loading }) {
               </option>
             ))}
           </select>
+          {errors.jobId && <span className="error-message">{errors.jobId}</span>}
         </div>
       </div>
 
@@ -380,7 +411,9 @@ function QuoteForm({ quote, jobs, onSave, onCancel, loading }) {
             name="subtotal"
             value={formData.subtotal}
             onChange={handleChange}
+            className={errors.subtotal ? 'error' : ''}
           />
+          {errors.subtotal && <span className="error-message">{errors.subtotal}</span>}
         </div>
         <div className="form-group">
           <label>Tax</label>
@@ -390,7 +423,9 @@ function QuoteForm({ quote, jobs, onSave, onCancel, loading }) {
             name="tax"
             value={formData.tax}
             onChange={handleChange}
+            className={errors.tax ? 'error' : ''}
           />
+          {errors.tax && <span className="error-message">{errors.tax}</span>}
         </div>
         <div className="form-group">
           <label>Total</label>
@@ -400,7 +435,9 @@ function QuoteForm({ quote, jobs, onSave, onCancel, loading }) {
             name="total"
             value={formData.total}
             onChange={handleChange}
+            className={errors.total ? 'error' : ''}
           />
+          {errors.total && <span className="error-message">{errors.total}</span>}
         </div>
       </div>
 
@@ -542,6 +579,8 @@ function QuoteDetail({ quote }) {
 }
 
 export default QuotesPage;
+
+
 
 
 

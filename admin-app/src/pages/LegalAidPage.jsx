@@ -5,7 +5,11 @@
 
 import React, { useState } from 'react';
 import apiService from '../services/apiService';
+import { handleApiError } from '../services/errorHandler';
+import logger from '../services/logger';
 import './LegalAidPage.css';
+
+const log = logger.withContext('LegalAidPage');
 
 function LegalAidPage({ apiKey }) {
   const [loading, setLoading] = useState(false);
@@ -25,8 +29,8 @@ function LegalAidPage({ apiKey }) {
       const data = await apiService.reviewContract(contractText);
       setContractReview(data);
     } catch (error) {
-      console.error('Error reviewing contract:', error);
-      alert('Error reviewing contract: ' + (error.response?.data?.error?.message || error.message));
+      log.error('Error reviewing contract', error);
+      handleApiError(error, 'Reviewing contract');
     } finally {
       setLoading(false);
     }
@@ -43,8 +47,8 @@ function LegalAidPage({ apiKey }) {
       const data = await apiService.answerLegalQuestion(legalQuestion);
       setLegalAnswer(data);
     } catch (error) {
-      console.error('Error answering legal question:', error);
-      alert('Error answering question: ' + (error.response?.data?.error?.message || error.message));
+      log.error('Error answering legal question', error);
+      handleApiError(error, 'Answering legal question');
     } finally {
       setLoading(false);
     }
@@ -184,6 +188,8 @@ function LegalAidPage({ apiKey }) {
 }
 
 export default LegalAidPage;
+
+
 
 
 

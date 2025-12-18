@@ -1,0 +1,63 @@
+.endpoints-table-container {
+  overflow-x: auto;
+}
+
+.endpoints-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.endpoints-table th {
+  text-align: left;
+  padding: 12px;
+  background: rgba(42, 42, 42, 0.6);
+  color: rgba(255, 255, 255, 0.9);
+  font-weight: 600;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.endpoints-table td {
+  padding: 12px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+  color: rgba(255, 255, 255, 0.8);
+}
+
+.endpoints-table tr:hover {
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.endpoint-path {
+  display: flex;
+  align-items: center;
+}
+
+.method-badge {
+  padding: 2px 6px;
+  border-radius: 4px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: #fff;
+  min-width: 40px;
+  text-align: center;
+}
+
+.endpoint-path code {
+  font-family: 'SF Mono', monospace;
+  font-size: 0.9rem;
+}
+
+.endpoint-status {
+  font-weight: 500;
+}
+
+.status-badge {
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.endpoint-metric {
+  text-align: right;
+  font-family: 'SF Mono', monospace;
+  font-size: 0.9rem;
+}
+

@@ -5,7 +5,11 @@
 
 import React, { useState, useEffect } from 'react';
 import apiService from '../services/apiService';
+import { handleApiError } from '../services/errorHandler';
+import logger from '../services/logger';
 import './SyncManagementPage.css';
+
+const log = logger.withContext('SyncManagementPage');
 
 function SyncManagementPage({ apiKey }) {
   const [loading, setLoading] = useState(false);
@@ -39,7 +43,8 @@ function SyncManagementPage({ apiKey }) {
       const qbStatus = await apiService.getQuickBooksStatus();
       setQuickbooksStatus(qbStatus);
     } catch (error) {
-      console.error('Error loading QuickBooks status:', error);
+      log.error('Error loading QuickBooks status', error);
+      handleApiError(error, 'Loading QuickBooks status');
     }
   };
 
@@ -48,7 +53,8 @@ function SyncManagementPage({ apiKey }) {
       const accounts = await apiService.getBankAccounts();
       setBankAccounts(accounts);
     } catch (error) {
-      console.error('Error loading bank accounts:', error);
+      log.error('Error loading bank accounts', error);
+      handleApiError(error, 'Loading bank accounts');
     }
   };
 
@@ -59,7 +65,8 @@ function SyncManagementPage({ apiKey }) {
       const pending = await apiService.getPendingReconciliation();
       setPendingItems(pending);
     } catch (error) {
-      console.error('Error loading reconciliation:', error);
+      log.error('Error loading reconciliation', error);
+      handleApiError(error, 'Loading reconciliation');
     }
   };
 
@@ -70,8 +77,8 @@ function SyncManagementPage({ apiKey }) {
       alert('QuickBooks configured successfully!');
       await loadStatus();
     } catch (error) {
-      console.error('Error configuring QuickBooks:', error);
-      alert('Error configuring QuickBooks: ' + (error.response?.data?.error?.message || error.message));
+      log.error('Error configuring QuickBooks', error);
+      handleApiError(error, 'Configuring QuickBooks');
     } finally {
       setLoading(false);
     }
@@ -84,8 +91,8 @@ function SyncManagementPage({ apiKey }) {
       alert(`Synced: ${result.imported} imported, ${result.updated} updated`);
       await loadBankAccounts();
     } catch (error) {
-      console.error('Error syncing bank account:', error);
-      alert('Error syncing account: ' + (error.response?.data?.error?.message || error.message));
+      log.error('Error syncing bank account', error);
+      handleApiError(error, 'Syncing bank account');
     } finally {
       setLoading(false);
     }
@@ -102,8 +109,8 @@ function SyncManagementPage({ apiKey }) {
       alert('Exported to QuickBooks successfully!');
       await loadReconciliation();
     } catch (error) {
-      console.error('Error exporting to QuickBooks:', error);
-      alert('Error exporting: ' + (error.response?.data?.error?.message || error.message));
+      log.error('Error exporting to QuickBooks', error);
+      handleApiError(error, 'Exporting to QuickBooks');
     } finally {
       setLoading(false);
     }
@@ -126,8 +133,8 @@ function SyncManagementPage({ apiKey }) {
       alert(`Batch export completed: ${result.invoices.success.length} invoices, ${result.supplierInvoices.success.length} supplier invoices`);
       await loadReconciliation();
     } catch (error) {
-      console.error('Error batch exporting:', error);
-      alert('Error batch exporting: ' + (error.response?.data?.error?.message || error.message));
+      log.error('Error batch exporting', error);
+      handleApiError(error, 'Batch exporting to QuickBooks');
     } finally {
       setLoading(false);
     }
@@ -333,6 +340,8 @@ function SyncManagementPage({ apiKey }) {
 }
 
 export default SyncManagementPage;
+
+
 
 
 

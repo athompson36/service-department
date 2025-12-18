@@ -5,7 +5,6 @@
 
 import React, { useState, useEffect } from 'react';
 import apiService from '../services/apiService';
-import { apiClient } from '../services/apiService';
 import { exportService } from '../services/exportService';
 import { notificationService } from '../services/notificationService';
 import { handleApiError } from '../services/errorHandler';
@@ -74,11 +73,8 @@ function MaterialsPage({ apiKey }) {
       notificationService.showNotification('Part deleted successfully', 'success');
       loadParts();
     } catch (error) {
-      console.error('Error deleting part:', error);
-      notificationService.showNotification(
-        `Failed to delete part: ${error.response?.data?.error?.message || error.message}`,
-        'error'
-      );
+      log.error('Error deleting part', error);
+      handleApiError(error, 'Deleting part');
     }
   };
 
@@ -96,11 +92,8 @@ function MaterialsPage({ apiKey }) {
       setEditingPart(null);
       loadParts();
     } catch (error) {
-      console.error('Error saving part:', error);
-      notificationService.showNotification(
-        `Failed to save part: ${error.response?.data?.error?.message || error.message}`,
-        'error'
-      );
+      log.error('Error saving part', error);
+      handleApiError(error, 'Saving part');
     } finally {
       setSaving(false);
     }
@@ -158,13 +151,12 @@ function MaterialsPage({ apiKey }) {
     setImporting(true);
     try {
       const file = pendingFile;
-      console.log('[MaterialsPage] Starting file import:', file.name);
+      log.debug('Starting file import:', file.name);
       const formData = new FormData();
       formData.append('file', file);
 
-      const apiBaseUrl = apiClient.defaults.baseURL || 'http://192.168.4.100:4000/api/v1';
-      console.log('[MaterialsPage] Uploading to:', `${apiBaseUrl}/parts/import/csv`);
-      console.log('[MaterialsPage] API Key:', apiKey ? `${apiKey.substring(0, 10)}...` : 'MISSING');
+      const apiBaseUrl = apiService.getApiBaseUrl() || apiClient.defaults.baseURL;
+      log.debug('Uploading to:', `${apiBaseUrl}/parts/import/csv`);
       
       const response = await fetch(`${apiBaseUrl}/parts/import/csv`, {
         method: 'POST',
@@ -174,9 +166,8 @@ function MaterialsPage({ apiKey }) {
         body: formData,
       });
 
-      console.log('[MaterialsPage] Import response status:', response.status);
+      log.debug('Import response status:', response.status);
       const result = await response.json();
-      console.log('[MaterialsPage] Import result:', result);
       
       if (!response.ok) {
         throw new Error(result.error?.message || 'Import failed');
@@ -215,19 +206,15 @@ function MaterialsPage({ apiKey }) {
       setShowImportModal(false);
       
       // Reload parts immediately and again after a short delay to ensure database is updated
-      console.log('[MaterialsPage] Reloading parts after import...');
+      log.debug('Reloading parts after import...');
       loadParts();
       setTimeout(() => {
-        console.log('[MaterialsPage] Refreshing parts again to ensure all data is loaded...');
+        log.debug('Refreshing parts again to ensure all data is loaded...');
         loadParts();
       }, 1000);
     } catch (error) {
-      console.error('Error importing file:', error);
-      console.error('Error details:', error.response || error);
-      notificationService.showNotification(
-        `Failed to import file: ${error.message}`,
-        'error'
-      );
+      log.error('Error importing file', error);
+      handleApiError(error, 'Importing file');
     } finally {
       setImporting(false);
       event.target.value = ''; // Reset input
@@ -249,14 +236,14 @@ function MaterialsPage({ apiKey }) {
         try {
           apiBaseUrl = await window.electronAPI.getApiBaseUrl();
         } catch (e) {
-          console.warn('Could not get API URL from Electron:', e);
+          log.warn('Could not get API URL from Electron', e);
         }
       }
       if (!apiBaseUrl) {
-        apiBaseUrl = 'http://192.168.4.100:4000/api/v1';
+        apiBaseUrl = apiService.getApiBaseUrl();
       }
       
-      console.log('[MaterialsPage] Importing image to:', `${apiBaseUrl}/parts/import/image`);
+      log.debug('Importing image to:', `${apiBaseUrl}/parts/import/image`);
       const response = await fetch(`${apiBaseUrl}/parts/import/image`, {
         method: 'POST',
         headers: {
@@ -279,11 +266,8 @@ function MaterialsPage({ apiKey }) {
       loadParts();
       setShowImportModal(false);
     } catch (error) {
-      console.error('Error analyzing image:', error);
-      notificationService.showNotification(
-        `Failed to analyze image: ${error.message}`,
-        'error'
-      );
+      log.error('Error analyzing image', error);
+      handleApiError(error, 'Analyzing image');
     } finally {
       setImporting(false);
       event.target.value = ''; // Reset input

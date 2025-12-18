@@ -1,16 +1,31 @@
 /**
  * Customers Page
- * View and manage all customers
+ * View and manage all customer records with CRUD operations
+ * 
+ * @component
+ * @param {string} apiKey - API key for backend authentication
+ * @returns {React.ReactElement} Customers page component
+ * 
+ * Features:
+ * - List all customers with search and filtering
+ * - Create new customers
+ * - Edit existing customers
+ * - Delete customers
+ * - Export customer data (CSV/JSON)
  */
 
 import React, { useState, useEffect } from 'react';
 import apiService from '../services/apiService';
 import { exportService } from '../services/exportService';
 import { notificationService } from '../services/notificationService';
+import { handleApiError } from '../services/errorHandler';
+import logger from '../services/logger';
 import AdvancedSearch from '../components/AdvancedSearch';
 import Modal from '../components/Modal';
 import CustomerForm from '../components/CustomerForm';
 import './CustomersPage.css';
+
+const log = logger.withContext('CustomersPage');
 
 function CustomersPage({ apiKey }) {
   const [customers, setCustomers] = useState([]);
@@ -32,7 +47,8 @@ function CustomersPage({ apiKey }) {
       setCustomers(data || []);
       setLoading(false);
     } catch (error) {
-      console.error('Error loading customers:', error);
+      log.error('Error loading customers', error);
+      handleApiError(error, 'Loading customers');
       setLoading(false);
     }
   };
@@ -71,11 +87,8 @@ function CustomersPage({ apiKey }) {
       notificationService.showNotification('Customer deleted successfully', 'success');
       loadCustomers();
     } catch (error) {
-      console.error('Error deleting customer:', error);
-      notificationService.showNotification(
-        `Failed to delete customer: ${error.response?.data?.error?.message || error.message}`,
-        'error'
-      );
+      log.error('Error deleting customer', error);
+      handleApiError(error, 'Deleting customer');
     }
   };
 
@@ -93,11 +106,8 @@ function CustomersPage({ apiKey }) {
       setEditingCustomer(null);
       loadCustomers();
     } catch (error) {
-      console.error('Error saving customer:', error);
-      notificationService.showNotification(
-        `Failed to save customer: ${error.response?.data?.error?.message || error.message}`,
-        'error'
-      );
+      log.error('Error saving customer', error);
+      handleApiError(error, 'Saving customer');
     } finally {
       setSaving(false);
     }

@@ -132,3 +132,5 @@ npm install @react-native-clipboard/clipboard
 
 
 
+
+

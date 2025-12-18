@@ -1,0 +1,58 @@
+.processes-table-container {
+  overflow-x: auto;
+}
+
+.processes-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.processes-table th {
+  text-align: left;
+  padding: 12px;
+  background: rgba(42, 42, 42, 0.6);
+  color: rgba(255, 255, 255, 0.9);
+  font-weight: 600;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.processes-table td {
+  padding: 12px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+  color: rgba(255, 255, 255, 0.8);
+}
+
+.processes-table tr:hover {
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.process-type {
+  font-weight: 500;
+}
+
+.process-name {
+  font-family: 'SF Mono', monospace;
+  font-size: 0.9rem;
+}
+
+.process-status {
+  font-weight: 500;
+}
+
+.status-badge {
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.process-details {
+  font-size: 0.85rem;
+  color: rgba(255, 255, 255, 0.7);
+}
+
+.process-details code {
+  font-family: 'SF Mono', monospace;
+  background: rgba(0, 0, 0, 0.3);
+  padding: 2px 6px;
+  border-radius: 4px;
+}
+

@@ -5,7 +5,10 @@
 
 import React, { useState, useRef, useEffect } from 'react';
 import apiService from '../services/apiService';
+import logger from '../services/logger';
 import './MasterAIChat.css';
+
+const log = logger.withContext('MasterAIChat');
 
 function MasterAIChat({ apiKey }) {
   const [visible, setVisible] = useState(false);
@@ -78,7 +81,7 @@ function MasterAIChat({ apiKey }) {
         setChatPosition(pos);
       }
     } catch (error) {
-      console.error('Error loading positions:', error);
+      log.error('Error loading positions', error);
     }
   };
 
@@ -86,7 +89,7 @@ function MasterAIChat({ apiKey }) {
     try {
       localStorage.setItem('master_ai_button_position', JSON.stringify(buttonPosition));
     } catch (error) {
-      console.error('Error saving button position:', error);
+      log.error('Error saving button position', error);
     }
   };
 
@@ -94,7 +97,7 @@ function MasterAIChat({ apiKey }) {
     try {
       localStorage.setItem('master_ai_chat_position', JSON.stringify(chatPosition));
     } catch (error) {
-      console.error('Error saving chat position:', error);
+      log.error('Error saving chat position', error);
     }
   };
 
@@ -245,7 +248,7 @@ function MasterAIChat({ apiKey }) {
                 },
                 // onError
                 (error) => {
-                  console.error('Error executing agent command:', error);
+                  log.error('Error executing agent command', error);
                   setMessages(prev => prev.map(msg => 
                     msg.id === commandMessageId 
                       ? { ...msg, content: `[${command.agentId}]: Error - ${error.message || 'Failed to execute'}` }
@@ -258,7 +261,7 @@ function MasterAIChat({ apiKey }) {
         },
         // onError
         (error) => {
-          console.error('Error sending message:', error);
+          log.error('Error sending message', error);
           setMessages(prev => prev.map(msg => 
             msg.id === assistantMessageId 
               ? { ...msg, content: `Sorry, I encountered an error: ${error.message || 'Unknown error'}` }
@@ -267,7 +270,7 @@ function MasterAIChat({ apiKey }) {
         }
       );
     } catch (error) {
-      console.error('Error sending message:', error);
+      log.error('Error sending message', error);
       const errorMessage = {
         id: (Date.now() + 1).toString(),
         role: 'assistant',

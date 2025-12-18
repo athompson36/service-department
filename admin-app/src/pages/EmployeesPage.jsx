@@ -7,9 +7,14 @@ import React, { useState, useEffect } from 'react';
 import apiService from '../services/apiService';
 import { exportService } from '../services/exportService';
 import { notificationService } from '../services/notificationService';
+import { handleApiError } from '../services/errorHandler';
+import { validateRequired, validateEmail, validatePhone, validateNumber, validateForm } from '../utils/validation';
+import logger from '../services/logger';
 import AdvancedSearch from '../components/AdvancedSearch';
 import Modal from '../components/Modal';
 import './EmployeesPage.css';
+
+const log = logger.withContext('EmployeesPage');
 
 function EmployeesPage({ apiKey }) {
   const [employees, setEmployees] = useState([]);
@@ -33,7 +38,8 @@ function EmployeesPage({ apiKey }) {
       setEmployees(data || []);
       setLoading(false);
     } catch (error) {
-      console.error('Error loading employees:', error);
+      log.error('Error loading employees', error);
+      handleApiError(error, 'Loading employees');
       setLoading(false);
     }
   };
@@ -64,8 +70,8 @@ function EmployeesPage({ apiKey }) {
       setEditingEmployee(fullEmployee);
       setShowModal(true);
     } catch (error) {
-      console.error('Error loading employee:', error);
-      notificationService.showNotification('Failed to load employee details', 'error');
+      log.error('Error loading employee', error);
+      handleApiError(error, 'Loading employee details');
     }
   };
 
@@ -79,11 +85,8 @@ function EmployeesPage({ apiKey }) {
       notificationService.showNotification('Employee deleted successfully', 'success');
       loadEmployees();
     } catch (error) {
-      console.error('Error deleting employee:', error);
-      notificationService.showNotification(
-        `Failed to delete employee: ${error.response?.data?.error?.message || error.message}`,
-        'error'
-      );
+      log.error('Error deleting employee', error);
+      handleApiError(error, 'Deleting employee');
     }
   };
 
@@ -117,11 +120,8 @@ function EmployeesPage({ apiKey }) {
       }
       loadEmployees();
     } catch (error) {
-      console.error('Error saving employee:', error);
-      notificationService.showNotification(
-        `Failed to save employee: ${error.response?.data?.error?.message || error.message}`,
-        'error'
-      );
+      log.error('Error saving employee', error);
+      handleApiError(error, 'Saving employee');
     } finally {
       setSaving(false);
     }
@@ -304,6 +304,8 @@ function EmployeeForm({ employee, onSave, onCancel, loading }) {
     hourlyRate: '',
   });
 
+  const [errors, setErrors] = useState({});
+
   useEffect(() => {
     if (employee) {
       setFormData({
@@ -319,15 +321,39 @@ function EmployeeForm({ employee, onSave, onCancel, loading }) {
   const handleChange = (e) => {
     const { name, value } = e.target;
     setFormData(prev => ({ ...prev, [name]: value }));
+    if (errors[name]) {
+      setErrors(prev => ({ ...prev, [name]: null }));
+    }
+  };
+
+  const validate = () => {
+    const schema = {
+      name: [(v) => validateRequired(v, 'Name')],
+      email: [(v) => validateRequired(v, 'Email'), (v) => validateEmail(v)],
+      phone: [
+        (v) => !v || validatePhone(v).valid ? { valid: true } : validatePhone(v),
+      ],
+      hourlyRate: [
+        (v) => !v || validateNumber(v, { min: 0, required: false }).valid 
+          ? { valid: true } 
+          : validateNumber(v, { min: 0, required: false }),
+      ],
+    };
+    
+    const result = validateForm(formData, schema);
+    setErrors(result.errors);
+    return result.valid;
   };
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    const submitData = {
-      ...formData,
-      hourlyRate: formData.hourlyRate ? parseFloat(formData.hourlyRate) : null,
-    };
-    onSave(submitData);
+    if (validate()) {
+      const submitData = {
+        ...formData,
+        hourlyRate: formData.hourlyRate ? parseFloat(formData.hourlyRate) : null,
+      };
+      onSave(submitData);
+    }
   };
 
   return (
@@ -354,7 +380,9 @@ function EmployeeForm({ employee, onSave, onCancel, loading }) {
             value={formData.email}
             onChange={handleChange}
             required
+            className={errors.email ? 'error' : ''}
           />
+          {errors.email && <span className="error-message">{errors.email}</span>}
         </div>
         <div className="form-group">
           <label>Phone</label>
@@ -363,7 +391,9 @@ function EmployeeForm({ employee, onSave, onCancel, loading }) {
             name="phone"
             value={formData.phone}
             onChange={handleChange}
+            className={errors.phone ? 'error' : ''}
           />
+          {errors.phone && <span className="error-message">{errors.phone}</span>}
         </div>
       </div>
 
@@ -385,7 +415,10 @@ function EmployeeForm({ employee, onSave, onCancel, loading }) {
             name="hourlyRate"
             value={formData.hourlyRate}
             onChange={handleChange}
+            min="0"
+            className={errors.hourlyRate ? 'error' : ''}
           />
+          {errors.hourlyRate && <span className="error-message">{errors.hourlyRate}</span>}
         </div>
       </div>
 

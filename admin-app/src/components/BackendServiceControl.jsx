@@ -3,15 +3,28 @@
  * Shows backend service status and provides control actions
  */
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import apiService from '../services/apiService';
 import { notificationService } from '../services/notificationService';
+import logger from '../services/logger';
 import './BackendServiceControl.css';
+
+const log = logger.withContext('BackendServiceControl');
 
 function BackendServiceControl({ apiKey }) {
   const [status, setStatus] = useState(null);
   const [loading, setLoading] = useState(false);
   const [actionLoading, setActionLoading] = useState(null);
+
+  const loadStatus = useCallback(async () => {
+    try {
+      const data = await apiService.getBackendServiceStatus();
+      setStatus(data);
+    } catch (error) {
+      log.error('Error loading backend status', error);
+      setStatus({ status: 'unknown', running: false, error: error.message });
+    }
+  }, []);
 
   useEffect(() => {
     if (apiKey) {
@@ -20,17 +33,7 @@ function BackendServiceControl({ apiKey }) {
       const interval = setInterval(loadStatus, 10000); // Refresh every 10 seconds
       return () => clearInterval(interval);
     }
-  }, [apiKey]);
-
-  const loadStatus = async () => {
-    try {
-      const data = await apiService.getBackendServiceStatus();
-      setStatus(data);
-    } catch (error) {
-      console.error('Error loading backend status:', error);
-      setStatus({ status: 'unknown', running: false, error: error.message });
-    }
-  };
+  }, [apiKey, loadStatus]);
 
   const handleAction = async (action) => {
     if (!window.confirm(`Are you sure you want to ${action} the backend service?`)) {
@@ -63,7 +66,7 @@ function BackendServiceControl({ apiKey }) {
         setActionLoading(null);
       }, 3000);
     } catch (error) {
-      console.error(`Error ${action}ing backend:`, error);
+      log.error(`Error ${action}ing backend`, error);
       notificationService.showNotification(
         `Failed to ${action} backend: ${error.response?.data?.error?.message || error.message}`,
         'error'
@@ -160,6 +163,8 @@ function BackendServiceControl({ apiKey }) {
 }
 
 export default BackendServiceControl;
+
+
 
 
 

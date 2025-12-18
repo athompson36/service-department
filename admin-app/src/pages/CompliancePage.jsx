@@ -5,7 +5,11 @@
 
 import React, { useState, useEffect } from 'react';
 import apiService from '../services/apiService';
+import { handleApiError } from '../services/errorHandler';
+import logger from '../services/logger';
 import './CompliancePage.css';
+
+const log = logger.withContext('CompliancePage');
 
 function CompliancePage({ apiKey }) {
   const [loading, setLoading] = useState(false);
@@ -28,7 +32,8 @@ function CompliancePage({ apiKey }) {
       const data = await apiService.getComplianceStatus();
       setComplianceStatus(data);
     } catch (error) {
-      console.error('Error loading compliance status:', error);
+      log.error('Error loading compliance status', error);
+      handleApiError(error, 'Loading compliance status');
     } finally {
       setLoading(false);
     }
@@ -39,7 +44,8 @@ function CompliancePage({ apiKey }) {
       const data = await apiService.getMissingComplianceRequirements('electrical contractor', 'CA');
       setMissingRequirements(data.missingRequirements || []);
     } catch (error) {
-      console.error('Error loading missing requirements:', error);
+      log.error('Error loading missing requirements', error);
+      handleApiError(error, 'Loading missing requirements');
     }
   };
 
@@ -54,8 +60,8 @@ function CompliancePage({ apiKey }) {
       const data = await apiService.scanComplianceDocument(documentText);
       setScanResult(data);
     } catch (error) {
-      console.error('Error scanning document:', error);
-      alert('Error scanning document: ' + (error.response?.data?.error?.message || error.message));
+      log.error('Error scanning document', error);
+      handleApiError(error, 'Scanning compliance document');
     } finally {
       setLoading(false);
     }
@@ -184,6 +190,8 @@ function CompliancePage({ apiKey }) {
 }
 
 export default CompliancePage;
+
+
 
 
 

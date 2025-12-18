@@ -2,10 +2,24 @@
  * Secure Storage Service
  * Uses Electron's safeStorage API for encrypted storage
  * Falls back to localStorage if safeStorage is not available
+ * 
+ * @module services/secureStorage
+ * @description Provides secure storage using Electron's safeStorage API when available.
+ * Automatically encrypts sensitive data like API keys. Falls back to localStorage
+ * if encryption is not available.
+ * 
+ * @example
+ * import { setSecureItem, getSecureItem } from './services/secureStorage';
+ * 
+ * await setSecureItem('api_key', 'secret-key');
+ * const key = await getSecureItem('api_key');
  */
 
 /**
  * Store data securely
+ * @param {string} key - Storage key
+ * @param {string} value - Value to store (will be encrypted if safeStorage is available)
+ * @returns {Promise<boolean>} True if stored successfully
  */
 export async function setSecureItem(key, value) {
   try {
@@ -20,7 +34,6 @@ export async function setSecureItem(key, value) {
     localStorage.setItem(key, value);
     return true;
   } catch (error) {
-    console.error('Error storing secure item:', error);
     // Fallback to regular localStorage
     localStorage.setItem(key, value);
     return false;
@@ -29,6 +42,8 @@ export async function setSecureItem(key, value) {
 
 /**
  * Retrieve data securely
+ * @param {string} key - Storage key
+ * @returns {Promise<string|null>} Decrypted value or null if not found
  */
 export async function getSecureItem(key) {
   try {
@@ -48,13 +63,13 @@ export async function getSecureItem(key) {
     
     return value;
   } catch (error) {
-    console.error('Error retrieving secure item:', error);
     return localStorage.getItem(key);
   }
 }
 
 /**
  * Remove secure item
+ * @param {string} key - Storage key to remove
  */
 export function removeSecureItem(key) {
   localStorage.removeItem(key);
@@ -62,6 +77,7 @@ export function removeSecureItem(key) {
 
 /**
  * Check if secure storage is available
+ * @returns {boolean} True if Electron safeStorage is available
  */
 export function isSecureStorageAvailable() {
   return !!window.electronAPI?.encryptString;

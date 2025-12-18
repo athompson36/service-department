@@ -5,7 +5,11 @@
 
 import React, { useState } from 'react';
 import apiService from '../services/apiService';
+import { handleApiError } from '../services/errorHandler';
+import logger from '../services/logger';
 import './TaxPage.css';
+
+const log = logger.withContext('TaxPage');
 
 function TaxPage({ apiKey }) {
   const [loading, setLoading] = useState(false);
@@ -19,8 +23,8 @@ function TaxPage({ apiKey }) {
       const data = await apiService.generateTaxSummary(startDate, endDate);
       setTaxSummary(data);
     } catch (error) {
-      console.error('Error generating tax summary:', error);
-      alert('Error generating tax summary: ' + (error.response?.data?.error?.message || error.message));
+      log.error('Error generating tax summary', error);
+      handleApiError(error, 'Generating tax summary');
     } finally {
       setLoading(false);
     }
@@ -32,10 +36,10 @@ function TaxPage({ apiKey }) {
       const year = new Date().getFullYear();
       const data = await apiService.prepareTaxDocument(documentType, year);
       alert(`${documentType} prepared successfully!`);
-      console.log('Tax Document:', data);
+      log.debug('Tax Document prepared', data);
     } catch (error) {
-      console.error('Error preparing tax document:', error);
-      alert('Error preparing tax document: ' + (error.response?.data?.error?.message || error.message));
+      log.error('Error preparing tax document', error);
+      handleApiError(error, 'Preparing tax document');
     } finally {
       setLoading(false);
     }
@@ -139,6 +143,8 @@ function TaxPage({ apiKey }) {
 }
 
 export default TaxPage;
+
+
 
 
 

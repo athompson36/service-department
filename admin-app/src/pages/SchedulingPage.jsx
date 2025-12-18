@@ -7,9 +7,14 @@ import React, { useState, useEffect } from 'react';
 import apiService from '../services/apiService';
 import { exportService } from '../services/exportService';
 import { notificationService } from '../services/notificationService';
+import { handleApiError } from '../services/errorHandler';
+import { validateRequired, validateNumber, validateDate, validateForm } from '../utils/validation';
+import logger from '../services/logger';
 import Modal from '../components/Modal';
 import AdvancedSearch from '../components/AdvancedSearch';
 import './SchedulingPage.css';
+
+const log = logger.withContext('SchedulingPage');
 
 function SchedulingPage({ apiKey }) {
   const [scheduleItems, setScheduleItems] = useState([]);
@@ -39,7 +44,8 @@ function SchedulingPage({ apiKey }) {
       setJobs(jobsData || []);
       setLoading(false);
     } catch (error) {
-      console.error('Error loading data:', error);
+      log.error('Error loading data', error);
+      handleApiError(error, 'Loading schedule');
       setLoading(false);
     }
   };
@@ -64,11 +70,8 @@ function SchedulingPage({ apiKey }) {
       notificationService.showNotification('Schedule item deleted successfully', 'success');
       loadData();
     } catch (error) {
-      console.error('Error deleting schedule item:', error);
-      notificationService.showNotification(
-        `Failed to delete schedule item: ${error.response?.data?.error?.message || error.message}`,
-        'error'
-      );
+      log.error('Error deleting schedule item', error);
+      handleApiError(error, 'Deleting schedule item');
     }
   };
 
@@ -86,11 +89,8 @@ function SchedulingPage({ apiKey }) {
       setEditingItem(null);
       loadData();
     } catch (error) {
-      console.error('Error saving schedule item:', error);
-      notificationService.showNotification(
-        `Failed to save schedule item: ${error.response?.data?.error?.message || error.message}`,
-        'error'
-      );
+      log.error('Error saving schedule item', error);
+      handleApiError(error, 'Saving schedule item');
     } finally {
       setSaving(false);
     }
@@ -243,6 +243,8 @@ function ScheduleForm({ item, jobs, onSave, onCancel, loading }) {
     duration: '60',
   });
 
+  const [errors, setErrors] = useState({});
+
   useEffect(() => {
     if (item) {
       const scheduledDate = item.scheduledFor ? new Date(item.scheduledFor) : null;
@@ -257,15 +259,42 @@ function ScheduleForm({ item, jobs, onSave, onCancel, loading }) {
   const handleChange = (e) => {
     const { name, value } = e.target;
     setFormData(prev => ({ ...prev, [name]: value }));
+    if (errors[name]) {
+      setErrors(prev => ({ ...prev, [name]: null }));
+    }
+  };
+
+  const validate = () => {
+    const schema = {
+      jobId: [(v) => validateRequired(v, 'Job')],
+      scheduledFor: [
+        (v) => validateRequired(v, 'Scheduled Date'),
+        (v) => validateDate(v, { required: true }).valid 
+          ? { valid: true } 
+          : validateDate(v, { required: true }),
+      ],
+      duration: [
+        (v) => validateRequired(v, 'Duration'),
+        (v) => validateNumber(v, { min: 15, required: true }).valid 
+          ? { valid: true } 
+          : validateNumber(v, { min: 15, required: true }),
+      ],
+    };
+    
+    const result = validateForm(formData, schema);
+    setErrors(result.errors);
+    return result.valid;
   };
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    onSave({
-      jobId: formData.jobId,
-      scheduledFor: new Date(formData.scheduledFor),
-      duration: parseInt(formData.duration),
-    });
+    if (validate()) {
+      onSave({
+        jobId: formData.jobId,
+        scheduledFor: new Date(formData.scheduledFor),
+        duration: parseInt(formData.duration),
+      });
+    }
   };
 
   return (
@@ -279,6 +308,7 @@ function ScheduleForm({ item, jobs, onSave, onCancel, loading }) {
             onChange={handleChange}
             required
             disabled={!!item}
+            className={errors.jobId ? 'error' : ''}
           >
             <option value="">Select Job</option>
             {jobs.map(job => (
@@ -287,6 +317,7 @@ function ScheduleForm({ item, jobs, onSave, onCancel, loading }) {
               </option>
             ))}
           </select>
+          {errors.jobId && <span className="error-message">{errors.jobId}</span>}
         </div>
       </div>
 
@@ -299,7 +330,9 @@ function ScheduleForm({ item, jobs, onSave, onCancel, loading }) {
             value={formData.scheduledFor}
             onChange={handleChange}
             required
+            className={errors.scheduledFor ? 'error' : ''}
           />
+          {errors.scheduledFor && <span className="error-message">{errors.scheduledFor}</span>}
         </div>
         <div className="form-group">
           <label>Duration (minutes) *</label>
@@ -311,7 +344,9 @@ function ScheduleForm({ item, jobs, onSave, onCancel, loading }) {
             min="15"
             step="15"
             required
+            className={errors.duration ? 'error' : ''}
           />
+          {errors.duration && <span className="error-message">{errors.duration}</span>}
         </div>
       </div>
 
@@ -328,6 +363,8 @@ function ScheduleForm({ item, jobs, onSave, onCancel, loading }) {
 }
 
 export default SchedulingPage;
+
+
 
 
 

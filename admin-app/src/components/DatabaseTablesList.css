@@ -1,0 +1,136 @@
+.database-tables {
+  transition: all 0.3s ease;
+}
+
+.database-tables.collapsed {
+  max-height: 80px;
+  overflow: hidden;
+}
+
+.database-tables.expanded {
+  max-height: none;
+}
+
+.database-tables-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 15px 20px;
+  background: rgba(42, 42, 42, 0.6);
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  margin-bottom: 15px;
+  transition: all 0.2s ease;
+}
+
+.database-tables-header:hover {
+  background: rgba(42, 42, 42, 0.8);
+  border-color: rgba(255, 255, 255, 0.2);
+}
+
+.database-tables-header h3 {
+  font-size: 1.3rem;
+  margin: 0;
+  color: #fff;
+}
+
+.tables-summary {
+  display: flex;
+  gap: 20px;
+  align-items: center;
+}
+
+.summary-item {
+  font-size: 0.9rem;
+  color: rgba(255, 255, 255, 0.7);
+}
+
+.expand-toggle {
+  background: transparent;
+  border: none;
+  color: #fff;
+  font-size: 1.2rem;
+  cursor: pointer;
+  padding: 5px 10px;
+}
+
+.tables-table-container {
+  overflow-x: auto;
+}
+
+.tables-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.tables-table th {
+  text-align: left;
+  padding: 12px;
+  background: rgba(42, 42, 42, 0.6);
+  color: rgba(255, 255, 255, 0.9);
+  font-weight: 600;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.tables-table td {
+  padding: 12px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+  color: rgba(255, 255, 255, 0.8);
+}
+
+.tables-table tr:hover {
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.table-name-cell {
+  font-weight: 500;
+}
+
+.table-error-inline {
+  font-size: 0.85rem;
+  color: #FF3B30;
+  margin-top: 4px;
+}
+
+.status-indicator {
+  font-weight: 600;
+  font-size: 0.9rem;
+}
+
+.table-count-cell {
+  text-align: right;
+  font-family: 'SF Mono', monospace;
+}
+
+.backup-status {
+  display: flex;
+  align-items: center;
+}
+
+.backup-indicator {
+  font-size: 0.85rem;
+  padding: 4px 8px;
+  border-radius: 4px;
+  font-weight: 500;
+}
+
+.backup-indicator.current {
+  background: rgba(52, 199, 89, 0.2);
+  color: #34C759;
+}
+
+.backup-indicator.outdated {
+  background: rgba(255, 149, 0, 0.2);
+  color: #FF9500;
+}
+
+.backup-indicator.none {
+  color: rgba(255, 255, 255, 0.5);
+}
+
+.table-actions-inline {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+

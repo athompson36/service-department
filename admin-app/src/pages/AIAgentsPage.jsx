@@ -5,7 +5,11 @@
 
 import React, { useState, useEffect } from 'react';
 import apiService from '../services/apiService';
+import { handleApiError } from '../services/errorHandler';
+import logger from '../services/logger';
 import './AIAgentsPage.css';
+
+const log = logger.withContext('AIAgentsPage');
 
 function AIAgentsPage({ apiKey }) {
   const [agents, setAgents] = useState([]);
@@ -23,7 +27,8 @@ function AIAgentsPage({ apiKey }) {
       setAgents(data || []);
       setLoading(false);
     } catch (error) {
-      console.error('Error loading AI agents:', error);
+      log.error('Error loading AI agents', error);
+      handleApiError(error, 'Loading AI agents');
       setLoading(false);
     }
   };
@@ -125,6 +130,8 @@ function getAgentIcon(agentId) {
 }
 
 export default AIAgentsPage;
+
+
 
 
 

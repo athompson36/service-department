@@ -7,9 +7,14 @@ import React, { useState, useEffect } from 'react';
 import apiService from '../services/apiService';
 import { exportService } from '../services/exportService';
 import { notificationService } from '../services/notificationService';
+import { handleApiError } from '../services/errorHandler';
+import { validateRequired, validateNumber, validateForm } from '../utils/validation';
+import logger from '../services/logger';
 import Modal from '../components/Modal';
 import AdvancedSearch from '../components/AdvancedSearch';
 import './PaymentsPage.css';
+
+const log = logger.withContext('PaymentsPage');
 
 function PaymentsPage({ apiKey }) {
   const [activeTab, setActiveTab] = useState('scheduled'); // 'scheduled', 'customer', 'cashflow'
@@ -47,7 +52,8 @@ function PaymentsPage({ apiKey }) {
       }
       setLoading(false);
     } catch (error) {
-      console.error('Error loading data:', error);
+      log.error('Error loading data', error);
+      handleApiError(error, 'Loading payments data');
       setLoading(false);
     }
   };
@@ -60,11 +66,8 @@ function PaymentsPage({ apiKey }) {
       setShowRecordPaymentModal(false);
       loadData();
     } catch (error) {
-      console.error('Error recording payment:', error);
-      notificationService.showNotification(
-        `Failed to record payment: ${error.response?.data?.error?.message || error.message}`,
-        'error'
-      );
+      log.error('Error recording payment', error);
+      handleApiError(error, 'Recording payment');
     } finally {
       setSaving(false);
     }
@@ -80,11 +83,8 @@ function PaymentsPage({ apiKey }) {
       notificationService.showNotification('Payment unscheduled successfully', 'success');
       loadData();
     } catch (error) {
-      console.error('Error unscheduling payment:', error);
-      notificationService.showNotification(
-        `Failed to unschedule payment: ${error.response?.data?.error?.message || error.message}`,
-        'error'
-      );
+      log.error('Error unscheduling payment', error);
+      handleApiError(error, 'Unscheduling payment');
     }
   };
 
@@ -424,29 +424,54 @@ function RecordPaymentForm({ invoices, onSave, onCancel, loading }) {
     notes: '',
   });
 
+  const [errors, setErrors] = useState({});
+
   const selectedInvoice = invoices.find(inv => inv.id === formData.invoiceId);
   const invoiceTotal = selectedInvoice ? parseFloat(selectedInvoice.total?.toString() || 0) : 0;
 
   const handleChange = (e) => {
     const { name, value } = e.target;
     setFormData(prev => ({ ...prev, [name]: value }));
+    if (errors[name]) {
+      setErrors(prev => ({ ...prev, [name]: null }));
+    }
+  };
+
+  const validate = () => {
+    const schema = {
+      invoiceId: [(v) => validateRequired(v, 'Invoice')],
+      amount: [
+        (v) => validateRequired(v, 'Amount'),
+        (v) => {
+          const numResult = validateNumber(v, { min: 0.01, required: true });
+          if (!numResult.valid) return numResult;
+          const amount = parseFloat(v);
+          if (invoiceTotal > 0 && amount > invoiceTotal) {
+            return { valid: false, error: `Amount cannot exceed invoice total of $${invoiceTotal.toFixed(2)}` };
+          }
+          return { valid: true };
+        },
+      ],
+      paymentMethod: [(v) => validateRequired(v, 'Payment Method')],
+    };
+    
+    const result = validateForm(formData, schema);
+    setErrors(result.errors);
+    return result.valid;
   };
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    if (!formData.invoiceId || !formData.amount) {
-      notificationService.showNotification('Please fill in all required fields', 'warning');
-      return;
+    if (validate()) {
+      const submitData = {
+        invoiceId: formData.invoiceId,
+        amount: parseFloat(formData.amount),
+        paymentMethod: formData.paymentMethod,
+        notes: formData.notes || undefined,
+      };
+
+      onSave(submitData);
     }
-
-    const submitData = {
-      invoiceId: formData.invoiceId,
-      amount: parseFloat(formData.amount),
-      paymentMethod: formData.paymentMethod,
-      notes: formData.notes || undefined,
-    };
-
-    onSave(submitData);
   };
 
   return (
@@ -459,6 +484,7 @@ function RecordPaymentForm({ invoices, onSave, onCancel, loading }) {
             value={formData.invoiceId}
             onChange={handleChange}
             required
+            className={errors.invoiceId ? 'error' : ''}
           >
             <option value="">Select Invoice</option>
             {invoices.map(invoice => (
@@ -467,6 +493,7 @@ function RecordPaymentForm({ invoices, onSave, onCancel, loading }) {
               </option>
             ))}
           </select>
+          {errors.invoiceId && <span className="error-message">{errors.invoiceId}</span>}
         </div>
       </div>
 
@@ -487,7 +514,9 @@ function RecordPaymentForm({ invoices, onSave, onCancel, loading }) {
             onChange={handleChange}
             required
             max={invoiceTotal}
+            className={errors.amount ? 'error' : ''}
           />
+          {errors.amount && <span className="error-message">{errors.amount}</span>}
         </div>
         <div className="form-group">
           <label>Payment Method *</label>
@@ -496,6 +525,7 @@ function RecordPaymentForm({ invoices, onSave, onCancel, loading }) {
             value={formData.paymentMethod}
             onChange={handleChange}
             required
+            className={errors.paymentMethod ? 'error' : ''}
           >
             <option value="check">Check</option>
             <option value="cash">Cash</option>
