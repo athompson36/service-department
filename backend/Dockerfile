@@ -1,4 +1,4 @@
-# Development Dockerfile for The Service Department Backend
+# Development Dockerfile for Service Department Backend
 
 FROM node:20-alpine
 

@@ -1,4 +1,4 @@
-# Docker Setup for PROPER Management
+# Docker Setup for Service Department
 
 This directory contains Docker configuration for running the application on fs-dev (Ubuntu server).
 
@@ -14,14 +14,14 @@ This directory contains Docker configuration for running the application on fs-d
 
 ```bash
 # From your local machine, copy the project to fs-dev
-scp -r /Users/andrew/Documents/fs-tech/the-service-department-app andrew@192.168.4.100:~/projects/
+scp -r /Users/andrew/Documents/FS-Tech/service-department andrew@192.168.4.100:~/projects/
 ```
 
 ### 2. SSH into server
 
 ```bash
 ssh andrew@192.168.4.100
-cd ~/projects/the-service-department-app
+cd ~/projects/service-department
 ```
 
 ### 3. Set up environment

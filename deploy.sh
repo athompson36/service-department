@@ -1,12 +1,12 @@
 #!/bin/bash
 
-# Deployment script for The Service Department
+# Deployment script for Service Department
 # Deploys to fs-dev server (192.168.4.100)
 
 set -e
 
 SERVER="andrew@192.168.4.100"
-REMOTE_DIR="~/projects/the-service-department-app"
+REMOTE_DIR="~/projects/service-department"
 
 echo "🚀 Deploying to fs-dev server..."
 
@@ -36,7 +36,7 @@ echo "✅ Files synced successfully!"
 # SSH into server and run docker-compose commands
 echo "🐳 Starting Docker services on server..."
 ssh ${SERVER} << 'ENDSSH'
-    cd ~/projects/the-service-department-app
+    cd ~/projects/service-department
     
     # Build and start services
     docker-compose down

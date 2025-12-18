@@ -502,6 +502,16 @@ export const apiService = {
     return response.data.data;
   },
 
+  async getAIAgent(agentId) {
+    const response = await apiClient.get(`/ai-agents/${agentId}`);
+    return response.data.data;
+  },
+
+  async updateAIAgentContext(agentId, context) {
+    const response = await apiClient.put(`/ai-agents/${agentId}/context`, { context });
+    return response.data.data;
+  },
+
   async testAgent(agentId, options) {
     const response = await apiClient.post(`/ai-agents/${agentId}/test`, options);
     return response.data.data.result;

@@ -1,6 +1,6 @@
 # Quick Start Guide - fs-dev Server
 
-Get PROPER Management running on your Ubuntu server in minutes.
+Get Service Department running on your Ubuntu server in minutes.
 
 ## Prerequisites Check
 
@@ -27,14 +27,14 @@ From your local machine:
 
 # Option B: Manual copy
 rsync -avz --exclude 'node_modules' --exclude '.git' \
-    ./ andrew@192.168.4.100:~/projects/the-service-department-app/
+    ./ andrew@192.168.4.100:~/projects/service-department/
 ```
 
 ### 2. SSH into Server
 
 ```bash
 ssh andrew@192.168.4.100
-cd ~/projects/the-service-department-app
+cd ~/projects/service-department
 ```
 
 ### 3. Create Environment File
@@ -78,7 +78,7 @@ You should see:
 ```json
 {
   "status": "ok",
-  "message": "PROPER Management backend is running."
+  "message": "Service Department backend is running."
 }
 ```
 

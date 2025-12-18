@@ -12,7 +12,7 @@ scp setup-docker.sh andrew@192.168.4.100:~/
 
 # Or if you prefer, copy the entire project
 rsync -avz --exclude 'node_modules' --exclude '.git' \
-    ./ andrew@192.168.4.100:~/projects/the-service-department-app/
+    ./ andrew@192.168.4.100:~/projects/service-department/
 ```
 
 ## Step 2: SSH into Server
@@ -65,9 +65,9 @@ mkdir -p ~/projects
 
 # If you haven't copied the project yet, do it now from your local machine:
 # rsync -avz --exclude 'node_modules' --exclude '.git' \
-#     ./ andrew@192.168.4.100:~/projects/the-service-department-app/
+#     ./ andrew@192.168.4.100:~/projects/service-department/
 
-cd ~/projects/the-service-department-app
+cd ~/projects/service-department
 ```
 
 ## Step 6: Configure Environment
@@ -118,7 +118,7 @@ You should see:
 ```json
 {
   "status": "ok",
-  "message": "The Service Department backend is running."
+  "message": "Service Department backend is running."
 }
 ```
 
@@ -224,7 +224,7 @@ docker run hello-world
 Once everything is set up, use the helper script:
 
 ```bash
-cd ~/projects/the-service-department-app
+cd ~/projects/service-department
 ./docker-helper.sh start      # Start services
 ./docker-helper.sh logs        # View logs
 ./docker-helper.sh status      # Check status

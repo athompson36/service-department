@@ -1,6 +1,6 @@
 # Deployment Guide - fs-dev Server
 
-This guide explains how to deploy PROPER Management to your Ubuntu server (fs-dev at 192.168.4.100).
+This guide explains how to deploy Service Department to your Ubuntu server (fs-dev at 192.168.4.100).
 
 ## Prerequisites
 
@@ -62,14 +62,14 @@ rsync -avz --progress \
     --exclude 'node_modules' \
     --exclude '.git' \
     --exclude 'dist' \
-    ./ andrew@192.168.4.100:~/projects/the-service-department-app/
+    ./ andrew@192.168.4.100:~/projects/service-department/
 ```
 
 #### Step 2: SSH into server
 
 ```bash
 ssh andrew@192.168.4.100
-cd ~/projects/the-service-department-app
+cd ~/projects/service-department
 ```
 
 #### Step 3: Set up environment
@@ -130,7 +130,7 @@ docker-compose exec backend npx prisma generate
    ```bash
    ./deploy.sh
    # Or manually:
-   rsync -avz --exclude 'node_modules' --exclude '.git' ./ andrew@192.168.4.100:~/projects/the-service-department-app/
+   rsync -avz --exclude 'node_modules' --exclude '.git' ./ andrew@192.168.4.100:~/projects/service-department/
    ```
 3. **Backend auto-reloads** (ts-node-dev watches for changes)
 
@@ -139,7 +139,7 @@ docker-compose exec backend npx prisma generate
 ```bash
 # SSH into server
 ssh andrew@192.168.4.100
-cd ~/projects/the-service-department-app
+cd ~/projects/service-department
 
 # Import materials
 docker-compose exec backend ts-node scripts/import-materials.ts
@@ -224,18 +224,18 @@ docker-compose exec backend npx prisma migrate dev --name init
 docker-compose exec postgres pg_dump -U service_department service_department > backup_$(date +%Y%m%d_%H%M%S).sql
 
 # Copy backup to local machine
-scp andrew@192.168.4.100:~/projects/the-service-department-app/backup_*.sql ./
+scp andrew@192.168.4.100:~/projects/service-department/backup_*.sql ./
 ```
 
 ### Restore Database
 
 ```bash
 # Copy backup to server
-scp backup.sql andrew@192.168.4.100:~/projects/the-service-department-app/
+scp backup.sql andrew@192.168.4.100:~/projects/service-department/
 
 # Restore
 ssh andrew@192.168.4.100
-cd ~/projects/the-service-department-app
+cd ~/projects/service-department
 docker-compose exec -T postgres psql -U service_department service_department < backup.sql
 ```
 
@@ -266,7 +266,7 @@ For production use:
 ## File Structure on Server
 
 ```
-~/projects/the-service-department-app/
+~/projects/service-department/
 ├── docker-compose.yml
 ├── .env
 ├── backend/

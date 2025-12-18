@@ -1,6 +1,6 @@
 #!/bin/bash
 
-# Docker helper script for The Service Department
+# Docker helper script for Service Department
 # Run from project root directory
 
 set -e
@@ -80,7 +80,7 @@ case "$1" in
         echo "✅ Cleanup complete!"
         ;;
     *)
-        echo "Docker Helper for The Service Department"
+        echo "Docker Helper for Service Department"
         echo ""
         echo "Usage: $0 {command} [options]"
         echo ""

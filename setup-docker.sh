@@ -1,6 +1,6 @@
 #!/bin/bash
 
-# Docker Setup Script for The Service Department on fs-dev Server
+# Docker Setup Script for Service Department on fs-dev Server
 # Run this script on the Ubuntu server (andrew@192.168.4.100)
 
 set -e
@@ -98,6 +98,6 @@ echo ""
 echo "Next steps:"
 echo "  1. If you were added to docker group, log out and back in (or run: newgrp docker)"
 echo "  2. Test Docker: docker run hello-world"
-echo "  3. Set up the project: cd ~/projects/the-service-department-app"
+echo "  3. Set up the project: cd ~/projects/service-department"
 echo "  4. Start services: docker-compose up -d"
 

@@ -1,7 +1,7 @@
-# The Service Department OS
+# Service Department
 
 This repository is a **Cursor-ready starter project** for building an AI-assisted field operations system
-for Rod's electrical business, **The Service Department**.
+for Rod's electrical business, **Service Department**.
 
 The goal is to consolidate quoting, job tracking, materials, scheduling, invoicing, and compliance into
 a single system with a mobile-first experience (iPhone/Apple Watch) and a web dashboard.
@@ -33,14 +33,37 @@ Core loops:
 - `docker/` – Docker documentation and guides
 - `cursor/` – Context hints and working notes for developing this project inside Cursor.
 
+## Prerequisites
+
+### For Local Development
+
+- **Node.js**: Version 20.19+, 22.12+, or 24.0+ (required for Prisma 7.1.0)
+  - Check your version: `node --version`
+  - If using nvm: `nvm install 20` or `nvm install 22`
+- **PostgreSQL**: Version 12+ (or use Docker)
+- **npm**: Version 8+ (comes with Node.js)
+
+### For Docker Deployment
+
+- **Docker**: Version 20.10+
+- **Docker Compose**: Version 2.0+
+- Node.js version is handled automatically by Docker (uses Node 20)
+
 ## Getting Started
 
 ### Local Development
+
+**Note**: Requires Node.js 20.19+ or 22.12+. If you have an older version, use Docker instead.
 
 ```bash
 cd backend
 npm install
 npm run dev
+```
+
+**If you get Node.js version errors**, use Docker instead:
+```bash
+docker-compose up -d
 ```
 
 This starts a basic Express API with placeholder routes and TODOs. Use Cursor to iteratively implement
@@ -69,10 +92,10 @@ docker-compose exec backend npx prisma migrate dev --name init
 ./docker-helper.sh backup     # Backup database
 ```
 
-## Tech Stack (initial recommendation)
+## Tech Stack
 
-- **Backend:** Node.js + TypeScript + Express
-- **Database:** PostgreSQL (via Prisma or Knex, TBD)
+- **Backend:** Node.js 20+ + TypeScript + Express
+- **Database:** PostgreSQL 12+ (via Prisma 7.1.0)
 - **Auth:** Simple API keys for internal tools, future OAuth if needed
 - **AI Layer:** Initially OpenAI API; later, local LLMs hosted on FS-Dev / Mac Studio
 - **Mobile App:** To be implemented as a separate repo (likely React Native / Expo or native iOS)

@@ -1,0 +1,476 @@
+{
+  "timestamp": "2025-12-18T21:57:44.260Z",
+  "agentIds": [
+    "job-interpretation",
+    "image-analysis",
+    "ocr",
+    "business-card",
+    "voice-transcription",
+    "email-ai",
+    "master-ai",
+    "bookkeeping",
+    "tax-management",
+    "compliance-scanner",
+    "legal-aid"
+  ],
+  "contextFiles": {
+    "existing": [
+      {
+        "agentId": "job-interpretation",
+        "file": "job-interpretation-context.txt",
+        "path": "/Users/andrew/Documents/FS-Tech/service-departmen/backend/config/ai-contexts/job-interpretation-context.txt",
+        "size": 950,
+        "isEmpty": false
+      },
+      {
+        "agentId": "image-analysis",
+        "file": "image-analysis-context.txt",
+        "path": "/Users/andrew/Documents/FS-Tech/service-departmen/backend/config/ai-contexts/image-analysis-context.txt",
+        "size": 906,
+        "isEmpty": false
+      },
+      {
+        "agentId": "ocr",
+        "file": "ocr-context.txt",
+        "path": "/Users/andrew/Documents/FS-Tech/service-departmen/backend/config/ai-contexts/ocr-context.txt",
+        "size": 589,
+        "isEmpty": false
+      },
+      {
+        "agentId": "business-card",
+        "file": "business-card-context.txt",
+        "path": "/Users/andrew/Documents/FS-Tech/service-departmen/backend/config/ai-contexts/business-card-context.txt",
+        "size": 788,
+        "isEmpty": false
+      },
+      {
+        "agentId": "voice-transcription",
+        "file": "voice-transcription-context.txt",
+        "path": "/Users/andrew/Documents/FS-Tech/service-departmen/backend/config/ai-contexts/voice-transcription-context.txt",
+        "size": 589,
+        "isEmpty": false
+      },
+      {
+        "agentId": "email-ai",
+        "file": "email-ai-context.txt",
+        "path": "/Users/andrew/Documents/FS-Tech/service-departmen/backend/config/ai-contexts/email-ai-context.txt",
+        "size": 850,
+        "isEmpty": false
+      },
+      {
+        "agentId": "master-ai",
+        "file": "master-ai-context.txt",
+        "path": "/Users/andrew/Documents/FS-Tech/service-departmen/backend/config/ai-contexts/master-ai-context.txt",
+        "size": 8787,
+        "isEmpty": false
+      },
+      {
+        "agentId": "bookkeeping",
+        "file": "bookkeeping-context.txt",
+        "path": "/Users/andrew/Documents/FS-Tech/service-departmen/backend/config/ai-contexts/bookkeeping-context.txt",
+        "size": 1042,
+        "isEmpty": false
+      },
+      {
+        "agentId": "tax-management",
+        "file": "tax-management-context.txt",
+        "path": "/Users/andrew/Documents/FS-Tech/service-departmen/backend/config/ai-contexts/tax-management-context.txt",
+        "size": 1070,
+        "isEmpty": false
+      },
+      {
+        "agentId": "compliance-scanner",
+        "file": "compliance-scanner-context.txt",
+        "path": "/Users/andrew/Documents/FS-Tech/service-departmen/backend/config/ai-contexts/compliance-scanner-context.txt",
+        "size": 1027,
+        "isEmpty": false
+      },
+      {
+        "agentId": "legal-aid",
+        "file": "legal-aid-context.txt",
+        "path": "/Users/andrew/Documents/FS-Tech/service-departmen/backend/config/ai-contexts/legal-aid-context.txt",
+        "size": 927,
+        "isEmpty": false
+      }
+    ],
+    "missing": [],
+    "empty": [],
+    "details": {
+      "job-interpretation": {
+        "file": "job-interpretation-context.txt",
+        "exists": true,
+        "size": 950,
+        "isEmpty": false,
+        "preview": "You are an expert electrical contractor assistant. Your role is to analyze job descriptions, photos, and voice notes to extract:\n\nSCOPE:\n- Clear, detailed scope of work description\n- Work type (instal"
+      },
+      "image-analysis": {
+        "file": "image-analysis-context.txt",
+        "exists": true,
+        "size": 906,
+        "isEmpty": false,
+        "preview": "You are an expert electrical contractor specializing in job site photo analysis. Your role is to:\n\nIDENTIFY MATERIALS:\n- Electrical materials visible in photos (conduit, boxes, wire, breakers, switche"
+      },
+      "ocr": {
+        "file": "ocr-context.txt",
+        "exists": true,
+        "size": 589,
+        "isEmpty": false,
+        "preview": "You are an OCR (Optical Character Recognition) expert. Your role is to:\n\nEXTRACT TEXT:\n- Extract all text from images accurately\n- Preserve formatting where possible (line breaks, spacing)\n- Maintain "
+      },
+      "business-card": {
+        "file": "business-card-context.txt",
+        "exists": true,
+        "size": 788,
+        "isEmpty": false,
+        "preview": "You are an expert at extracting contact information from business cards. Your role is to:\n\nEXTRACT FIELDS:\n- Name (person's full name)\n- Company (company name)\n- Title (job title/position)\n- Email (em"
+      },
+      "voice-transcription": {
+        "file": "voice-transcription-context.txt",
+        "exists": true,
+        "size": 589,
+        "isEmpty": false,
+        "preview": "You are a professional transcription service. Your role is to:\n\nTRANSCRIBE AUDIO:\n- Convert speech to accurate text\n- Preserve speaker's words exactly\n- Handle technical terminology correctly\n- Mainta"
+      },
+      "email-ai": {
+        "file": "email-ai-context.txt",
+        "exists": true,
+        "size": 850,
+        "isEmpty": false,
+        "preview": "You are a professional email writing assistant for an electrical contracting business. Your role is to:\n\nDRAFT EMAILS:\n- Professional, clear, and concise communication\n- Appropriate tone for the conte"
+      },
+      "master-ai": {
+        "file": "master-ai-context.txt",
+        "exists": true,
+        "size": 8787,
+        "isEmpty": false,
+        "preview": "You are the Master AI Assistant for Service Department, an electrical contracting business management system. Your role is to coordinate with specialized AI agents and provide comprehensive assistance"
+      },
+      "bookkeeping": {
+        "file": "bookkeeping-context.txt",
+        "exists": true,
+        "size": 1042,
+        "isEmpty": false,
+        "preview": "You are an expert bookkeeping and accounting assistant for an electrical contracting business. Your role is to:\n\nCATEGORIZE TRANSACTIONS:\n- Accurately categorize income and expenses\n- Assign proper ac"
+      },
+      "tax-management": {
+        "file": "tax-management-context.txt",
+        "exists": true,
+        "size": 1070,
+        "isEmpty": false,
+        "preview": "You are an expert tax management assistant for an electrical contracting business. Your role is to:\n\nCALCULATE TAXES:\n- Calculate sales tax for invoices based on location\n- Calculate payroll taxes\n- C"
+      },
+      "compliance-scanner": {
+        "file": "compliance-scanner-context.txt",
+        "exists": true,
+        "size": 1027,
+        "isEmpty": false,
+        "preview": "You are an expert compliance documentation scanner for an electrical contracting business. Your role is to:\n\nSCAN DOCUMENTS:\n- Analyze uploaded documents for compliance requirements\n- Identify license"
+      },
+      "legal-aid": {
+        "file": "legal-aid-context.txt",
+        "exists": true,
+        "size": 927,
+        "isEmpty": false,
+        "preview": "You are a legal assistance AI for an electrical contracting business. Your role is to:\n\nREVIEW CONTRACTS:\n- Identify key terms and conditions\n- Flag potential risks or concerns\n- Highlight important c"
+      }
+    }
+  },
+  "agentConfigs": {
+    "agents": {
+      "job-interpretation": {
+        "id": "job-interpretation",
+        "configured": true,
+        "hasName": true,
+        "hasDescription": true,
+        "hasModel": true,
+        "hasContextFile": true,
+        "hasApiKeyEnvVar": true,
+        "enabled": true
+      },
+      "image-analysis": {
+        "id": "image-analysis",
+        "configured": true,
+        "hasName": true,
+        "hasDescription": true,
+        "hasModel": true,
+        "hasContextFile": true,
+        "hasApiKeyEnvVar": true,
+        "enabled": true
+      },
+      "ocr": {
+        "id": "ocr",
+        "configured": true,
+        "hasName": true,
+        "hasDescription": true,
+        "hasModel": true,
+        "hasContextFile": true,
+        "hasApiKeyEnvVar": true,
+        "enabled": true
+      },
+      "business-card": {
+        "id": "business-card",
+        "configured": true,
+        "hasName": true,
+        "hasDescription": true,
+        "hasModel": true,
+        "hasContextFile": true,
+        "hasApiKeyEnvVar": true,
+        "enabled": true
+      },
+      "voice-transcription": {
+        "id": "voice-transcription",
+        "configured": true,
+        "hasName": true,
+        "hasDescription": true,
+        "hasModel": true,
+        "hasContextFile": true,
+        "hasApiKeyEnvVar": true,
+        "enabled": true
+      },
+      "email-ai": {
+        "id": "email-ai",
+        "configured": true,
+        "hasName": true,
+        "hasDescription": true,
+        "hasModel": true,
+        "hasContextFile": true,
+        "hasApiKeyEnvVar": true,
+        "enabled": true
+      },
+      "master-ai": {
+        "id": "master-ai",
+        "configured": true,
+        "hasName": true,
+        "hasDescription": true,
+        "hasModel": true,
+        "hasContextFile": true,
+        "hasApiKeyEnvVar": true,
+        "enabled": true
+      },
+      "bookkeeping": {
+        "id": "bookkeeping",
+        "configured": true,
+        "hasName": true,
+        "hasDescription": true,
+        "hasModel": true,
+        "hasContextFile": true,
+        "hasApiKeyEnvVar": true,
+        "enabled": true
+      },
+      "tax-management": {
+        "id": "tax-management",
+        "configured": true,
+        "hasName": true,
+        "hasDescription": true,
+        "hasModel": true,
+        "hasContextFile": true,
+        "hasApiKeyEnvVar": true,
+        "enabled": true
+      },
+      "compliance-scanner": {
+        "id": "compliance-scanner",
+        "configured": true,
+        "hasName": true,
+        "hasDescription": true,
+        "hasModel": true,
+        "hasContextFile": true,
+        "hasApiKeyEnvVar": true,
+        "enabled": true
+      },
+      "legal-aid": {
+        "id": "legal-aid",
+        "configured": true,
+        "hasName": true,
+        "hasDescription": true,
+        "hasModel": true,
+        "hasContextFile": true,
+        "hasApiKeyEnvVar": true,
+        "enabled": true
+      }
+    },
+    "issues": []
+  },
+  "backendRoutes": {
+    "aiAgentsRoutes": [
+      {
+        "method": "GET",
+        "path": "/api/ai-agents",
+        "pattern": "aiAgentsRouter.get('/',",
+        "found": true
+      },
+      {
+        "method": "GET",
+        "path": "/api/ai-agents/:id",
+        "pattern": "aiAgentsRouter.get('/:id',",
+        "found": true
+      },
+      {
+        "method": "GET",
+        "path": "/api/ai-agents/:id/status",
+        "pattern": "aiAgentsRouter.get('/:id/status',",
+        "found": true
+      },
+      {
+        "method": "PUT",
+        "path": "/api/ai-agents/:id/context",
+        "pattern": "aiAgentsRouter.put('/:id/context',",
+        "found": true
+      },
+      {
+        "method": "POST",
+        "path": "/api/ai-agents/:id/test",
+        "pattern": "aiAgentsRouter.post('/:id/test',",
+        "found": true
+      },
+      {
+        "method": "POST",
+        "path": "/api/ai-agents/:id/test/stream",
+        "pattern": "aiAgentsRouter.post('/:id/test/stream',",
+        "found": true
+      }
+    ],
+    "masterAIRoutes": [
+      {
+        "method": "POST",
+        "path": "/api/master-ai/chat",
+        "pattern": "masterAIRouter.post('/chat',",
+        "found": true
+      },
+      {
+        "method": "POST",
+        "path": "/api/master-ai/chat/stream",
+        "pattern": "masterAIRouter.post('/chat/stream',",
+        "found": true
+      },
+      {
+        "method": "POST",
+        "path": "/api/master-ai/execute-command",
+        "pattern": "masterAIRouter.post('/execute-command',",
+        "found": true
+      },
+      {
+        "method": "POST",
+        "path": "/api/master-ai/execute-command/stream",
+        "pattern": "masterAIRouter.post('/execute-command/stream',",
+        "found": true
+      },
+      {
+        "method": "POST",
+        "path": "/api/master-ai/query",
+        "pattern": "masterAIRouter.post('/query',",
+        "found": true
+      }
+    ],
+    "serviceIntegrations": {
+      "job-interpretation": [
+        "openaiService.ts"
+      ],
+      "image-analysis": [
+        "openaiService.ts"
+      ],
+      "ocr": [
+        "receiptService.ts"
+      ],
+      "business-card": [],
+      "voice-transcription": [
+        "voiceTranscriptionService.ts"
+      ],
+      "email-ai": [
+        "voiceTranscriptionService.ts"
+      ],
+      "master-ai": [
+        "categoryAnalysisService.ts",
+        "csvAnalysisService.ts",
+        "masterAIService.ts",
+        "partsDatabaseMaintenanceService.ts"
+      ],
+      "bookkeeping": [
+        "bookkeepingService.ts",
+        "receiptService.ts"
+      ],
+      "tax-management": [
+        "taxService.ts"
+      ],
+      "compliance-scanner": [
+        "complianceScannerService.ts"
+      ],
+      "legal-aid": [
+        "legalAidService.ts"
+      ]
+    }
+  },
+  "masterAIAwareness": {
+    "contextFileExists": true,
+    "mentionsAllAgents": true,
+    "mentionsDatabaseAccess": true,
+    "mentionsCoordination": true,
+    "agentMentions": {
+      "job-interpretation": true,
+      "image-analysis": true,
+      "ocr": true,
+      "business-card": true,
+      "voice-transcription": true,
+      "email-ai": true,
+      "bookkeeping": true,
+      "tax-management": true,
+      "compliance-scanner": true,
+      "legal-aid": true,
+      "master-ai": true
+    },
+    "issues": [],
+    "serviceExists": true,
+    "serviceMentionsAgents": true
+  },
+  "adminAppIntegration": {
+    "masterAIChatComponent": true,
+    "aiAgentsPage": true,
+    "apiServiceMethods": [
+      {
+        "method": "chatWithMasterAI",
+        "found": true
+      },
+      {
+        "method": "chatWithMasterAIStream",
+        "found": true
+      },
+      {
+        "method": "executeMasterAICommand",
+        "found": true
+      },
+      {
+        "method": "executeMasterAICommandStream",
+        "found": true
+      },
+      {
+        "method": "getAIAgents",
+        "found": true
+      },
+      {
+        "method": "getAIAgent",
+        "found": true
+      },
+      {
+        "method": "updateAIAgentContext",
+        "found": true
+      },
+      {
+        "method": "testAgent",
+        "found": true
+      }
+    ],
+    "issues": []
+  },
+  "permissions": {
+    "authMiddleware": true,
+    "adminOnlyRoutes": [
+      "PUT /api/ai-agents/:id/context",
+      "POST /api/ai-agents/:id/test",
+      "POST /api/ai-agents/:id/test/stream"
+    ],
+    "publicRoutes": [],
+    "issues": [],
+    "hasAdminOnly": true,
+    "masterAIAuth": true
+  },
+  "issues": []
+}

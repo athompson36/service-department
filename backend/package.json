@@ -1,5 +1,5 @@
 {
-  "name": "the-service-department-backend",
+  "name": "service-department-backend",
   "version": "0.1.0",
   "main": "dist/index.js",
   "scripts": {

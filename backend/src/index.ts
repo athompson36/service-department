@@ -64,7 +64,7 @@ app.use(optimizeResponse);
 app.get("/", (_req, res) => {
   res.json({
     status: "ok",
-    message: "The Service Department backend is running.",
+    message: "Service Department backend is running.",
     version: "1.0.0",
   });
 });
@@ -208,7 +208,7 @@ appInstance = app;
 
 const port = process.env.PORT || 4000;
 app.listen(port, () => {
-  console.log(`The Service Department backend listening on port ${port}`);
+  console.log(`Service Department backend listening on port ${port}`);
   console.log(`API Documentation available at http://localhost:${port}/api-docs`);
   console.log('[ROUTES] Master AI router registered at /api/master-ai');
   console.log('[ROUTES] Cost Savings router registered at /api/cost-savings');
