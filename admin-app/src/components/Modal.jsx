@@ -30,3 +30,5 @@ function Modal({ isOpen, onClose, title, children, size = 'medium' }) {
 export default Modal;
 
 
+
+

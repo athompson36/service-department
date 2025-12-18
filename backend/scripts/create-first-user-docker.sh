@@ -12,3 +12,5 @@ docker exec -it service-department-backend-1 npx ts-node scripts/create-first-us
 
 
 
+
+

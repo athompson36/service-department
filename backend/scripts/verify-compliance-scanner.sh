@@ -62,3 +62,5 @@ echo "2. Check backend logs: docker-compose logs -f backend"
 echo "3. Test compliance scanner endpoint from admin app"
 
 
+
+

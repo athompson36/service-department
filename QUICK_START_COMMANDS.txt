@@ -33,3 +33,5 @@ curl http://192.168.4.100:4000/api/health
 docker-compose exec backend node -e "require('./src/lib/prisma').default.\$connect().then(() => console.log('✅ Database OK')).catch(e => console.error('❌ DB Error:', e.message))"
 
 
+
+

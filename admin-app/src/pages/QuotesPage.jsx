@@ -544,3 +544,5 @@ function QuoteDetail({ quote }) {
 export default QuotesPage;
 
 
+
+

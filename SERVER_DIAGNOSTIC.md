@@ -181,3 +181,5 @@ curl http://192.168.4.100:4000/api/health
    - Verify endpoints show correct status
 
 
+
+
