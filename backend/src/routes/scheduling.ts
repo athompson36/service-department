@@ -14,43 +14,51 @@ export const schedulingRouter = Router();
  * POST /api/jobs/:id/schedule
  * Schedule a job with conflict checking
  */
-schedulingRouter.post("/jobs/:id/schedule", async (req: Request, res: Response) => {
-  try {
-    const { id } = req.params;
-    const {
-      scheduledFor,
-      duration,
-      estimatedTravelTime,
-      syncToCalendar,
-      calendarId,
-      accessToken,
-      checkConflicts = true,
-    } = req.body;
+schedulingRouter.post("/jobs/:id/schedule", asyncHandler(async (req: Request, res: Response) => {
+  const { id } = req.params;
+  const {
+    scheduledFor,
+    duration,
+    estimatedTravelTime,
+    syncToCalendar,
+    calendarId,
+    accessToken,
+    checkConflicts = true,
+  } = req.body;
+  
+  routeLogger.debug(`Scheduling job: ${id}`, { scheduledFor, duration });
 
-    if (!scheduledFor) {
-      return res.status(400).json({
-        error: {
-          code: "VALIDATION_ERROR",
-          message: "scheduledFor is required",
-        },
-      });
-    }
+  // Validate ID format
+  if (!validateId(id)) {
+    throw new ValidationError('Invalid job ID format');
+  }
 
-    const job = await prisma.job.findUnique({
-      where: { id },
-      include: {
-        customer: true,
-      },
-    });
+  if (!scheduledFor) {
+    throw new ValidationError('scheduledFor is required');
+  }
 
-    if (!job) {
-      return res.status(404).json({
-        error: {
-          code: "NOT_FOUND",
-          message: "Job not found",
-        },
-      });
-    }
+  // Validate scheduledFor date
+  const scheduledDate = new Date(scheduledFor);
+  if (isNaN(scheduledDate.getTime())) {
+    throw new ValidationError('Invalid scheduledFor date format');
+  }
+
+  // Validate duration if provided
+  const jobDuration = duration ? parseInt(duration.toString()) : 120;
+  if (isNaN(jobDuration) || jobDuration <= 0) {
+    throw new ValidationError('duration must be a positive number');
+  }
+
+  const job = await prisma.job.findUnique({
+    where: { id },
+    include: {
+      customer: true,
+    },
+  });
+
+  if (!job) {
+    throw new NotFoundError('Job', id);
+  }
 
     const scheduledDate = new Date(scheduledFor);
     const jobDuration = duration || 120; // Default 2 hours
@@ -134,197 +142,197 @@ schedulingRouter.post("/jobs/:id/schedule", async (req: Request, res: Response) 
           },
         });
         // Note: We don't fail the request - scheduling in database is the priority
+        routeLogger.warn('Calendar sync failed (non-blocking)', { error: calendarSyncError, jobId: id });
       }
     }
 
-    res.json({
-      data: updatedJob,
-      conflictCheck,
-      calendarEvent: calendarEvent || undefined,
-      calendarSyncError: calendarSyncError || undefined,
-      message: calendarSyncError 
-        ? "Job scheduled successfully. Calendar sync failed but job is saved."
-        : "Job scheduled successfully",
-    });
-  } catch (error: any) {
-    console.error("Error scheduling job:", error);
-    res.status(500).json({
-      error: {
-        code: "INTERNAL_ERROR",
-        message: error.message || "Failed to schedule job",
-      },
-    });
-  }
-});
+  routeLogger.info(`Scheduled job: ${id}`);
+  res.json({
+    data: updatedJob,
+    conflictCheck,
+    calendarEvent: calendarEvent || undefined,
+    calendarSyncError: calendarSyncError || undefined,
+    message: calendarSyncError 
+      ? "Job scheduled successfully. Calendar sync failed but job is saved."
+      : "Job scheduled successfully",
+  });
+}));
 
 /**
  * POST /api/jobs/:id/unschedule
  * Unschedule a job
  */
-schedulingRouter.post("/jobs/:id/unschedule", async (req: Request, res: Response) => {
-  try {
-    const { id } = req.params;
-    const { deleteFromCalendar, calendarId, accessToken } = req.body;
+schedulingRouter.post("/jobs/:id/unschedule", asyncHandler(async (req: Request, res: Response) => {
+  const { id } = req.params;
+  const { deleteFromCalendar, calendarId, accessToken } = req.body;
+  
+  routeLogger.debug(`Unscheduling job: ${id}`);
 
-    const job = await prisma.job.findUnique({
-      where: { id },
-    });
-
-    if (!job) {
-      return res.status(404).json({
-        error: {
-          code: "NOT_FOUND",
-          message: "Job not found",
-        },
-      });
-    }
-
-    // PRIMARY: Update job in database FIRST (remove schedule)
-    // This is the source of truth
-    const updatedJob = await prisma.job.update({
-      where: { id },
-      data: {
-        scheduledFor: null,
-        scheduledDuration: null,
-        estimatedTravelTime: null,
-        calendarEventId: null,
-        calendarSyncStatus: null,
-        status: job.status === "scheduled" ? "estimating" : job.status,
-      },
-    });
-
-    // SECONDARY: Delete from Google Calendar if requested (OPTIONAL)
-    // This happens AFTER database update and does not block unscheduling
-    if (deleteFromCalendar && job.calendarEventId) {
-      try {
-        // Use provided accessToken/calendarId if available, otherwise use stored credentials
-        await deleteJobFromGoogleCalendar(id, calendarId, accessToken);
-      } catch (error: any) {
-        console.error("Error deleting from Google Calendar (non-blocking):", error);
-        // Continue - unscheduling in database already succeeded
-      }
-    }
-
-    res.json({
-      data: updatedJob,
-      message: "Job unscheduled successfully",
-    });
-  } catch (error: any) {
-    console.error("Error unscheduling job:", error);
-    res.status(500).json({
-      error: {
-        code: "INTERNAL_ERROR",
-        message: "Failed to unschedule job",
-      },
-    });
+  if (!validateId(id)) {
+    throw new ValidationError('Invalid job ID format');
   }
-});
+
+  const job = await prisma.job.findUnique({
+    where: { id },
+  });
+
+  if (!job) {
+    throw new NotFoundError('Job', id);
+  }
+
+  // PRIMARY: Update job in database FIRST (remove schedule)
+  // This is the source of truth
+  const updatedJob = await prisma.job.update({
+    where: { id },
+    data: {
+      scheduledFor: null,
+      scheduledDuration: null,
+      estimatedTravelTime: null,
+      calendarEventId: null,
+      calendarSyncStatus: null,
+      status: job.status === "scheduled" ? "estimating" : job.status,
+    },
+  });
+
+  // SECONDARY: Delete from Google Calendar if requested (OPTIONAL)
+  // This happens AFTER database update and does not block unscheduling
+  if (deleteFromCalendar && job.calendarEventId) {
+    try {
+      // Use provided accessToken/calendarId if available, otherwise use stored credentials
+      await deleteJobFromGoogleCalendar(id, calendarId, accessToken);
+    } catch (error: any) {
+      routeLogger.warn('Calendar deletion failed (non-blocking)', { error: error.message, jobId: id });
+      // Continue - unscheduling in database already succeeded
+    }
+  }
+
+  routeLogger.info(`Unscheduled job: ${id}`);
+  res.json({
+    data: updatedJob,
+    message: "Job unscheduled successfully",
+  });
+}));
 
 /**
  * GET /api/jobs/:id/conflicts
  * Check for scheduling conflicts without scheduling
  */
-schedulingRouter.get("/jobs/:id/conflicts", async (req: Request, res: Response) => {
-  try {
-    const { id } = req.params;
-    const { scheduledFor, duration, bufferMinutes } = req.query;
+schedulingRouter.get("/jobs/:id/conflicts", asyncHandler(async (req: Request, res: Response) => {
+  const { id } = req.params;
+  const { scheduledFor, duration, bufferMinutes } = req.query;
+  
+  routeLogger.debug(`Checking conflicts for job: ${id}`, { scheduledFor, duration, bufferMinutes });
 
-    if (!scheduledFor) {
-      return res.status(400).json({
-        error: {
-          code: "VALIDATION_ERROR",
-          message: "scheduledFor query parameter is required",
-        },
-      });
-    }
-
-    const scheduledDate = new Date(scheduledFor as string);
-    const jobDuration = duration ? parseInt(duration as string) : 120;
-    const buffer = bufferMinutes ? parseInt(bufferMinutes as string) : 30;
-
-    const conflictCheck = await checkSchedulingConflicts(id, scheduledDate, jobDuration, buffer);
-
-    res.json({
-      data: conflictCheck,
-    });
-  } catch (error: any) {
-    console.error("Error checking conflicts:", error);
-    res.status(500).json({
-      error: {
-        code: "INTERNAL_ERROR",
-        message: "Failed to check conflicts",
-      },
-    });
+  if (!validateId(id)) {
+    throw new ValidationError('Invalid job ID format');
   }
-});
+
+  if (!scheduledFor) {
+    throw new ValidationError('scheduledFor query parameter is required');
+  }
+
+  const scheduledDate = new Date(scheduledFor as string);
+  if (isNaN(scheduledDate.getTime())) {
+    throw new ValidationError('Invalid scheduledFor date format');
+  }
+
+  const jobDuration = duration ? parseInt(duration as string) : 120;
+  if (isNaN(jobDuration) || jobDuration <= 0) {
+    throw new ValidationError('duration must be a positive number');
+  }
+
+  const buffer = bufferMinutes ? parseInt(bufferMinutes as string) : 30;
+  if (isNaN(buffer) || buffer < 0) {
+    throw new ValidationError('bufferMinutes must be a non-negative number');
+  }
+
+  const conflictCheck = await checkSchedulingConflicts(id, scheduledDate, jobDuration, buffer);
+
+  routeLogger.info(`Checked conflicts for job: ${id}`);
+  res.json({
+    data: conflictCheck,
+  });
+}));
 
 /**
  * GET /api/scheduling/upcoming
  * Get upcoming scheduled jobs
  */
-schedulingRouter.get("/scheduling/upcoming", async (req: Request, res: Response) => {
-  try {
-    const { days, startDate, endDate } = req.query;
-    
-    let start: Date;
-    let end: Date;
-    
-    if (startDate && endDate) {
-      start = new Date(startDate as string);
-      end = new Date(endDate as string);
-    } else {
-      const daysCount = days ? parseInt(days as string) : 7;
-      start = new Date();
-      end = new Date();
-      end.setDate(end.getDate() + daysCount);
+schedulingRouter.get("/scheduling/upcoming", asyncHandler(async (req: Request, res: Response) => {
+  const { days, startDate, endDate } = req.query;
+  
+  routeLogger.debug('Fetching upcoming scheduled jobs', { days, startDate, endDate });
+  
+  let start: Date;
+  let end: Date;
+  
+  if (startDate && endDate) {
+    start = new Date(startDate as string);
+    end = new Date(endDate as string);
+    if (isNaN(start.getTime()) || isNaN(end.getTime())) {
+      throw new ValidationError('Invalid startDate or endDate format');
     }
-
-    // Get jobs from database (source of truth)
-    const jobs = await getUpcomingScheduledJobs(start, end);
-
-    res.json({
-      data: jobs,
-      summary: {
-        count: jobs.length,
-        startDate: start.toISOString(),
-        endDate: end.toISOString(),
-      },
-    });
-  } catch (error: any) {
-    console.error("Error fetching upcoming jobs:", error);
-    res.status(500).json({
-      error: {
-        code: "INTERNAL_ERROR",
-        message: "Failed to fetch upcoming jobs",
-      },
-    });
+    if (start > end) {
+      throw new ValidationError('startDate must be before endDate');
+    }
+  } else {
+    const daysCount = days ? parseInt(days as string) : 7;
+    if (isNaN(daysCount) || daysCount < 0) {
+      throw new ValidationError('days must be a non-negative number');
+    }
+    start = new Date();
+    end = new Date();
+    end.setDate(end.getDate() + daysCount);
   }
-});
+
+  // Get jobs from database (source of truth)
+  const jobs = await getUpcomingScheduledJobs(start, end);
+
+  routeLogger.info(`Fetched ${jobs.length} upcoming scheduled jobs`);
+  res.json({
+    data: jobs,
+    summary: {
+      count: jobs.length,
+      startDate: start.toISOString(),
+      endDate: end.toISOString(),
+    },
+  });
+}));
 
 /**
  * POST /api/jobs/:id/sync-calendar
  * Manually sync a job to Google Calendar
  */
-schedulingRouter.post("/jobs/:id/sync-calendar", async (req: Request, res: Response) => {
-  try {
-    const { id } = req.params;
-    const { calendarId, accessToken } = req.body;
+schedulingRouter.post("/jobs/:id/sync-calendar", asyncHandler(async (req: Request, res: Response) => {
+  const { id } = req.params;
+  const { calendarId, accessToken } = req.body;
+  
+  routeLogger.debug(`Syncing job to calendar: ${id}`);
 
-    // calendarId and accessToken are optional - will use stored credentials if not provided
-    const event = await syncJobToGoogleCalendar(id, calendarId, accessToken);
-
-    res.json({
-      data: event,
-      message: "Job synced to calendar successfully",
-    });
-  } catch (error: any) {
-    console.error("Error syncing job to calendar:", error);
-    res.status(500).json({
-      error: {
-        code: "INTERNAL_ERROR",
-        message: error.message || "Failed to sync job to calendar",
-      },
-    });
+  if (!validateId(id)) {
+    throw new ValidationError('Invalid job ID format');
   }
-});
+
+  // Verify job exists
+  const job = await prisma.job.findUnique({
+    where: { id },
+  });
+
+  if (!job) {
+    throw new NotFoundError('Job', id);
+  }
+
+  // Sanitize calendarId if provided
+  const sanitizedCalendarId = calendarId ? sanitizeString(calendarId, 255) : undefined;
+  const sanitizedAccessToken = accessToken ? sanitizeString(accessToken, 500) : undefined;
+
+  // calendarId and accessToken are optional - will use stored credentials if not provided
+  const event = await syncJobToGoogleCalendar(id, sanitizedCalendarId, sanitizedAccessToken);
+
+  routeLogger.info(`Synced job to calendar: ${id}`);
+  res.json({
+    data: event,
+    message: "Job synced to calendar successfully",
+  });
+}));
 

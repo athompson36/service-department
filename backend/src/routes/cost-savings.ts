@@ -13,10 +13,12 @@ import {
   saveCostSavings,
   initializeDefaultSavings,
 } from '../services/costSavingsService';
+import { sanitizeString } from '../utils/validation';
+import { logger } from '../utils/logger';
+import { asyncHandler, ValidationError } from '../utils/errors';
 
 export const costSavingsRouter = Router();
-
-console.log('[Cost Savings Router] Initializing router...');
+const routeLogger = logger.withContext('CostSavingsRoute');
 
 // All routes require authentication
 costSavingsRouter.use(authenticateApiKey);
@@ -25,127 +27,153 @@ costSavingsRouter.use(authenticateApiKey);
  * GET /api/cost-savings/summary
  * Get monthly savings summary
  */
-costSavingsRouter.get('/summary', async (req: AuthenticatedRequest, res: Response) => {
-  try {
-    const summary = await getMonthlySavingsSummary();
-    res.json({
-      success: true,
-      data: summary,
-    });
-  } catch (error: any) {
-    console.error('Error fetching cost savings summary:', error);
-    res.status(500).json({
-      success: false,
-      error: { message: error.message || 'Failed to fetch cost savings summary' },
-    });
-  }
-});
+costSavingsRouter.get('/summary', asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
+  routeLogger.debug('Fetching cost savings summary');
+  
+  const summary = await getMonthlySavingsSummary();
+  
+  routeLogger.info('Cost savings summary fetched successfully');
+  res.json({
+    success: true,
+    data: summary,
+  });
+}));
 
 /**
  * GET /api/cost-savings/monthly
  * Get total monthly savings (simple endpoint)
  */
-costSavingsRouter.get('/monthly', async (req: AuthenticatedRequest, res: Response) => {
-  try {
-    const total = await calculateMonthlySavings();
-    res.json({
-      success: true,
-      data: { totalMonthly: total },
-    });
-  } catch (error: any) {
-    console.error('Error calculating monthly savings:', error);
-    res.status(500).json({
-      success: false,
-      error: { message: error.message || 'Failed to calculate monthly savings' },
-    });
-  }
-});
+costSavingsRouter.get('/monthly', asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
+  routeLogger.debug('Calculating monthly savings');
+  
+  const total = await calculateMonthlySavings();
+  
+  routeLogger.info('Monthly savings calculated successfully', { total });
+  res.json({
+    success: true,
+    data: { totalMonthly: total },
+  });
+}));
 
 /**
  * GET /api/cost-savings
  * List all cost savings records
  */
-costSavingsRouter.get('/', async (req: AuthenticatedRequest, res: Response) => {
-  try {
-    const { category, isActive, limit, offset } = req.query;
+costSavingsRouter.get('/', asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
+  const { category, isActive, limit, offset } = req.query;
+  
+  routeLogger.debug('Fetching cost savings records', { category, isActive, limit, offset });
 
-    const where: any = {};
-    if (category) where.category = category;
-    if (isActive !== undefined) where.isActive = isActive === 'true';
-
-    const savings = await prisma.costSavings.findMany({
-      where,
-      orderBy: {
-        createdAt: 'desc',
-      },
-      take: limit ? parseInt(limit as string) : 100,
-      skip: offset ? parseInt(offset as string) : 0,
-    });
-
-    res.json({
-      success: true,
-      data: savings,
-    });
-  } catch (error: any) {
-    console.error('Error fetching cost savings:', error);
-    res.status(500).json({
-      success: false,
-      error: { message: error.message || 'Failed to fetch cost savings' },
-    });
+  const where: any = {};
+  if (category) {
+    const sanitizedCategory = sanitizeString(category as string, 100);
+    where.category = sanitizedCategory;
   }
-});
+  if (isActive !== undefined) where.isActive = isActive === 'true';
+
+  // Validate limit and offset
+  const limitNum = limit ? parseInt(limit as string) : 100;
+  const offsetNum = offset ? parseInt(offset as string) : 0;
+
+  if (isNaN(limitNum) || limitNum < 1 || limitNum > 1000) {
+    throw new ValidationError('limit must be a number between 1 and 1000');
+  }
+  if (isNaN(offsetNum) || offsetNum < 0) {
+    throw new ValidationError('offset must be a non-negative number');
+  }
+
+  const savings = await prisma.costSavings.findMany({
+    where,
+    orderBy: {
+      createdAt: 'desc',
+    },
+    take: limitNum,
+    skip: offsetNum,
+  });
+
+  routeLogger.info(`Fetched ${savings.length} cost savings records`);
+  res.json({
+    success: true,
+    data: savings,
+  });
+}));
 
 /**
  * POST /api/cost-savings
  * Create a new cost savings record (admin only)
  */
-costSavingsRouter.post('/', requireAdmin, async (req: AuthenticatedRequest, res: Response) => {
-  try {
-    const {
-      category,
-      description,
-      amount,
-      calculationMethod,
-      source,
-      period,
-      startDate,
-      endDate,
-      notes,
-    } = req.body;
+costSavingsRouter.post('/', requireAdmin, asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
+  const {
+    category,
+    description,
+    amount,
+    calculationMethod,
+    source,
+    period,
+    startDate,
+    endDate,
+    notes,
+  } = req.body;
+  
+  routeLogger.debug('Creating cost savings record', { category, description, amount });
 
-    if (!category || !description || amount === undefined) {
-      return res.status(400).json({
-        success: false,
-        error: { message: 'category, description, and amount are required' },
-      });
-    }
-
-    const saving = await saveCostSavings({
-      category,
-      description,
-      amount: parseFloat(amount),
-      calculationMethod,
-      source,
-      period: period || 'monthly',
-      startDate: startDate ? new Date(startDate) : new Date(),
-      endDate: endDate ? new Date(endDate) : undefined,
-      notes,
-      createdBy: req.user?.id,
-    });
-
-    res.json({
-      success: true,
-      data: saving,
-      message: 'Cost savings record created successfully',
-    });
-  } catch (error: any) {
-    console.error('Error creating cost savings:', error);
-    res.status(500).json({
-      success: false,
-      error: { message: error.message || 'Failed to create cost savings record' },
-    });
+  if (!category || !description || amount === undefined) {
+    throw new ValidationError('category, description, and amount are required');
   }
-});
+
+  const amountNum = parseFloat(amount);
+  if (isNaN(amountNum) || amountNum < 0) {
+    throw new ValidationError('amount must be a positive number');
+  }
+
+  // Validate dates if provided
+  let startDateObj = new Date();
+  if (startDate) {
+    startDateObj = new Date(startDate);
+    if (isNaN(startDateObj.getTime())) {
+      throw new ValidationError('Invalid startDate format');
+    }
+  }
+
+  let endDateObj = undefined;
+  if (endDate) {
+    endDateObj = new Date(endDate);
+    if (isNaN(endDateObj.getTime())) {
+      throw new ValidationError('Invalid endDate format');
+    }
+    if (endDateObj < startDateObj) {
+      throw new ValidationError('endDate must be after startDate');
+    }
+  }
+
+  // Sanitize inputs
+  const sanitizedCategory = sanitizeString(category, 100);
+  const sanitizedDescription = sanitizeString(description, 500);
+  const sanitizedCalculationMethod = calculationMethod ? sanitizeString(calculationMethod, 100) : undefined;
+  const sanitizedSource = source ? sanitizeString(source, 100) : undefined;
+  const sanitizedPeriod = period ? sanitizeString(period, 50) : 'monthly';
+  const sanitizedNotes = notes ? sanitizeString(notes, 1000) : undefined;
+
+  const saving = await saveCostSavings({
+    category: sanitizedCategory,
+    description: sanitizedDescription,
+    amount: amountNum,
+    calculationMethod: sanitizedCalculationMethod,
+    source: sanitizedSource,
+    period: sanitizedPeriod,
+    startDate: startDateObj,
+    endDate: endDateObj,
+    notes: sanitizedNotes,
+    createdBy: req.user?.id,
+  });
+
+  routeLogger.info(`Cost savings record created: ${saving.id}`);
+  res.json({
+    success: true,
+    data: saving,
+    message: 'Cost savings record created successfully',
+  });
+}));
 
 /**
  * PUT /api/cost-savings/:id

@@ -8,44 +8,41 @@ export const paymentsRouter = Router();
  * POST /api/payments/customer
  * Record a customer payment and match it to an invoice
  */
-paymentsRouter.post("/customer", async (req: Request, res: Response) => {
-  try {
-    const { invoiceId, amount, paymentMethod, notes, bankTransactionId } = req.body;
+paymentsRouter.post("/customer", asyncHandler(async (req: Request, res: Response) => {
+  const { invoiceId, amount, paymentMethod, notes, bankTransactionId } = req.body;
+  
+  routeLogger.debug('Recording customer payment', { invoiceId, amount });
 
-    if (!invoiceId || !amount) {
-      return res.status(400).json({
-        error: {
-          code: "VALIDATION_ERROR",
-          message: "invoiceId and amount are required",
-        },
-      });
-    }
+  if (!invoiceId || !amount) {
+    throw new ValidationError('invoiceId and amount are required');
+  }
 
-    // Verify invoice exists
-    const invoice = await prisma.invoice.findUnique({
-      where: { id: invoiceId },
-      include: {
-        job: true,
-      },
-    });
+  // Validate ID format
+  if (!validateId(invoiceId)) {
+    throw new ValidationError('Invalid invoice ID format');
+  }
 
-    if (!invoice) {
-      return res.status(404).json({
-        error: {
-          code: "NOT_FOUND",
-          message: "Invoice not found",
-        },
-      });
-    }
+  // Validate amount
+  const paymentAmount = parseFloat(amount);
+  if (isNaN(paymentAmount) || paymentAmount <= 0) {
+    throw new ValidationError('Amount must be a positive number');
+  }
 
-    if (invoice.status === "paid") {
-      return res.status(400).json({
-        error: {
-          code: "INVALID_STATUS",
-          message: "Invoice is already paid",
-        },
-      });
-    }
+  // Verify invoice exists
+  const invoice = await prisma.invoice.findUnique({
+    where: { id: invoiceId },
+    include: {
+      job: true,
+    },
+  });
+
+  if (!invoice) {
+    throw new NotFoundError('Invoice', invoiceId);
+  }
+
+  if (invoice.status === "paid") {
+    throw new ValidationError('Invoice is already paid');
+  }
 
     // Match payment to invoice
     const matchResult = await matchPaymentToInvoice(invoiceId, parseFloat(amount));
@@ -100,53 +97,58 @@ paymentsRouter.post("/customer", async (req: Request, res: Response) => {
  * GET /api/payments/supplier/scheduled
  * Get all scheduled supplier payments
  */
-paymentsRouter.get("/supplier/scheduled", async (req: Request, res: Response) => {
-  try {
-    const { limit, dueBefore } = req.query;
+paymentsRouter.get("/supplier/scheduled", asyncHandler(async (req: Request, res: Response) => {
+  const { limit, dueBefore } = req.query;
+  
+  routeLogger.debug('Fetching scheduled supplier payments', { limit, dueBefore });
 
-    const where: any = {
-      status: "scheduled",
-    };
+  const where: any = {
+    status: "scheduled",
+  };
 
-    if (dueBefore) {
-      where.dueDate = {
-        lte: new Date(dueBefore as string),
-      };
+  if (dueBefore) {
+    const dueDate = new Date(dueBefore as string);
+    if (isNaN(dueDate.getTime())) {
+      throw new ValidationError('Invalid dueBefore date format');
     }
+    where.dueDate = {
+      lte: dueDate,
+    };
+  }
 
-    const scheduledPayments = await prisma.supplierInvoice.findMany({
-      where,
-      include: {
-        supplier: {
-          select: {
-            id: true,
-            name: true,
-            contactEmail: true,
-            contactPhone: true,
-          },
+  const scheduledPayments = await prisma.supplierInvoice.findMany({
+    where,
+    include: {
+      supplier: {
+        select: {
+          id: true,
+          name: true,
+          contactEmail: true,
+          contactPhone: true,
         },
-        po: {
-          include: {
-            job: {
-              select: {
-                id: true,
-                jobNumber: true,
-                customer: {
-                  select: {
-                    id: true,
-                    name: true,
-                  },
+      },
+      po: {
+        include: {
+          job: {
+            select: {
+              id: true,
+              jobNumber: true,
+              customer: {
+                select: {
+                  id: true,
+                  name: true,
                 },
               },
             },
           },
         },
       },
-      orderBy: {
-        dueDate: "asc",
-      },
-      take: limit ? parseInt(limit as string) : undefined,
-    });
+    },
+    orderBy: {
+      dueDate: "asc",
+    },
+    take: limit ? parseInt(limit as string) : undefined,
+  });
 
     // Calculate totals
     const totalAmount = scheduledPayments.reduce((sum, inv) => {
@@ -206,61 +208,53 @@ paymentsRouter.get("/cash-flow", async (req: Request, res: Response) => {
  * GET /api/payments/supplier/by-job/:jobId
  * Get all supplier invoices for a specific job
  */
-paymentsRouter.get("/supplier/by-job/:jobId", async (req: Request, res: Response) => {
-  try {
-    const { jobId } = req.params;
+paymentsRouter.get("/supplier/by-job/:jobId", asyncHandler(async (req: Request, res: Response) => {
+  const { jobId } = req.params;
+  
+  routeLogger.debug(`Fetching supplier invoices for job: ${jobId}`);
 
-    const job = await prisma.job.findUnique({
-      where: { id: jobId },
-      include: {
-        purchaseOrders: {
-          include: {
-            supplierInvoices: {
-              include: {
-                supplier: true,
-              },
+  if (!validateId(jobId)) {
+    throw new ValidationError('Invalid job ID format');
+  }
+
+  const job = await prisma.job.findUnique({
+    where: { id: jobId },
+    include: {
+      purchaseOrders: {
+        include: {
+          supplierInvoices: {
+            include: {
+              supplier: true,
             },
           },
         },
       },
-    });
+    },
+  });
 
-    if (!job) {
-      return res.status(404).json({
-        error: {
-          code: "NOT_FOUND",
-          message: "Job not found",
-        },
-      });
-    }
+  if (!job) {
+    throw new NotFoundError('Job', jobId);
+  }
 
-    // Flatten supplier invoices from all POs
-    const supplierInvoices = job.purchaseOrders.flatMap(po => po.supplierInvoices);
+  // Flatten supplier invoices from all POs
+  const supplierInvoices = job.purchaseOrders.flatMap(po => po.supplierInvoices);
 
-    res.json({
-      data: supplierInvoices,
-      summary: {
-        count: supplierInvoices.length,
-        totalAmount: supplierInvoices.reduce((sum, inv) => {
+  routeLogger.info(`Fetched ${supplierInvoices.length} supplier invoices for job: ${jobId}`);
+  res.json({
+    data: supplierInvoices,
+    summary: {
+      count: supplierInvoices.length,
+      totalAmount: supplierInvoices.reduce((sum, inv) => {
+        return sum + parseFloat(inv.amount.toString());
+      }, 0),
+      unpaidAmount: supplierInvoices
+        .filter(inv => inv.status === 'unpaid' || inv.status === 'scheduled')
+        .reduce((sum, inv) => {
           return sum + parseFloat(inv.amount.toString());
         }, 0),
-        unpaidAmount: supplierInvoices
-          .filter(inv => inv.status === 'unpaid' || inv.status === 'scheduled')
-          .reduce((sum, inv) => {
-            return sum + parseFloat(inv.amount.toString());
-          }, 0),
-      },
-    });
-  } catch (error: any) {
-    console.error("Error fetching supplier invoices for job:", error);
-    res.status(500).json({
-      error: {
-        code: "INTERNAL_ERROR",
-        message: "Failed to fetch supplier invoices for job",
-      },
-    });
-  }
-});
+    },
+  });
+}));
 
 /**
  * POST /api/payments/supplier/:id/unschedule

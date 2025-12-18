@@ -15,6 +15,9 @@ import {
   AI_AGENTS,
 } from '../config/aiAgents';
 import { executeAgentTask, isAgentEnabled, getAgentStatus, getAllAgentStatuses } from '../services/aiAgentService';
+import { validateId, sanitizeString } from '../utils/validation';
+import { logger } from '../utils/logger';
+import { asyncHandler, NotFoundError, ValidationError, ForbiddenError } from '../utils/errors';
 
 /**
  * Require admin role middleware
@@ -33,6 +36,7 @@ function requireAdmin(req: AuthenticatedRequest, res: Response, next: NextFuncti
 }
 
 export const aiAgentsRouter = Router();
+const routeLogger = logger.withContext('AIAgentsRoute');
 
 // All routes require authentication
 aiAgentsRouter.use(authenticateApiKey);
@@ -41,149 +45,116 @@ aiAgentsRouter.use(authenticateApiKey);
  * GET /api/ai-agents
  * List all AI agents with their configurations
  */
-aiAgentsRouter.get('/', async (req: AuthenticatedRequest, res: Response) => {
-  try {
-    const configs = getAllAgentConfigs();
-    const statuses = getAllAgentStatuses();
+aiAgentsRouter.get('/', asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
+  routeLogger.debug('Fetching all AI agents');
+  
+  const configs = getAllAgentConfigs();
+  const statuses = getAllAgentStatuses();
 
-    // Merge configs with statuses
-    const agents = configs.map(config => {
-      const status = statuses.find((s: { id: string }) => s.id === config.id);
-      return {
-        ...config,
-        configured: status?.configured || false,
-        contextLoaded: status?.contextLoaded || false,
-      };
-    });
+  // Merge configs with statuses
+  const agents = configs.map(config => {
+    const status = statuses.find((s: { id: string }) => s.id === config.id);
+    return {
+      ...config,
+      configured: status?.configured || false,
+      contextLoaded: status?.contextLoaded || false,
+    };
+  });
 
-    res.json({ data: agents });
-  } catch (error: any) {
-    console.error('Error fetching AI agents:', error);
-    res.status(500).json({
-      error: {
-        code: 'INTERNAL_ERROR',
-        message: 'Failed to fetch AI agents',
-      },
-    });
-  }
-});
+  routeLogger.info(`Fetched ${agents.length} AI agents`);
+  res.json({ data: agents });
+}));
 
 /**
  * GET /api/ai-agents/:id
  * Get specific agent configuration and status
  */
-aiAgentsRouter.get('/:id', async (req: AuthenticatedRequest, res: Response) => {
-  try {
-    const { id } = req.params;
+aiAgentsRouter.get('/:id', asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
+  const { id } = req.params;
+  
+  routeLogger.debug(`Fetching AI agent: ${id}`);
 
-    if (!Object.values(AI_AGENTS).some((agent: { id: string }) => agent.id === id)) {
-      return res.status(404).json({
-        error: {
-          code: 'NOT_FOUND',
-          message: `Agent ${id} not found`,
-        },
-      });
-    }
-
-    const config = getAgentConfig(id as AgentId);
-    const status = getAgentStatus(id as AgentId);
-    const context = loadAgentContext(id as AgentId);
-
-    res.json({
-      data: {
-        ...config,
-        ...status,
-        context,
-      },
-    });
-  } catch (error: any) {
-    console.error('Error fetching AI agent:', error);
-    res.status(500).json({
-      error: {
-        code: 'INTERNAL_ERROR',
-        message: 'Failed to fetch AI agent',
-      },
-    });
+  if (!id || typeof id !== 'string') {
+    throw new ValidationError('Invalid agent ID');
   }
-});
+
+  if (!Object.values(AI_AGENTS).some((agent: { id: string }) => agent.id === id)) {
+    throw new NotFoundError('AI Agent', id);
+  }
+
+  const config = getAgentConfig(id as AgentId);
+  const status = getAgentStatus(id as AgentId);
+  const context = loadAgentContext(id as AgentId);
+
+  routeLogger.info(`Fetched AI agent: ${id}`);
+  res.json({
+    data: {
+      ...config,
+      ...status,
+      context,
+    },
+  });
+}));
 
 /**
  * PUT /api/ai-agents/:id/context
  * Update agent context (admin only)
  */
-aiAgentsRouter.put('/:id/context', requireAdmin, async (req: AuthenticatedRequest, res: Response) => {
-  try {
-    const { id } = req.params;
-    const { context } = req.body;
+aiAgentsRouter.put('/:id/context', requireAdmin, asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
+  const { id } = req.params;
+  const { context } = req.body;
+  
+  routeLogger.debug(`Updating context for AI agent: ${id}`);
 
-    if (!Object.values(AI_AGENTS).some((agent: { id: string }) => agent.id === id)) {
-      return res.status(404).json({
-        error: {
-          code: 'NOT_FOUND',
-          message: `Agent ${id} not found`,
-        },
-      });
-    }
-
-    if (!context || typeof context !== 'string') {
-      return res.status(400).json({
-        error: {
-          code: 'VALIDATION_ERROR',
-          message: 'Context is required and must be a string',
-        },
-      });
-    }
-
-    saveAgentContext(id as AgentId, context);
-
-    res.json({
-      data: {
-        id,
-        context,
-      },
-      message: 'Agent context updated successfully',
-    });
-  } catch (error: any) {
-    console.error('Error updating agent context:', error);
-    res.status(500).json({
-      error: {
-        code: 'INTERNAL_ERROR',
-        message: 'Failed to update agent context',
-      },
-    });
+  if (!id || typeof id !== 'string') {
+    throw new ValidationError('Invalid agent ID');
   }
-});
+
+  if (!Object.values(AI_AGENTS).some((agent: { id: string }) => agent.id === id)) {
+    throw new NotFoundError('AI Agent', id);
+  }
+
+  if (!context || typeof context !== 'string') {
+    throw new ValidationError('Context is required and must be a string');
+  }
+
+  // Sanitize context (limit to reasonable size)
+  const sanitizedContext = sanitizeString(context, 50000); // 50KB max
+
+  saveAgentContext(id as AgentId, sanitizedContext);
+
+  routeLogger.info(`Updated context for AI agent: ${id}`);
+  res.json({
+    data: {
+      id,
+      context: sanitizedContext,
+    },
+    message: 'Agent context updated successfully',
+  });
+}));
 
 /**
  * GET /api/ai-agents/:id/status
  * Get agent status
  */
-aiAgentsRouter.get('/:id/status', async (req: AuthenticatedRequest, res: Response) => {
-  try {
-    const { id } = req.params;
+aiAgentsRouter.get('/:id/status', asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
+  const { id } = req.params;
+  
+  routeLogger.debug(`Fetching status for AI agent: ${id}`);
 
-    if (!Object.values(AI_AGENTS).some((agent: { id: string }) => agent.id === id)) {
-      return res.status(404).json({
-        error: {
-          code: 'NOT_FOUND',
-          message: `Agent ${id} not found`,
-        },
-      });
-    }
-
-    const status = getAgentStatus(id as AgentId);
-
-    res.json({ data: status });
-  } catch (error: any) {
-    console.error('Error fetching agent status:', error);
-    res.status(500).json({
-      error: {
-        code: 'INTERNAL_ERROR',
-        message: 'Failed to fetch agent status',
-      },
-    });
+  if (!id || typeof id !== 'string') {
+    throw new ValidationError('Invalid agent ID');
   }
-});
+
+  if (!Object.values(AI_AGENTS).some((agent: { id: string }) => agent.id === id)) {
+    throw new NotFoundError('AI Agent', id);
+  }
+
+  const status = getAgentStatus(id as AgentId);
+
+  routeLogger.info(`Fetched status for AI agent: ${id}`);
+  res.json({ data: status });
+}));
 
 /**
  * POST /api/ai-agents/:id/test

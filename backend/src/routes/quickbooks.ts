@@ -20,177 +20,146 @@ import {
   getInvoicesNeedingReconciliation,
   getSupplierInvoicesNeedingReconciliation,
 } from "../services/reconciliationService";
+import { validateId, sanitizeString } from "../utils/validation";
+import { logger } from "../utils/logger";
+import { asyncHandler, NotFoundError, ValidationError } from "../utils/errors";
 
 export const quickbooksRouter = Router();
+const routeLogger = logger.withContext('QuickBooksRoute');
 
 /**
  * POST /api/quickbooks/configure
  * Configure QuickBooks connection
  */
-quickbooksRouter.post("/configure", async (req: Request, res: Response) => {
-  try {
-    const {
-      consumerKey,
-      consumerSecret,
-      oauthToken,
-      oauthTokenSecret,
-      realmId,
-      useSandbox,
-    } = req.body;
+quickbooksRouter.post("/configure", asyncHandler(async (req: Request, res: Response) => {
+  const {
+    consumerKey,
+    consumerSecret,
+    oauthToken,
+    oauthTokenSecret,
+    realmId,
+    useSandbox,
+  } = req.body;
+  
+  routeLogger.debug('Configuring QuickBooks connection');
 
-    if (!consumerKey || !consumerSecret || !oauthToken || !oauthTokenSecret || !realmId) {
-      return res.status(400).json({
-        error: {
-          code: "VALIDATION_ERROR",
-          message: "All QuickBooks credentials are required",
-        },
-      });
-    }
-
-    initializeQuickBooksClient(
-      consumerKey,
-      consumerSecret,
-      oauthToken,
-      oauthTokenSecret,
-      realmId,
-      useSandbox !== false
-    );
-
-    res.json({
-      message: "QuickBooks configured successfully",
-      configured: true,
-    });
-  } catch (error: any) {
-    console.error("Error configuring QuickBooks:", error);
-    res.status(500).json({
-      error: {
-        code: "INTERNAL_ERROR",
-        message: error.message || "Failed to configure QuickBooks",
-      },
-    });
+  if (!consumerKey || !consumerSecret || !oauthToken || !oauthTokenSecret || !realmId) {
+    throw new ValidationError('All QuickBooks credentials are required');
   }
-});
+
+  // Sanitize inputs
+  const sanitizedConsumerKey = sanitizeString(consumerKey, 255);
+  const sanitizedConsumerSecret = sanitizeString(consumerSecret, 255);
+  const sanitizedOauthToken = sanitizeString(oauthToken, 500);
+  const sanitizedOauthTokenSecret = sanitizeString(oauthTokenSecret, 500);
+  const sanitizedRealmId = sanitizeString(realmId, 100);
+
+  initializeQuickBooksClient(
+    sanitizedConsumerKey,
+    sanitizedConsumerSecret,
+    sanitizedOauthToken,
+    sanitizedOauthTokenSecret,
+    sanitizedRealmId,
+    useSandbox !== false
+  );
+
+  routeLogger.info('QuickBooks configured successfully');
+  res.json({
+    message: "QuickBooks configured successfully",
+    configured: true,
+  });
+}));
 
 /**
  * GET /api/quickbooks/status
  * Check QuickBooks connection status
  */
-quickbooksRouter.get("/status", async (req: Request, res: Response) => {
-  try {
-    res.json({
-      data: {
-        configured: isQuickBooksConfigured(),
-      },
-    });
-  } catch (error: any) {
-    console.error("Error checking QuickBooks status:", error);
-    res.status(500).json({
-      error: {
-        code: "INTERNAL_ERROR",
-        message: "Failed to check QuickBooks status",
-      },
-    });
-  }
-});
+quickbooksRouter.get("/status", asyncHandler(async (req: Request, res: Response) => {
+  routeLogger.debug('Checking QuickBooks status');
+  
+  const configured = isQuickBooksConfigured();
+  
+  routeLogger.info('QuickBooks status checked', { configured });
+  res.json({
+    data: {
+      configured,
+    },
+  });
+}));
 
 /**
  * POST /api/quickbooks/invoices/:id/export
  * Export an invoice to QuickBooks
  */
-quickbooksRouter.post("/invoices/:id/export", async (req: Request, res: Response) => {
-  try {
-    if (!isQuickBooksConfigured()) {
-      return res.status(400).json({
-        error: {
-          code: "NOT_CONFIGURED",
-          message: "QuickBooks is not configured. Please configure it first.",
-        },
-      });
-    }
+quickbooksRouter.post("/invoices/:id/export", asyncHandler(async (req: Request, res: Response) => {
+  const { id } = req.params;
+  
+  routeLogger.debug(`Exporting invoice to QuickBooks: ${id}`);
 
-    const { id } = req.params;
-    const result = await exportInvoiceToQuickBooks(id);
-
-    res.json({
-      data: result,
-      message: "Invoice exported to QuickBooks successfully",
-    });
-  } catch (error: any) {
-    console.error("Error exporting invoice to QuickBooks:", error);
-    res.status(500).json({
-      error: {
-        code: "INTERNAL_ERROR",
-        message: error.message || "Failed to export invoice to QuickBooks",
-      },
-    });
+  if (!validateId(id)) {
+    throw new ValidationError('Invalid invoice ID format');
   }
-});
+
+  if (!isQuickBooksConfigured()) {
+    throw new ValidationError('QuickBooks is not configured. Please configure it first.');
+  }
+
+  const result = await exportInvoiceToQuickBooks(id);
+
+  routeLogger.info(`Exported invoice to QuickBooks: ${id}`);
+  res.json({
+    data: result,
+    message: "Invoice exported to QuickBooks successfully",
+  });
+}));
 
 /**
  * POST /api/quickbooks/supplier-invoices/:id/export
  * Export a supplier invoice to QuickBooks
  */
-quickbooksRouter.post("/supplier-invoices/:id/export", async (req: Request, res: Response) => {
-  try {
-    if (!isQuickBooksConfigured()) {
-      return res.status(400).json({
-        error: {
-          code: "NOT_CONFIGURED",
-          message: "QuickBooks is not configured. Please configure it first.",
-        },
-      });
-    }
+quickbooksRouter.post("/supplier-invoices/:id/export", asyncHandler(async (req: Request, res: Response) => {
+  const { id } = req.params;
+  
+  routeLogger.debug(`Exporting supplier invoice to QuickBooks: ${id}`);
 
-    const { id } = req.params;
-    const result = await exportSupplierInvoiceToQuickBooks(id);
-
-    res.json({
-      data: result,
-      message: "Supplier invoice exported to QuickBooks successfully",
-    });
-  } catch (error: any) {
-    console.error("Error exporting supplier invoice to QuickBooks:", error);
-    res.status(500).json({
-      error: {
-        code: "INTERNAL_ERROR",
-        message: error.message || "Failed to export supplier invoice to QuickBooks",
-      },
-    });
+  if (!validateId(id)) {
+    throw new ValidationError('Invalid supplier invoice ID format');
   }
-});
+
+  if (!isQuickBooksConfigured()) {
+    throw new ValidationError('QuickBooks is not configured. Please configure it first.');
+  }
+
+  const result = await exportSupplierInvoiceToQuickBooks(id);
+
+  routeLogger.info(`Exported supplier invoice to QuickBooks: ${id}`);
+}));
 
 /**
  * POST /api/quickbooks/invoices/:id/sync-payment
  * Sync invoice payment status from QuickBooks
  */
-quickbooksRouter.post("/invoices/:id/sync-payment", async (req: Request, res: Response) => {
-  try {
-    if (!isQuickBooksConfigured()) {
-      return res.status(400).json({
-        error: {
-          code: "NOT_CONFIGURED",
-          message: "QuickBooks is not configured.",
-        },
-      });
-    }
+quickbooksRouter.post("/invoices/:id/sync-payment", asyncHandler(async (req: Request, res: Response) => {
+  const { id } = req.params;
+  
+  routeLogger.debug(`Syncing invoice payment from QuickBooks: ${id}`);
 
-    const { id } = req.params;
-    const invoice = await syncInvoicePaymentFromQuickBooks(id);
-
-    res.json({
-      data: invoice,
-      message: "Invoice payment status synced from QuickBooks",
-    });
-  } catch (error: any) {
-    console.error("Error syncing invoice payment:", error);
-    res.status(500).json({
-      error: {
-        code: "INTERNAL_ERROR",
-        message: error.message || "Failed to sync invoice payment",
-      },
-    });
+  if (!validateId(id)) {
+    throw new ValidationError('Invalid invoice ID format');
   }
-});
+
+  if (!isQuickBooksConfigured()) {
+    throw new ValidationError('QuickBooks is not configured.');
+  }
+
+  const invoice = await syncInvoicePaymentFromQuickBooks(id);
+
+  routeLogger.info(`Synced invoice payment from QuickBooks: ${id}`);
+  res.json({
+    data: invoice,
+    message: "Invoice payment status synced from QuickBooks",
+  });
+}));
 
 /**
  * GET /api/quickbooks/chart-of-accounts

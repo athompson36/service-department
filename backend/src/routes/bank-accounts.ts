@@ -12,8 +12,12 @@ import {
   batchMatchTransactions,
 } from "../services/bankMatchingService";
 import { authenticateApiKey } from "../middleware/auth";
+import { validateId, sanitizeString } from "../utils/validation";
+import { logger } from "../utils/logger";
+import { asyncHandler, NotFoundError, ValidationError } from "../utils/errors";
 
 export const bankAccountsRouter = Router();
+const routeLogger = logger.withContext('BankAccountsRoute');
 
 // Apply authentication to all bank account routes (sensitive financial data)
 bankAccountsRouter.use(authenticateApiKey);
@@ -22,139 +26,114 @@ bankAccountsRouter.use(authenticateApiKey);
  * POST /api/bank-accounts/link-token
  * Create a Plaid Link token for connecting a bank account
  */
-bankAccountsRouter.post("/link-token", async (req: Request, res: Response) => {
-  try {
-    const { userId } = req.body;
+bankAccountsRouter.post("/link-token", asyncHandler(async (req: Request, res: Response) => {
+  const { userId } = req.body;
+  
+  routeLogger.debug('Creating Plaid link token', { userId });
 
-    const { link_token } = await createLinkToken(userId);
-
-    res.json({
-      data: {
-        linkToken: link_token,
-      },
-    });
-  } catch (error: any) {
-    console.error("Error creating link token:", error);
-    res.status(500).json({
-      error: {
-        code: "INTERNAL_ERROR",
-        message: error.message || "Failed to create link token",
-      },
-    });
+  // Validate userId if provided
+  if (userId && !validateId(userId)) {
+    throw new ValidationError('Invalid user ID format');
   }
-});
+
+  const { link_token } = await createLinkToken(userId);
+
+  routeLogger.info('Plaid link token created');
+  res.json({
+    data: {
+      linkToken: link_token,
+    },
+  });
+}));
 
 /**
  * POST /api/bank-accounts/exchange-token
  * Exchange public token for access token and store bank account
  */
-bankAccountsRouter.post("/exchange-token", async (req: Request, res: Response) => {
-  try {
-    const { publicToken, accountName } = req.body;
+bankAccountsRouter.post("/exchange-token", asyncHandler(async (req: Request, res: Response) => {
+  const { publicToken, accountName } = req.body;
+  
+  routeLogger.debug('Exchanging Plaid public token');
 
-    if (!publicToken) {
-      return res.status(400).json({
-        error: {
-          code: "VALIDATION_ERROR",
-          message: "publicToken is required",
-        },
-      });
-    }
-
-    const result = await exchangePublicToken(publicToken, accountName);
-
-    res.json({
-      data: result,
-      message: "Bank account connected successfully",
-    });
-  } catch (error: any) {
-    console.error("Error exchanging token:", error);
-    res.status(500).json({
-      error: {
-        code: "INTERNAL_ERROR",
-        message: error.message || "Failed to exchange token",
-      },
-    });
+  if (!publicToken) {
+    throw new ValidationError('publicToken is required');
   }
-});
+
+  // Sanitize account name if provided
+  const sanitizedAccountName = accountName ? sanitizeString(accountName, 255) : undefined;
+
+  const result = await exchangePublicToken(publicToken, sanitizedAccountName);
+
+  routeLogger.info('Bank account connected successfully');
+  res.json({
+    data: result,
+    message: "Bank account connected successfully",
+  });
+}));
 
 /**
  * GET /api/bank-accounts
  * List all bank accounts
  */
-bankAccountsRouter.get("/", async (req: Request, res: Response) => {
-  try {
-    const { activeOnly } = req.query;
+bankAccountsRouter.get("/", asyncHandler(async (req: Request, res: Response) => {
+  const { activeOnly } = req.query;
+  
+  routeLogger.debug('Fetching bank accounts', { activeOnly });
 
-    const where: any = {};
-    if (activeOnly === "true") {
-      where.isActive = true;
-    }
+  const where: any = {};
+  if (activeOnly === "true") {
+    where.isActive = true;
+  }
 
-    const accounts = await prisma.bankAccount.findMany({
-      where,
-      include: {
-        _count: {
-          select: {
-            transactions: true,
-          },
+  const accounts = await prisma.bankAccount.findMany({
+    where,
+    include: {
+      _count: {
+        select: {
+          transactions: true,
         },
       },
-      orderBy: {
-        createdAt: "desc",
-      },
-    });
+    },
+    orderBy: {
+      createdAt: "desc",
+    },
+  });
 
-    res.json({ data: accounts });
-  } catch (error: any) {
-    console.error("Error fetching bank accounts:", error);
-    res.status(500).json({
-      error: {
-        code: "INTERNAL_ERROR",
-        message: "Failed to fetch bank accounts",
-      },
-    });
-  }
-});
+  routeLogger.info(`Fetched ${accounts.length} bank accounts`);
+  res.json({ data: accounts });
+}));
 
 /**
  * GET /api/bank-accounts/:id
  * Get a specific bank account
  */
-bankAccountsRouter.get("/:id", async (req: Request, res: Response) => {
-  try {
-    const { id } = req.params;
-    const account = await prisma.bankAccount.findUnique({
-      where: { id },
-      include: {
-        _count: {
-          select: {
-            transactions: true,
-          },
-        },
-      },
-    });
+bankAccountsRouter.get("/:id", asyncHandler(async (req: Request, res: Response) => {
+  const { id } = req.params;
+  
+  routeLogger.debug(`Fetching bank account: ${id}`);
 
-    if (!account) {
-      return res.status(404).json({
-        error: {
-          code: "NOT_FOUND",
-          message: "Bank account not found",
-        },
-      });
-    }
-
-    res.json({ data: account });
-  } catch (error: any) {
-    console.error("Error fetching bank account:", error);
-    res.status(500).json({
-      error: {
-        code: "INTERNAL_ERROR",
-        message: "Failed to fetch bank account",
-      },
-    });
+  if (!validateId(id)) {
+    throw new ValidationError('Invalid bank account ID format');
   }
-});
+
+  const account = await prisma.bankAccount.findUnique({
+    where: { id },
+    include: {
+      _count: {
+        select: {
+          transactions: true,
+        },
+      },
+    },
+  });
+
+  if (!account) {
+    throw new NotFoundError('Bank account', id);
+  }
+
+  routeLogger.info(`Fetched bank account: ${id}`);
+  res.json({ data: account });
+}));
 
 /**
  * POST /api/bank-accounts/:id/sync

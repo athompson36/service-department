@@ -12,8 +12,12 @@ import {
   identifyLegalRisks,
   draftLegalDocument,
 } from '../services/legalAidService';
+import { sanitizeString } from '../utils/validation';
+import { logger } from '../utils/logger';
+import { asyncHandler, ValidationError } from '../utils/errors';
 
 export const legalAidRouter = Router();
+const routeLogger = logger.withContext('LegalAidRoute');
 
 // All routes require authentication
 legalAidRouter.use(authenticateApiKey);
@@ -22,119 +26,109 @@ legalAidRouter.use(authenticateApiKey);
  * POST /api/legal-aid/review-contract
  * Review a contract
  */
-legalAidRouter.post('/review-contract', requireAdmin, async (req: AuthenticatedRequest, res: Response) => {
-  try {
-    const { contractText, contractType } = req.body;
+legalAidRouter.post('/review-contract', requireAdmin, asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
+  const { contractText, contractType } = req.body;
+  
+  routeLogger.debug('Reviewing contract', { contractType });
 
-    if (!contractText) {
-      return res.status(400).json({
-        success: false,
-        error: { message: 'contractText is required' },
-      });
-    }
-
-    const result = await reviewContract(contractText, contractType);
-
-    res.json({
-      success: true,
-      data: result,
-    });
-  } catch (error: any) {
-    console.error('Error reviewing contract:', error);
-    res.status(500).json({
-      success: false,
-      error: { message: error.message || 'Failed to review contract' },
-    });
+  if (!contractText) {
+    throw new ValidationError('contractText is required');
   }
-});
+
+  // Sanitize inputs
+  const sanitizedContractText = sanitizeString(contractText, 50000); // 50KB max
+  const sanitizedContractType = contractType ? sanitizeString(contractType, 100) : undefined;
+
+  const result = await reviewContract(sanitizedContractText, sanitizedContractType);
+
+  routeLogger.info('Contract reviewed successfully');
+  res.json({
+    success: true,
+    data: result,
+  });
+}));
 
 /**
  * POST /api/legal-aid/answer-question
  * Answer a legal question
  */
-legalAidRouter.post('/answer-question', requireAdmin, async (req: AuthenticatedRequest, res: Response) => {
-  try {
-    const { question } = req.body;
+legalAidRouter.post('/answer-question', requireAdmin, asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
+  const { question } = req.body;
+  
+  routeLogger.debug('Answering legal question');
 
-    if (!question) {
-      return res.status(400).json({
-        success: false,
-        error: { message: 'question is required' },
-      });
-    }
-
-    const result = await answerLegalQuestion(question);
-
-    res.json({
-      success: true,
-      data: result,
-    });
-  } catch (error: any) {
-    console.error('Error answering legal question:', error);
-    res.status(500).json({
-      success: false,
-      error: { message: error.message || 'Failed to answer legal question' },
-    });
+  if (!question) {
+    throw new ValidationError('question is required');
   }
-});
+
+  // Sanitize question
+  const sanitizedQuestion = sanitizeString(question, 2000);
+
+  const result = await answerLegalQuestion(sanitizedQuestion);
+
+  routeLogger.info('Legal question answered successfully');
+  res.json({
+    success: true,
+    data: result,
+  });
+}));
 
 /**
  * POST /api/legal-aid/identify-risks
  * Identify legal risks
  */
-legalAidRouter.post('/identify-risks', requireAdmin, async (req: AuthenticatedRequest, res: Response) => {
-  try {
-    const { contracts, employees, customers, recentIssues } = req.body;
+legalAidRouter.post('/identify-risks', requireAdmin, asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
+  const { contracts, employees, customers, recentIssues } = req.body;
+  
+  routeLogger.debug('Identifying legal risks');
 
-    const result = await identifyLegalRisks({
-      contracts,
-      employees,
-      customers,
-      recentIssues,
-    });
+  // Sanitize inputs if they are strings
+  const sanitizedContracts = typeof contracts === 'string' ? sanitizeString(contracts, 10000) : contracts;
+  const sanitizedEmployees = typeof employees === 'string' ? sanitizeString(employees, 10000) : employees;
+  const sanitizedCustomers = typeof customers === 'string' ? sanitizeString(customers, 10000) : customers;
+  const sanitizedRecentIssues = typeof recentIssues === 'string' ? sanitizeString(recentIssues, 10000) : recentIssues;
 
-    res.json({
-      success: true,
-      data: result,
-    });
-  } catch (error: any) {
-    console.error('Error identifying legal risks:', error);
-    res.status(500).json({
-      success: false,
-      error: { message: error.message || 'Failed to identify legal risks' },
-    });
-  }
-});
+  const result = await identifyLegalRisks({
+    contracts: sanitizedContracts,
+    employees: sanitizedEmployees,
+    customers: sanitizedCustomers,
+    recentIssues: sanitizedRecentIssues,
+  });
+
+  routeLogger.info('Legal risks identified successfully');
+  res.json({
+    success: true,
+    data: result,
+  });
+}));
 
 /**
  * POST /api/legal-aid/draft-document
  * Draft a legal document
  */
-legalAidRouter.post('/draft-document', requireAdmin, async (req: AuthenticatedRequest, res: Response) => {
-  try {
-    const { documentType, requirements } = req.body;
+legalAidRouter.post('/draft-document', requireAdmin, asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
+  const { documentType, requirements } = req.body;
+  
+  routeLogger.debug('Drafting legal document', { documentType });
 
-    if (!documentType || !requirements) {
-      return res.status(400).json({
-        success: false,
-        error: { message: 'documentType and requirements are required' },
-      });
-    }
-
-    const result = await draftLegalDocument(documentType, requirements);
-
-    res.json({
-      success: true,
-      data: result,
-    });
-  } catch (error: any) {
-    console.error('Error drafting legal document:', error);
-    res.status(500).json({
-      success: false,
-      error: { message: error.message || 'Failed to draft legal document' },
-    });
+  if (!documentType || !requirements) {
+    throw new ValidationError('documentType and requirements are required');
   }
-});
+
+  // Sanitize inputs
+  const sanitizedDocumentType = sanitizeString(documentType, 100);
+  const sanitizedRequirements = typeof requirements === 'string' 
+    ? sanitizeString(requirements, 10000) 
+    : requirements;
+
+  const result = await draftLegalDocument(sanitizedDocumentType, sanitizedRequirements);
+
+  routeLogger.info('Legal document drafted successfully');
+  res.json({
+    success: true,
+    data: result,
+  });
+}));
 
 
 

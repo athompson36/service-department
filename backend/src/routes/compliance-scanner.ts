@@ -11,8 +11,12 @@ import {
   analyzeComplianceStatus,
   identifyMissingComplianceRequirements,
 } from '../services/complianceScannerService';
+import { sanitizeString, validateURL } from '../utils/validation';
+import { logger } from '../utils/logger';
+import { asyncHandler, ValidationError } from '../utils/errors';
 
 export const complianceScannerRouter = Router();
+const routeLogger = logger.withContext('ComplianceScannerRoute');
 
 // All routes require authentication
 complianceScannerRouter.use(authenticateApiKey);
@@ -21,76 +25,72 @@ complianceScannerRouter.use(authenticateApiKey);
  * POST /api/compliance-scanner/scan
  * Scan a document for compliance information
  */
-complianceScannerRouter.post('/scan', requireAdmin, async (req: AuthenticatedRequest, res: Response) => {
-  try {
-    const { documentText, documentImageUrl } = req.body;
+complianceScannerRouter.post('/scan', requireAdmin, asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
+  const { documentText, documentImageUrl } = req.body;
+  
+  routeLogger.debug('Scanning compliance document');
 
-    if (!documentText && !documentImageUrl) {
-      return res.status(400).json({
-        success: false,
-        error: { message: 'documentText or documentImageUrl is required' },
-      });
-    }
-
-    const result = await scanComplianceDocument(documentText || '', documentImageUrl);
-
-    res.json({
-      success: true,
-      data: result,
-    });
-  } catch (error: any) {
-    console.error('Error scanning compliance document:', error);
-    res.status(500).json({
-      success: false,
-      error: { message: error.message || 'Failed to scan compliance document' },
-    });
+  if (!documentText && !documentImageUrl) {
+    throw new ValidationError('documentText or documentImageUrl is required');
   }
-});
+
+  // Sanitize inputs
+  const sanitizedDocumentText = documentText ? sanitizeString(documentText, 50000) : '';
+  let sanitizedDocumentImageUrl = undefined;
+  if (documentImageUrl) {
+    if (!validateURL(documentImageUrl)) {
+      throw new ValidationError('Invalid documentImageUrl format');
+    }
+    sanitizedDocumentImageUrl = sanitizeString(documentImageUrl, 500);
+  }
+
+  const result = await scanComplianceDocument(sanitizedDocumentText, sanitizedDocumentImageUrl);
+
+  routeLogger.info('Compliance document scanned successfully');
+  res.json({
+    success: true,
+    data: result,
+  });
+}));
 
 /**
  * GET /api/compliance-scanner/status
  * Analyze overall compliance status
  */
-complianceScannerRouter.get('/status', requireAdmin, async (req: AuthenticatedRequest, res: Response) => {
-  try {
-    const result = await analyzeComplianceStatus();
+complianceScannerRouter.get('/status', requireAdmin, asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
+  routeLogger.debug('Analyzing compliance status');
+  
+  const result = await analyzeComplianceStatus();
 
-    res.json({
-      success: true,
-      data: result,
-    });
-  } catch (error: any) {
-    console.error('Error analyzing compliance status:', error);
-    res.status(500).json({
-      success: false,
-      error: { message: error.message || 'Failed to analyze compliance status' },
-    });
-  }
-});
+  routeLogger.info('Compliance status analyzed successfully');
+  res.json({
+    success: true,
+    data: result,
+  });
+}));
 
 /**
  * GET /api/compliance-scanner/missing-requirements
  * Identify missing compliance requirements
  */
-complianceScannerRouter.get('/missing-requirements', requireAdmin, async (req: AuthenticatedRequest, res: Response) => {
-  try {
-    const businessType = (req.query.businessType as string) || 'electrical contractor';
-    const state = (req.query.state as string) || 'CA';
+complianceScannerRouter.get('/missing-requirements', requireAdmin, asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
+  const businessTypeParam = (req.query.businessType as string) || 'electrical contractor';
+  const stateParam = (req.query.state as string) || 'CA';
+  
+  routeLogger.debug('Identifying missing compliance requirements', { businessType: businessTypeParam, state: stateParam });
 
-    const result = await identifyMissingComplianceRequirements(businessType, state);
+  // Sanitize inputs
+  const businessType = sanitizeString(businessTypeParam, 100);
+  const state = sanitizeString(stateParam, 2).toUpperCase();
 
-    res.json({
-      success: true,
-      data: { missingRequirements: result },
-    });
-  } catch (error: any) {
-    console.error('Error identifying missing compliance requirements:', error);
-    res.status(500).json({
-      success: false,
-      error: { message: error.message || 'Failed to identify missing compliance requirements' },
-    });
-  }
-});
+  const result = await identifyMissingComplianceRequirements(businessType, state);
+
+  routeLogger.info('Missing compliance requirements identified successfully');
+  res.json({
+    success: true,
+    data: { missingRequirements: result },
+  });
+}));
 
 
 

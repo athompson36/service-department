@@ -9,16 +9,22 @@ import { masterAIService, MasterAIMessage, AgentCommand } from '../services/mast
 import { executeAgentTaskStream, getAllAgentStatuses } from '../services/aiAgentService';
 import { getAgentConfig } from '../config/aiAgents';
 import { databaseQueryService } from '../services/databaseQueryService';
+import { sanitizeString, validateId } from '../utils/validation';
+import { logger } from '../utils/logger';
+import { asyncHandler, ValidationError } from '../utils/errors';
 
 export const masterAIRouter = Router();
+const routeLogger = logger.withContext('MasterAIRoute');
 
-console.log('[Master AI Router] Initializing router...');
-console.log('[Master AI Router] Router object:', typeof masterAIRouter);
-console.log('[Master AI Router] Router methods:', Object.keys(masterAIRouter));
+// Debug logging for router initialization (useful for SSE debugging)
+routeLogger.debug('Master AI Router initialized', {
+  routerType: typeof masterAIRouter,
+  methods: Object.keys(masterAIRouter),
+});
 
 // Test route to verify router is working (no auth required for testing)
 masterAIRouter.get('/test', (req: Request, res: Response) => {
-  console.log('[Master AI] Test route hit!');
+  routeLogger.debug('Test route hit', { path: req.path, url: req.url });
   res.json({ success: true, message: 'Master AI router is working', path: req.path, url: req.url });
 });
 
@@ -31,56 +37,86 @@ masterAIRouter.get('/health', (req: Request, res: Response) => {
  * POST /api/master-ai/chat
  * Send a chat message to the master AI (non-streaming)
  */
-masterAIRouter.post('/chat', authenticateApiKey, async (req: AuthenticatedRequest, res: Response) => {
-  try {
-    const { messages, availableAgents } = req.body;
+masterAIRouter.post('/chat', authenticateApiKey, asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
+  const { messages, availableAgents } = req.body;
+  
+  routeLogger.debug('Processing master AI chat', { messageCount: messages?.length });
 
-    if (!messages || !Array.isArray(messages) || messages.length === 0) {
-      return res.status(400).json({
-        success: false,
-        error: { message: 'Messages array is required' },
-      });
-    }
-
-    const result = await masterAIService.processChatMessage(
-      messages as MasterAIMessage[],
-      availableAgents
-    );
-
-    res.json({
-      success: true,
-      data: result,
-    });
-  } catch (error: any) {
-    console.error('Error in master AI chat:', error);
-    res.status(500).json({
-      success: false,
-      error: { message: error.message || 'Failed to process chat message' },
-    });
+  if (!messages || !Array.isArray(messages) || messages.length === 0) {
+    throw new ValidationError('Messages array is required and must not be empty');
   }
-});
+
+  // Validate messages structure
+  for (const msg of messages) {
+    if (!msg.role || !msg.content) {
+      throw new ValidationError('Each message must have role and content');
+    }
+    if (typeof msg.content !== 'string') {
+      throw new ValidationError('Message content must be a string');
+    }
+    // Sanitize message content
+    if (msg.content.length > 10000) {
+      throw new ValidationError('Message content exceeds maximum length of 10000 characters');
+    }
+  }
+
+  // Sanitize availableAgents if provided
+  let sanitizedAgents = undefined;
+  if (availableAgents) {
+    if (!Array.isArray(availableAgents)) {
+      throw new ValidationError('availableAgents must be an array');
+    }
+    sanitizedAgents = availableAgents
+      .filter(id => typeof id === 'string')
+      .map(id => sanitizeString(id, 100));
+  }
+
+  const result = await masterAIService.processChatMessage(
+    messages as MasterAIMessage[],
+    sanitizedAgents
+  );
+
+  routeLogger.info('Master AI chat processed successfully');
+  res.json({
+    success: true,
+    data: result,
+  });
+}));
 
 /**
  * POST /api/master-ai/chat/stream
  * Send a chat message to the master AI with streaming response
  */
-masterAIRouter.post('/chat/stream', authenticateApiKey, async (req: AuthenticatedRequest, res: Response) => {
-  try {
-    console.log('[Master AI] Received chat/stream request');
-    console.log('[Master AI] Request path:', req.path);
-    console.log('[Master AI] Request url:', req.url);
-    console.log('[Master AI] Request method:', req.method);
-    const { messages, availableAgents } = req.body;
+masterAIRouter.post('/chat/stream', authenticateApiKey, asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
+  // Debug logging for SSE streaming (kept for debugging purposes)
+  routeLogger.debug('Received chat/stream request', {
+    path: req.path,
+    url: req.url,
+    method: req.method,
+  });
 
-    if (!messages || !Array.isArray(messages) || messages.length === 0) {
-      console.log('[Master AI] Invalid request: messages array missing or empty');
-      return res.status(400).json({
-        success: false,
-        error: { message: 'Messages array is required' },
-      });
+  const { messages, availableAgents } = req.body;
+
+  if (!messages || !Array.isArray(messages) || messages.length === 0) {
+    routeLogger.warn('Invalid chat/stream request: messages array missing or empty');
+    throw new ValidationError('Messages array is required and must not be empty');
+  }
+
+  // Validate messages structure
+  for (const msg of messages) {
+    if (!msg.role || !msg.content) {
+      throw new ValidationError('Each message must have role and content');
     }
-    
-    console.log('[Master AI] Processing', messages.length, 'messages');
+    if (typeof msg.content !== 'string') {
+      throw new ValidationError('Message content must be a string');
+    }
+    // Sanitize message content
+    if (msg.content.length > 10000) {
+      throw new ValidationError('Message content exceeds maximum length of 10000 characters');
+    }
+  }
+
+  routeLogger.debug('Processing chat/stream', { messageCount: messages.length });
 
     // Set headers for SSE (Server-Sent Events)
     res.setHeader('Content-Type', 'text/event-stream');
@@ -88,31 +124,36 @@ masterAIRouter.post('/chat/stream', authenticateApiKey, async (req: Authenticate
     res.setHeader('Connection', 'keep-alive');
     res.setHeader('X-Accel-Buffering', 'no'); // Disable nginx buffering
 
-    // Get available agents
-    let agentList = availableAgents || [];
-    if (agentList.length === 0) {
-      const { getAllAgentStatuses } = await import('../services/aiAgentService');
-      const allAgents = getAllAgentStatuses();
-      agentList = allAgents
-        .filter(a => a.configured && a.enabled)
-        .map(a => a.id);
-    }
+  // Get available agents
+  let agentList = availableAgents || [];
+  if (agentList.length === 0) {
+    const { getAllAgentStatuses } = await import('../services/aiAgentService');
+    const allAgents = getAllAgentStatuses();
+    agentList = allAgents
+      .filter(a => a.configured && a.enabled)
+      .map(a => a.id);
+  }
 
-    // Use master-ai agent as the master coordinator
-    const masterAgentId = 'master-ai';
-    
-    // Get database stats for context
-    const dbStats = await databaseQueryService.getDatabaseStats();
-    const statsText = dbStats.success 
-      ? `\nCurrent Database Statistics:
+  // Sanitize agent IDs
+  agentList = agentList
+    .filter(id => typeof id === 'string')
+    .map(id => sanitizeString(id, 100));
+
+  // Use master-ai agent as the master coordinator
+  const masterAgentId = 'master-ai';
+  
+  // Get database stats for context
+  const dbStats = await databaseQueryService.getDatabaseStats();
+  const statsText = dbStats.success 
+    ? `\nCurrent Database Statistics:
 - Parts/Materials: ${dbStats.data?.parts || 0}
 - Jobs: ${dbStats.data?.jobs || 0}
 - Customers: ${dbStats.data?.customers || 0}
 - Employees: ${dbStats.data?.employees || 0}`
-      : '';
+    : '';
 
-    // Build system prompt for master AI
-    const systemPrompt = `You are the Master AI Assistant for The Service Department. You coordinate with specialized AI agents to help users.
+  // Build system prompt for master AI
+  const systemPrompt = `You are the Master AI Assistant for The Service Department. You coordinate with specialized AI agents to help users.
 
 Available specialized agents:
 ${agentList.map(id => {
@@ -149,229 +190,213 @@ For questions about data in the system, use database queries to provide accurate
 
 Always be helpful, concise, and professional.`;
 
-    try {
-      // Stream the response
-      // Note: executeAgentTaskStream will add the master-ai context as a system message
-      // So we combine the master AI prompt with the user messages, and the master-ai context will be prepended
-      let fullResponse = '';
-      
-      // Filter out system messages from user messages (we'll add our own)
-      // Keep only user and assistant messages
-      const userMessages = messages
-        .filter(m => m.role !== 'system')
-        .map(m => ({
-          role: m.role as 'user' | 'assistant',
-          content: m.content,
-        }));
-      
-      // Note: executeAgentTaskStream will prepend the master-ai context as a system message
-      // Then we add our master AI system prompt, then user messages
-      // Final structure: [master-ai context (system), master AI prompt (system), ...user messages]
-      for await (const chunk of executeAgentTaskStream({
-        agentId: masterAgentId,
-        messages: [
-          { role: 'system', content: systemPrompt },
-          ...userMessages,
-        ],
-      })) {
-        fullResponse += chunk;
-        // Send chunk to client
-        res.write(`data: ${JSON.stringify({ type: 'chunk', content: chunk })}\n\n`);
-      }
+  // Set headers for SSE (Server-Sent Events)
+  res.setHeader('Content-Type', 'text/event-stream');
+  res.setHeader('Cache-Control', 'no-cache');
+  res.setHeader('Connection', 'keep-alive');
+  res.setHeader('X-Accel-Buffering', 'no'); // Disable nginx buffering
 
-      // Parse response for agent commands
-      const agentCommands = masterAIService['parseAgentCommands'](fullResponse);
-      const cleanResponse = masterAIService['removeAgentCommands'](fullResponse);
-
-      // Send completion event
-      res.write(`data: ${JSON.stringify({ 
-        type: 'complete', 
-        response: cleanResponse,
-        commands: agentCommands.length > 0 ? agentCommands : undefined,
-      })}\n\n`);
-
-      res.end();
-    } catch (streamError: any) {
-      console.error('Error streaming master AI response:', streamError);
-      res.write(`data: ${JSON.stringify({ 
-        type: 'error', 
-        message: streamError.message || 'Failed to stream response' 
-      })}\n\n`);
-      res.end();
+  try {
+    // Stream the response
+    // Note: executeAgentTaskStream will add the master-ai context as a system message
+    // So we combine the master AI prompt with the user messages, and the master-ai context will be prepended
+    let fullResponse = '';
+    
+    // Filter out system messages from user messages (we'll add our own)
+    // Keep only user and assistant messages
+    const userMessages = messages
+      .filter(m => m.role !== 'system')
+      .map(m => ({
+        role: m.role as 'user' | 'assistant',
+        content: m.content,
+      }));
+    
+    // Note: executeAgentTaskStream will prepend the master-ai context as a system message
+    // Then we add our master AI system prompt, then user messages
+    // Final structure: [master-ai context (system), master AI prompt (system), ...user messages]
+    for await (const chunk of executeAgentTaskStream({
+      agentId: masterAgentId,
+      messages: [
+        { role: 'system', content: systemPrompt },
+        ...userMessages,
+      ],
+    })) {
+      fullResponse += chunk;
+      // Send chunk to client
+      res.write(`data: ${JSON.stringify({ type: 'chunk', content: chunk })}\n\n`);
     }
-  } catch (error: any) {
-    console.error('Error in master AI chat stream:', error);
-    if (!res.headersSent) {
-      res.status(500).json({
-        success: false,
-        error: { message: error.message || 'Failed to process chat message' },
-      });
-    } else {
-      res.write(`data: ${JSON.stringify({ 
-        type: 'error', 
-        message: error.message || 'Failed to process chat message' 
-      })}\n\n`);
-      res.end();
-    }
+
+    // Parse response for agent commands
+    const agentCommands = masterAIService['parseAgentCommands'](fullResponse);
+    const cleanResponse = masterAIService['removeAgentCommands'](fullResponse);
+
+    // Send completion event
+    res.write(`data: ${JSON.stringify({ 
+      type: 'complete', 
+      response: cleanResponse,
+      commands: agentCommands.length > 0 ? agentCommands : undefined,
+    })}\n\n`);
+
+    routeLogger.info('Master AI chat stream completed successfully');
+    res.end();
+  } catch (streamError: any) {
+    routeLogger.error('Error streaming master AI response', { error: streamError.message });
+    res.write(`data: ${JSON.stringify({ 
+      type: 'error', 
+      message: streamError.message || 'Failed to stream response' 
+    })}\n\n`);
+    res.end();
   }
-});
+}));
 
 /**
  * POST /api/master-ai/execute-command
  * Execute a command with a specific agent (non-streaming)
  */
-masterAIRouter.post('/execute-command', authenticateApiKey, async (req: AuthenticatedRequest, res: Response) => {
-  try {
-    const { agentId, task, context } = req.body;
+masterAIRouter.post('/execute-command', authenticateApiKey, asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
+  const { agentId, task, context } = req.body;
+  
+  routeLogger.debug('Executing agent command', { agentId });
 
-    if (!agentId || !task) {
-      return res.status(400).json({
-        success: false,
-        error: { message: 'agentId and task are required' },
-      });
-    }
-
-    const result = await masterAIService.executeAgentCommand({
-      agentId,
-      task,
-      context,
-    });
-
-    res.json({
-      success: true,
-      data: { result },
-    });
-  } catch (error: any) {
-    console.error('Error executing agent command:', error);
-    res.status(500).json({
-      success: false,
-      error: { message: error.message || 'Failed to execute agent command' },
-    });
+  if (!agentId || !task) {
+    throw new ValidationError('agentId and task are required');
   }
-});
+
+  // Validate and sanitize inputs
+  const sanitizedAgentId = sanitizeString(agentId, 100);
+  const sanitizedTask = sanitizeString(task, 5000);
+  const sanitizedContext = context ? sanitizeString(context, 2000) : undefined;
+
+  const result = await masterAIService.executeAgentCommand({
+    agentId: sanitizedAgentId,
+    task: sanitizedTask,
+    context: sanitizedContext,
+  });
+
+  routeLogger.info('Agent command executed successfully', { agentId: sanitizedAgentId });
+  res.json({
+    success: true,
+    data: { result },
+  });
+}));
 
 /**
  * POST /api/master-ai/execute-command/stream
  * Execute a command with a specific agent with streaming response
  */
-masterAIRouter.post('/execute-command/stream', authenticateApiKey, async (req: AuthenticatedRequest, res: Response) => {
-  try {
-    const { agentId, task, context } = req.body;
+masterAIRouter.post('/execute-command/stream', authenticateApiKey, asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
+  const { agentId, task, context } = req.body;
+  
+  routeLogger.debug('Executing agent command stream', { agentId });
 
-    if (!agentId || !task) {
-      return res.status(400).json({
-        success: false,
-        error: { message: 'agentId and task are required' },
-      });
-    }
-
-    // Set headers for SSE
-    res.setHeader('Content-Type', 'text/event-stream');
-    res.setHeader('Cache-Control', 'no-cache');
-    res.setHeader('Connection', 'keep-alive');
-    res.setHeader('X-Accel-Buffering', 'no');
-
-    try {
-      let fullResult = '';
-      
-      // Stream the agent response
-      for await (const chunk of executeAgentTaskStream({
-        agentId: agentId,
-        messages: [
-          {
-            role: 'system',
-            content: `You are the ${agentId} specialized agent. ${context || ''}`,
-          },
-          {
-            role: 'user',
-            content: task,
-          },
-        ],
-      })) {
-        fullResult += chunk;
-        // Send chunk to client
-        res.write(`data: ${JSON.stringify({ type: 'chunk', content: chunk })}\n\n`);
-      }
-
-      // Send completion event
-      res.write(`data: ${JSON.stringify({ type: 'complete', result: fullResult })}\n\n`);
-      res.end();
-    } catch (streamError: any) {
-      console.error('Error streaming agent command:', streamError);
-      res.write(`data: ${JSON.stringify({ 
-        type: 'error', 
-        message: streamError.message || 'Failed to stream response' 
-      })}\n\n`);
-      res.end();
-    }
-  } catch (error: any) {
-    console.error('Error in agent command stream:', error);
-    if (!res.headersSent) {
-      res.status(500).json({
-        success: false,
-        error: { message: error.message || 'Failed to execute agent command' },
-      });
-    } else {
-      res.write(`data: ${JSON.stringify({ 
-        type: 'error', 
-        message: error.message || 'Failed to execute agent command' 
-      })}\n\n`);
-      res.end();
-    }
+  if (!agentId || !task) {
+    throw new ValidationError('agentId and task are required');
   }
-});
+
+  // Validate and sanitize inputs
+  const sanitizedAgentId = sanitizeString(agentId, 100);
+  const sanitizedTask = sanitizeString(task, 5000);
+  const sanitizedContext = context ? sanitizeString(context, 2000) : undefined;
+
+  // Set headers for SSE
+  res.setHeader('Content-Type', 'text/event-stream');
+  res.setHeader('Cache-Control', 'no-cache');
+  res.setHeader('Connection', 'keep-alive');
+  res.setHeader('X-Accel-Buffering', 'no');
+
+  try {
+    let fullResult = '';
+    
+    // Stream the agent response
+    for await (const chunk of executeAgentTaskStream({
+      agentId: sanitizedAgentId,
+      messages: [
+        {
+          role: 'system',
+          content: `You are the ${sanitizedAgentId} specialized agent. ${sanitizedContext || ''}`,
+        },
+        {
+          role: 'user',
+          content: sanitizedTask,
+        },
+      ],
+    })) {
+      fullResult += chunk;
+      // Send chunk to client
+      res.write(`data: ${JSON.stringify({ type: 'chunk', content: chunk })}\n\n`);
+    }
+
+    // Send completion event
+    res.write(`data: ${JSON.stringify({ type: 'complete', result: fullResult })}\n\n`);
+    routeLogger.info('Agent command stream completed successfully', { agentId: sanitizedAgentId });
+    res.end();
+  } catch (streamError: any) {
+    routeLogger.error('Error streaming agent command', { 
+      agentId: sanitizedAgentId, 
+      error: streamError.message 
+    });
+    res.write(`data: ${JSON.stringify({ 
+      type: 'error', 
+      message: streamError.message || 'Failed to stream response' 
+    })}\n\n`);
+    res.end();
+  }
+}));
 
 /**
  * POST /api/master-ai/query
  * Query the database (for use by master AI when processing queries)
  */
-masterAIRouter.post('/query', authenticateApiKey, async (req: AuthenticatedRequest, res: Response) => {
-  try {
-    const { table, filters } = req.body;
+masterAIRouter.post('/query', authenticateApiKey, asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
+  const { table, filters } = req.body;
+  
+  routeLogger.debug('Database query requested', { table });
 
-    if (!table) {
-      return res.status(400).json({
-        success: false,
-        error: { message: 'Table name is required' },
-      });
-    }
-
-    let result;
-    switch (table.toLowerCase()) {
-      case 'parts':
-        result = await databaseQueryService.queryParts(filters);
-        break;
-      case 'jobs':
-        result = await databaseQueryService.queryJobs(filters);
-        break;
-      case 'customers':
-        result = await databaseQueryService.queryCustomers(filters);
-        break;
-      case 'employees':
-        result = await databaseQueryService.queryEmployees(filters);
-        break;
-      case 'stats':
-        result = await databaseQueryService.getDatabaseStats();
-        break;
-      default:
-        return res.status(400).json({
-          success: false,
-          error: { message: `Unknown table: ${table}. Available: parts, jobs, customers, employees, stats` },
-        });
-    }
-
-    res.json({
-      success: result.success,
-      data: result.data,
-      count: result.count,
-      error: result.error,
-    });
-  } catch (error: any) {
-    console.error('Error in database query:', error);
-    res.status(500).json({
-      success: false,
-      error: { message: error.message || 'Failed to query database' },
-    });
+  if (!table) {
+    throw new ValidationError('Table name is required');
   }
-});
+
+  // Validate and sanitize table name
+  const sanitizedTable = sanitizeString(table, 50).toLowerCase();
+  const validTables = ['parts', 'jobs', 'customers', 'employees', 'stats'];
+  
+  if (!validTables.includes(sanitizedTable)) {
+    throw new ValidationError(`Unknown table: ${sanitizedTable}. Available: ${validTables.join(', ')}`);
+  }
+
+  // Validate filters if provided
+  if (filters && typeof filters !== 'object') {
+    throw new ValidationError('Filters must be an object');
+  }
+
+  let result;
+  switch (sanitizedTable) {
+    case 'parts':
+      result = await databaseQueryService.queryParts(filters);
+      break;
+    case 'jobs':
+      result = await databaseQueryService.queryJobs(filters);
+      break;
+    case 'customers':
+      result = await databaseQueryService.queryCustomers(filters);
+      break;
+    case 'employees':
+      result = await databaseQueryService.queryEmployees(filters);
+      break;
+    case 'stats':
+      result = await databaseQueryService.getDatabaseStats();
+      break;
+    default:
+      // This should never happen due to validation above, but TypeScript needs it
+      throw new ValidationError(`Unknown table: ${sanitizedTable}`);
+  }
+
+  routeLogger.info('Database query completed successfully', { table: sanitizedTable });
+  res.json({
+    success: result.success,
+    data: result.data,
+    count: result.count,
+    error: result.error,
+  });
+}));
 

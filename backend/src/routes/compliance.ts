@@ -19,130 +19,120 @@ complianceRouter.use(authenticateApiKey);
  * GET /api/compliance
  * List all compliance items
  */
-complianceRouter.get("/", async (req: Request, res: Response) => {
-  try {
-    const { type, includeExpired } = req.query;
+complianceRouter.get("/", asyncHandler(async (req: Request, res: Response) => {
+  const { type, includeExpired } = req.query;
+  
+  routeLogger.debug('Fetching compliance items', { type, includeExpired });
 
-    const where: any = {};
-    if (type) {
-      where.type = type;
-    }
-    if (includeExpired !== "true") {
-      where.expiresOn = {
-        gte: new Date(),
-      };
-    }
-
-    const items = await prisma.complianceItem.findMany({
-      where,
-      orderBy: {
-        expiresOn: "asc",
-      },
-    });
-
-    res.json({ data: items });
-  } catch (error: any) {
-    console.error("Error fetching compliance items:", error);
-    res.status(500).json({
-      error: {
-        code: "INTERNAL_ERROR",
-        message: "Failed to fetch compliance items",
-      },
-    });
+  const where: any = {};
+  if (type) {
+    const sanitizedType = sanitizeString(type as string, 100);
+    where.type = sanitizedType;
   }
-});
+  if (includeExpired !== "true") {
+    where.expiresOn = {
+      gte: new Date(),
+    };
+  }
+
+  const items = await prisma.complianceItem.findMany({
+    where,
+    orderBy: {
+      expiresOn: "asc",
+    },
+  });
+
+  routeLogger.info(`Fetched ${items.length} compliance items`);
+  res.json({ data: items });
+}));
 
 /**
  * GET /api/compliance/upcoming
  * Get upcoming compliance items with reminders
  */
-complianceRouter.get("/upcoming", async (req: Request, res: Response) => {
-  try {
-    const { daysAhead, reminderDays } = req.query;
-    const daysAheadNum = daysAhead ? parseInt(daysAhead as string) : 90;
-    
-    let reminderDaysArray = undefined;
-    if (reminderDays) {
-      try {
-        reminderDaysArray = JSON.parse(reminderDays as string);
-      } catch (error) {
-        // Invalid JSON, use default
-      }
-    }
-
-    const upcoming = await getUpcomingComplianceItems(daysAheadNum);
-    
-    // If custom reminder days provided, recalculate
-    const reminders = reminderDaysArray
-      ? await calculateReminders(reminderDaysArray)
-      : await calculateReminders();
-
-    // Merge reminder data with upcoming items
-    const itemsWithReminders = upcoming.map(item => {
-      const reminder = reminders.find(r => r.item.id === item.item.id);
-      return reminder || item;
-    });
-
-    res.json({
-      data: itemsWithReminders,
-      summary: {
-        count: itemsWithReminders.length,
-        critical: itemsWithReminders.filter(i => i.reminderLevel === 'critical').length,
-        warning: itemsWithReminders.filter(i => i.reminderLevel === 'warning').length,
-        info: itemsWithReminders.filter(i => i.reminderLevel === 'info').length,
-      },
-    });
-  } catch (error: any) {
-    console.error("Error fetching upcoming compliance items:", error);
-    res.status(500).json({
-      error: {
-        code: "INTERNAL_ERROR",
-        message: "Failed to fetch upcoming compliance items",
-      },
-    });
+complianceRouter.get("/upcoming", asyncHandler(async (req: Request, res: Response) => {
+  const { daysAhead, reminderDays } = req.query;
+  
+  routeLogger.debug('Fetching upcoming compliance items', { daysAhead, reminderDays });
+  
+  const daysAheadNum = daysAhead ? parseInt(daysAhead as string) : 90;
+  if (isNaN(daysAheadNum) || daysAheadNum < 0) {
+    throw new ValidationError('daysAhead must be a non-negative number');
   }
-});
+  
+  let reminderDaysArray = undefined;
+  if (reminderDays) {
+    try {
+      reminderDaysArray = JSON.parse(reminderDays as string);
+      if (!Array.isArray(reminderDaysArray)) {
+        throw new ValidationError('reminderDays must be a JSON array');
+      }
+    } catch (error) {
+      throw new ValidationError('Invalid reminderDays JSON format');
+    }
+  }
+
+  const upcoming = await getUpcomingComplianceItems(daysAheadNum);
+  
+  // If custom reminder days provided, recalculate
+  const reminders = reminderDaysArray
+    ? await calculateReminders(reminderDaysArray)
+    : await calculateReminders();
+
+  // Merge reminder data with upcoming items
+  const itemsWithReminders = upcoming.map(item => {
+    const reminder = reminders.find(r => r.item.id === item.item.id);
+    return reminder || item;
+  });
+
+  routeLogger.info(`Fetched ${itemsWithReminders.length} upcoming compliance items`);
+  res.json({
+    data: itemsWithReminders,
+    summary: {
+      count: itemsWithReminders.length,
+      critical: itemsWithReminders.filter(i => i.reminderLevel === 'critical').length,
+      warning: itemsWithReminders.filter(i => i.reminderLevel === 'warning').length,
+      info: itemsWithReminders.filter(i => i.reminderLevel === 'info').length,
+    },
+  });
+}));
 
 /**
  * GET /api/compliance/reminders
  * Get all compliance reminders
  */
-complianceRouter.get("/reminders", async (req: Request, res: Response) => {
-  try {
-    const { reminderDays } = req.query;
-    
-    let reminderDaysArray = undefined;
-    if (reminderDays) {
-      try {
-        reminderDaysArray = JSON.parse(reminderDays as string);
-      } catch (error) {
-        // Invalid JSON, use default
+complianceRouter.get("/reminders", asyncHandler(async (req: Request, res: Response) => {
+  const { reminderDays } = req.query;
+  
+  routeLogger.debug('Calculating compliance reminders', { reminderDays });
+  
+  let reminderDaysArray = undefined;
+  if (reminderDays) {
+    try {
+      reminderDaysArray = JSON.parse(reminderDays as string);
+      if (!Array.isArray(reminderDaysArray)) {
+        throw new ValidationError('reminderDays must be a JSON array');
       }
+    } catch (error) {
+      throw new ValidationError('Invalid reminderDays JSON format');
     }
-
-    const reminders = reminderDaysArray
-      ? await calculateReminders(reminderDaysArray)
-      : await calculateReminders();
-
-    res.json({
-      data: reminders,
-      summary: {
-        total: reminders.length,
-        critical: reminders.filter(r => r.reminderLevel === 'critical').length,
-        warning: reminders.filter(r => r.reminderLevel === 'warning').length,
-        info: reminders.filter(r => r.reminderLevel === 'info').length,
-      },
-    });
-  } catch (error: any) {
-    console.error("Error calculating reminders:", error);
-    res.status(500).json({
-      error: {
-        code: "INTERNAL_ERROR",
-        message: "Failed to calculate reminders",
-      },
-    });
   }
-});
+
+  const reminders = reminderDaysArray
+    ? await calculateReminders(reminderDaysArray)
+    : await calculateReminders();
+
+  routeLogger.info(`Calculated ${reminders.length} compliance reminders`);
+  res.json({
+    data: reminders,
+    summary: {
+      total: reminders.length,
+      critical: reminders.filter(r => r.reminderLevel === 'critical').length,
+      warning: reminders.filter(r => r.reminderLevel === 'warning').length,
+      info: reminders.filter(r => r.reminderLevel === 'info').length,
+    },
+  });
+}));
 
 /**
  * GET /api/compliance/types

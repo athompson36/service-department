@@ -4,34 +4,25 @@ import { authenticateApiKey } from "../middleware/auth";
 import { requireAdmin } from "../middleware/authorization";
 import { AuthenticatedRequest } from "../middleware/auth";
 import { generateApiKey, hashApiKey } from "../middleware/auth";
+import { validateId } from "../utils/validation";
+import { logger } from "../utils/logger";
+import { asyncHandler, NotFoundError, ValidationError } from "../utils/errors";
 
 export const usersRouter = Router();
+const routeLogger = logger.withContext('UsersRoute');
 
 // /me endpoint should be accessible to any authenticated user (staff or admin)
 // Apply authentication middleware to /me route specifically
 usersRouter.use("/me", authenticateApiKey);
-usersRouter.get("/me", async (req: AuthenticatedRequest, res: Response) => {
-  console.log('[DEBUG] ========================================');
-  console.log('[DEBUG] /me route handler called');
-  console.log('[DEBUG] req.user:', req.user ? { id: req.user.id, email: req.user.email } : 'null');
-  console.log('[DEBUG] req.apiKey:', req.apiKey ? { id: req.apiKey.id, userId: req.apiKey.userId } : 'null');
-  console.log('[DEBUG] req.path:', req.path);
-  console.log('[DEBUG] req.url:', req.url);
-  console.log('[DEBUG] req.originalUrl:', req.originalUrl);
+usersRouter.get("/me", asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
+  routeLogger.debug('/me route handler called', { 
+    userId: req.user?.id, 
+    apiKeyId: req.apiKey?.id 
+  });
   
-  try {
-    if (!req.user) {
-      console.log('[DEBUG] No user found, returning 401');
-      if (!res.headersSent) {
-        return res.status(401).json({
-          error: {
-            code: "UNAUTHORIZED",
-            message: "Not authenticated",
-          },
-        });
-      }
-      return;
-    }
+  if (!req.user) {
+    throw new ValidationError('Not authenticated');
+  }
 
     // First, try to get user with all fields (including employee fields if they exist)
     // If that fails due to missing columns, fall back to basic fields only
@@ -119,46 +110,13 @@ usersRouter.get("/me", async (req: AuthenticatedRequest, res: Response) => {
       salary: (user as any).salary ? Number((user as any).salary) : null,
     } : null;
 
-    if (!userData) {
-      return res.status(404).json({
-        error: {
-          code: "NOT_FOUND",
-          message: "User not found",
-        },
-      });
-    }
-
-    console.log('[DEBUG] Sending response with user data');
-    if (!res.headersSent) {
-      res.json({ data: userData });
-      console.log('[DEBUG] Response sent successfully');
-    } else {
-      console.error('[DEBUG] WARNING: Response already sent!');
-    }
-  } catch (error: any) {
-    console.error('[DEBUG] ========================================');
-    console.error("Error fetching current user:", error);
-    console.error("Error type:", error.constructor.name);
-    console.error("Error stack:", error.stack);
-    console.error("Error message:", error.message);
-    if (error.code) {
-      console.error("Error code:", error.code);
-    }
-    console.error('[DEBUG] ========================================');
-    
-    if (!res.headersSent) {
-      res.status(500).json({
-        error: {
-          code: "INTERNAL_ERROR",
-          message: "Failed to fetch user",
-          details: process.env.NODE_ENV === 'development' ? error.message : undefined,
-        },
-      });
-    } else {
-      console.error('[DEBUG] WARNING: Cannot send error response - headers already sent');
-    }
+  if (!userData) {
+    throw new NotFoundError('User', req.user.id);
   }
-});
+
+  routeLogger.info(`Fetched current user: ${req.user.id}`);
+  res.json({ data: userData });
+}));
 
 // All other routes require authentication and admin role
 usersRouter.use(authenticateApiKey);

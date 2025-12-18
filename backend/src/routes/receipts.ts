@@ -16,8 +16,12 @@ import {
   findReceiptAssignments,
   assignReceipt,
 } from '../services/receiptService';
+import { validateId, sanitizeString } from '../utils/validation';
+import { logger } from '../utils/logger';
+import { asyncHandler, NotFoundError, ValidationError } from '../utils/errors';
 
 export const receiptsRouter = Router();
+const routeLogger = logger.withContext('ReceiptsRoute');
 
 // All routes require authentication
 receiptsRouter.use(authenticateApiKey);
@@ -70,30 +74,32 @@ const upload = multer({
  * POST /api/receipts/upload
  * Upload a receipt image and process it
  */
-receiptsRouter.post('/upload', upload.single('receipt'), async (req: AuthenticatedRequest, res: Response) => {
-  try {
-    if (!req.file) {
-      return res.status(400).json({
-        success: false,
-        error: { message: 'Receipt image is required' },
-      });
-    }
+receiptsRouter.post('/upload', upload.single('receipt'), asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
+  if (!req.file) {
+    throw new ValidationError('Receipt image is required');
+  }
 
-    const { notes, jobId, category } = req.body;
-    const userId = req.user?.id;
+  const { notes, jobId, category } = req.body;
+  const userId = req.user?.id;
+  
+  routeLogger.debug('Uploading receipt', { jobId, category });
 
-    // Validate jobId if provided
-    if (jobId) {
-      const job = await prisma.job.findUnique({
-        where: { id: jobId },
-      });
-      if (!job) {
-        return res.status(400).json({
-          success: false,
-          error: { message: 'Job not found' },
-        });
-      }
+  // Validate jobId if provided
+  if (jobId) {
+    if (!validateId(jobId)) {
+      throw new ValidationError('Invalid job ID format');
     }
+    const job = await prisma.job.findUnique({
+      where: { id: jobId },
+    });
+    if (!job) {
+      throw new NotFoundError('Job', jobId);
+    }
+  }
+
+  // Sanitize inputs
+  const sanitizedNotes = notes ? sanitizeString(notes, 1000) : null;
+  const sanitizedCategory = category ? sanitizeString(category, 100) : null;
 
     // Extract receipt data using OCR and AI
     let extractedData = null;
@@ -115,12 +121,12 @@ receiptsRouter.post('/upload', upload.single('receipt'), async (req: Authenticat
         categorization = await categorizeReceipt(extractedData);
       }
     } catch (error: any) {
-      console.error('Error processing receipt:', error);
+      routeLogger.warn('Error processing receipt (non-blocking)', { error: (error as Error).message });
       // Continue even if extraction fails
     }
 
     // Use provided category or AI categorization
-    const finalCategory = category || categorization?.category || null;
+    const finalCategory = sanitizedCategory || categorization?.category || null;
 
     // Create receipt record
     const receipt = await prisma.receipt.create({
@@ -144,28 +150,18 @@ receiptsRouter.post('/upload', upload.single('receipt'), async (req: Authenticat
         categorizedAt: finalCategory ? new Date() : null,
         uploadedBy: userId || null,
         uploadedVia: 'mobile_app',
-        notes: notes || null,
+        notes: sanitizedNotes,
       },
     });
 
+    routeLogger.info(`Receipt uploaded and processed: ${receipt.id}`);
     res.json({
       success: true,
       data: receipt,
       message: 'Receipt uploaded and processed successfully',
     });
-  } catch (error: any) {
-    // Clean up uploaded file if error occurred
-    if (req.file && fs.existsSync(req.file.path)) {
-      fs.unlinkSync(req.file.path);
-    }
-
-    console.error('Error uploading receipt:', error);
-    res.status(500).json({
-      success: false,
-      error: { message: error.message || 'Failed to upload receipt' },
-    });
-  }
-});
+})
+);
 
 /**
  * GET /api/receipts

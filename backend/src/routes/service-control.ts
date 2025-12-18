@@ -11,10 +11,13 @@ import { requireAdmin } from '../middleware/authorization';
 import { exec } from 'child_process';
 import { promisify } from 'util';
 import { checkDatabaseHealth } from '../services/healthMonitoringService';
+import { logger } from '../utils/logger';
+import { asyncHandler } from '../utils/errors';
 
 const execAsync = promisify(exec);
 
 export const serviceControlRouter = Router();
+const routeLogger = logger.withContext('ServiceControlRoute');
 
 // Apply authentication (no rate limiting)
 serviceControlRouter.use(authenticateApiKey);
@@ -24,87 +27,80 @@ serviceControlRouter.use(requireAdmin);
  * GET /api/service/status
  * Get backend service status
  */
-serviceControlRouter.get('/status', async (req: AuthenticatedRequest, res: Response) => {
+serviceControlRouter.get('/status', asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
+  routeLogger.debug('Checking service status');
+  
+  // Check if container is running
+  let containerStatus = 'unknown';
+  let containerId = null;
+  let uptime = null;
+  let version = '1.0.0';
+
   try {
-    // Check if container is running
-    let containerStatus = 'unknown';
-    let containerId = null;
-    let uptime = null;
-    let version = '1.0.0';
-
-    try {
-      // Try to get container info
-      const { stdout: containerInfo } = await execAsync(
-        'docker ps --filter "name=service-department-backend" --format "{{.Status}}|{{.ID}}"'
-      );
+    // Try to get container info
+    const { stdout: containerInfo } = await execAsync(
+      'docker ps --filter "name=service-department-backend" --format "{{.Status}}|{{.ID}}"'
+    );
+    
+    if (containerInfo.trim()) {
+      const [status, id] = containerInfo.trim().split('|');
+      containerStatus = status.toLowerCase().includes('up') ? 'running' : 'stopped';
+      containerId = id;
       
-      if (containerInfo.trim()) {
-        const [status, id] = containerInfo.trim().split('|');
-        containerStatus = status.toLowerCase().includes('up') ? 'running' : 'stopped';
-        containerId = id;
-        
-        // Get uptime
-        if (containerStatus === 'running') {
-          try {
-            const { stdout: uptimeInfo } = await execAsync(
-              `docker inspect --format='{{.State.StartedAt}}' ${id}`
-            );
-            if (uptimeInfo) {
-              const startTime = new Date(uptimeInfo.trim());
-              const now = new Date();
-              const diffMs = now.getTime() - startTime.getTime();
-              const hours = Math.floor(diffMs / (1000 * 60 * 60));
-              const minutes = Math.floor((diffMs % (1000 * 60 * 60)) / (1000 * 60));
-              uptime = `${hours}h ${minutes}m`;
-            }
-          } catch {
-            // Ignore uptime errors
+      // Get uptime
+      if (containerStatus === 'running') {
+        try {
+          const { stdout: uptimeInfo } = await execAsync(
+            `docker inspect --format='{{.State.StartedAt}}' ${id}`
+          );
+          if (uptimeInfo) {
+            const startTime = new Date(uptimeInfo.trim());
+            const now = new Date();
+            const diffMs = now.getTime() - startTime.getTime();
+            const hours = Math.floor(diffMs / (1000 * 60 * 60));
+            const minutes = Math.floor((diffMs % (1000 * 60 * 60)) / (1000 * 60));
+            uptime = `${hours}h ${minutes}m`;
           }
+        } catch {
+          // Ignore uptime errors
         }
-      } else {
-        containerStatus = 'stopped';
       }
-    } catch (error) {
-      // Docker command failed - might not have access
-      console.warn('Could not check Docker container status:', error);
-      // Fall back to health check
-      try {
-        const dbHealth = await checkDatabaseHealth();
-        containerStatus = dbHealth.status === 'down' ? 'stopped' : 'running';
-      } catch {
-        containerStatus = 'unknown';
-      }
+    } else {
+      containerStatus = 'stopped';
     }
-
-    // Check if service is healthy (can respond to requests)
-    let healthy = false;
+  } catch (error) {
+    // Docker command failed - might not have access
+    routeLogger.warn('Could not check Docker container status', { error: (error as Error).message });
+    // Fall back to health check
     try {
       const dbHealth = await checkDatabaseHealth();
-      healthy = dbHealth.status === 'healthy' || dbHealth.status === 'degraded';
+      containerStatus = dbHealth.status === 'down' ? 'stopped' : 'running';
     } catch {
-      healthy = false;
+      containerStatus = 'unknown';
     }
-
-    res.json({
-      data: {
-        status: containerStatus,
-        healthy,
-        uptime,
-        version,
-        containerId,
-        timestamp: new Date().toISOString(),
-      },
-    });
-  } catch (error: any) {
-    console.error('Error getting service status:', error);
-    res.status(500).json({
-      error: {
-        code: 'SERVICE_STATUS_ERROR',
-        message: error.message || 'Failed to get service status',
-      },
-    });
   }
-});
+
+  // Check if service is healthy (can respond to requests)
+  let healthy = false;
+  try {
+    const dbHealth = await checkDatabaseHealth();
+    healthy = dbHealth.status === 'healthy' || dbHealth.status === 'degraded';
+  } catch {
+    healthy = false;
+  }
+
+  routeLogger.info('Service status checked', { status: containerStatus, healthy });
+  res.json({
+    data: {
+      status: containerStatus,
+      healthy,
+      uptime,
+      version,
+      containerId,
+      timestamp: new Date().toISOString(),
+    },
+  });
+}));
 
 /**
  * POST /api/service/restart

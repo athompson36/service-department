@@ -12,10 +12,14 @@ import { promisify } from 'util';
 import * as fs from 'fs';
 import * as path from 'path';
 import { Pool } from 'pg';
+import { sanitizeString } from '../utils/validation';
+import { logger } from '../utils/logger';
+import { asyncHandler, ValidationError } from '../utils/errors';
 
 const execAsync = promisify(exec);
 
 export const databaseUtilitiesRouter = Router();
+const routeLogger = logger.withContext('DatabaseUtilitiesRoute');
 
 // Apply authentication (no rate limiting)
 databaseUtilitiesRouter.use(authenticateApiKey);
@@ -25,124 +29,115 @@ databaseUtilitiesRouter.use(requireAdmin);
  * GET /api/database-utilities/status
  * Get status of all database tables
  */
-databaseUtilitiesRouter.get('/status', async (req: AuthenticatedRequest, res: Response) => {
-  try {
-    const tables = [
-      'part',
-      'job',
-      'customer',
-      'user',
-      'quote',
-      'invoice',
-      'timeCard',
-      'email',
-      'supplier',
-      'supplierPart',
-      'jobMaterial',
-      'purchaseOrder',
-      'supplierInvoice',
-      'bankAccount',
-      'bankTransaction',
-      'complianceItem',
-      'apiKey',
-      'jobFile',
-      'employeeLicense',
-      'jobAssignment',
-      'receipt',
-      'costSavings',
-    ];
+databaseUtilitiesRouter.get('/status', asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
+  routeLogger.debug('Getting database status');
+  
+  const tables = [
+    'part',
+    'job',
+    'customer',
+    'user',
+    'quote',
+    'invoice',
+    'timeCard',
+    'email',
+    'supplier',
+    'supplierPart',
+    'jobMaterial',
+    'purchaseOrder',
+    'supplierInvoice',
+    'bankAccount',
+    'bankTransaction',
+    'complianceItem',
+    'apiKey',
+    'jobFile',
+    'employeeLicense',
+    'jobAssignment',
+    'receipt',
+    'costSavings',
+  ];
 
-    const statusPromises = tables.map(async (table) => {
-      try {
-        const count = await (prisma as any)[table].count();
-        return {
-          name: table,
-          count,
-          status: 'ok' as const,
-        };
-      } catch (error: any) {
-        return {
-          name: table,
-          count: 0,
-          status: 'error' as const,
-          error: error.message,
-        };
-      }
-    });
-
-    const statuses = await Promise.all(statusPromises);
-
-    // Get overall database health
-    let dbHealth = 'healthy';
+  const statusPromises = tables.map(async (table) => {
     try {
-      await prisma.$queryRaw`SELECT 1`;
-    } catch (error) {
-      dbHealth = 'error';
+      const count = await (prisma as any)[table].count();
+      return {
+        name: table,
+        count,
+        status: 'ok' as const,
+      };
+    } catch (error: any) {
+      routeLogger.warn(`Error counting table: ${table}`, { error: error.message });
+      return {
+        name: table,
+        count: 0,
+        status: 'error' as const,
+        error: error.message,
+      };
     }
+  });
 
-    res.json({
-      success: true,
-      data: {
-        overall: dbHealth,
-        tables: statuses,
-        timestamp: new Date().toISOString(),
-      },
-    });
-  } catch (error: any) {
-    console.error('Error getting database status:', error);
-    res.status(500).json({
-      success: false,
-      error: {
-        code: 'INTERNAL_ERROR',
-        message: error.message || 'Failed to get database status',
-      },
-    });
+  const statuses = await Promise.all(statusPromises);
+
+  // Get overall database health
+  let dbHealth = 'healthy';
+  try {
+    await prisma.$queryRaw`SELECT 1`;
+  } catch (error) {
+    dbHealth = 'error';
+    routeLogger.warn('Database health check failed', { error: (error as Error).message });
   }
-});
+
+  routeLogger.info('Database status retrieved successfully');
+  res.json({
+    success: true,
+    data: {
+      overall: dbHealth,
+      tables: statuses,
+      timestamp: new Date().toISOString(),
+    },
+  });
+}));
 
 /**
  * POST /api/database-utilities/repair/:table
  * Repair/optimize a specific database table
  */
-databaseUtilitiesRouter.post('/repair/:table', async (req: AuthenticatedRequest, res: Response) => {
-  try {
-    const { table } = req.params;
+databaseUtilitiesRouter.post('/repair/:table', asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
+  const { table } = req.params;
+  
+  routeLogger.debug(`Repairing database table: ${table}`);
 
-    // Validate table name (prevent SQL injection)
-    const validTables = [
-      'part',
-      'job',
-      'customer',
-      'user',
-      'quote',
-      'invoice',
-      'timeCard',
-      'email',
-      'supplier',
-      'supplierPart',
-      'jobMaterial',
-      'purchaseOrder',
-      'supplierInvoice',
-      'bankAccount',
-      'bankTransaction',
-      'complianceItem',
-      'apiKey',
-      'jobFile',
-      'employeeLicense',
-      'jobAssignment',
-      'receipt',
-      'costSavings',
-    ];
+  // Validate table name (prevent SQL injection)
+  const validTables = [
+    'part',
+    'job',
+    'customer',
+    'user',
+    'quote',
+    'invoice',
+    'timeCard',
+    'email',
+    'supplier',
+    'supplierPart',
+    'jobMaterial',
+    'purchaseOrder',
+    'supplierInvoice',
+    'bankAccount',
+    'bankTransaction',
+    'complianceItem',
+    'apiKey',
+    'jobFile',
+    'employeeLicense',
+    'jobAssignment',
+    'receipt',
+    'costSavings',
+  ];
 
-    if (!validTables.includes(table)) {
-      return res.status(400).json({
-        success: false,
-        error: {
-          code: 'INVALID_TABLE',
-          message: `Invalid table name: ${table}`,
-        },
-      });
-    }
+  // Sanitize table name
+  const sanitizedTable = sanitizeString(table, 50);
+  if (!validTables.includes(sanitizedTable)) {
+    throw new ValidationError(`Invalid table name: ${sanitizedTable}`);
+  }
 
     // Perform table maintenance
     try {

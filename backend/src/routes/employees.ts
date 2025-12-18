@@ -8,8 +8,12 @@ import prisma from '../lib/prisma';
 import { AuthenticatedRequest } from '../middleware/auth';
 import { requireAdmin, requireStaff } from '../middleware/authorization';
 import { generateApiKey, hashApiKey } from '../middleware/auth';
+import { validateId, sanitizeString, validateEmail, validatePhone } from '../utils/validation';
+import { logger } from '../utils/logger';
+import { asyncHandler, NotFoundError, ValidationError, ConflictError, ForbiddenError } from '../utils/errors';
 
 export const employeesRouter = Router();
+const routeLogger = logger.withContext('EmployeesRoute');
 
 // All routes require authentication
 employeesRouter.use(requireStaff);
@@ -18,86 +22,81 @@ employeesRouter.use(requireStaff);
  * GET /api/employees
  * List all employees (admin only for full list, staff can see active employees)
  */
-employeesRouter.get('/', async (req: AuthenticatedRequest, res: Response) => {
-  try {
-    const { includeInactive, search } = req.query;
-    const isAdmin = req.user?.role === 'admin';
+employeesRouter.get('/', asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
+  const { includeInactive, search } = req.query;
+  const isAdmin = req.user?.role === 'admin';
+  
+  routeLogger.debug('Fetching employees', { includeInactive, search, isAdmin });
 
-    const where: any = {};
-    
-    // Non-admins can only see active employees
-    if (!isAdmin) {
-      where.isActive = true;
-    } else if (includeInactive !== 'true') {
-      where.isActive = true;
-    }
-
-    // Search filter
-    if (search) {
-      where.OR = [
-        { name: { contains: search as string, mode: 'insensitive' } },
-        { email: { contains: search as string, mode: 'insensitive' } },
-        { employeeId: { contains: search as string, mode: 'insensitive' } },
-      ];
-    }
-
-    const employees = await prisma.user.findMany({
-      where,
-      include: {
-        apiKey: {
-          select: {
-            id: true,
-            name: true,
-            lastUsedAt: true,
-            isActive: true,
-          },
-        },
-        licenses: {
-          where: { isActive: true },
-        },
-        _count: {
-          select: {
-            timeCards: true,
-            jobAssignments: true,
-          },
-        },
-      },
-      orderBy: {
-        name: 'asc',
-      },
-    });
-
-    res.json({ data: employees });
-  } catch (error: any) {
-    console.error('Error fetching employees:', error);
-    res.status(500).json({
-      error: {
-        code: 'INTERNAL_ERROR',
-        message: 'Failed to fetch employees',
-      },
-    });
+  const where: any = {};
+  
+  // Non-admins can only see active employees
+  if (!isAdmin) {
+    where.isActive = true;
+  } else if (includeInactive !== 'true') {
+    where.isActive = true;
   }
-});
+
+  // Search filter
+  if (search) {
+    const searchTerm = sanitizeString(search as string, 100);
+    where.OR = [
+      { name: { contains: searchTerm, mode: 'insensitive' } },
+      { email: { contains: searchTerm, mode: 'insensitive' } },
+      { employeeId: { contains: searchTerm, mode: 'insensitive' } },
+    ];
+  }
+
+  const employees = await prisma.user.findMany({
+    where,
+    include: {
+      apiKey: {
+        select: {
+          id: true,
+          name: true,
+          lastUsedAt: true,
+          isActive: true,
+        },
+      },
+      licenses: {
+        where: { isActive: true },
+      },
+      _count: {
+        select: {
+          timeCards: true,
+          jobAssignments: true,
+        },
+      },
+    },
+    orderBy: {
+      name: 'asc',
+    },
+  });
+
+  routeLogger.info(`Fetched ${employees.length} employees`);
+  res.json({ data: employees });
+}));
 
 /**
  * GET /api/employees/:id
  * Get a single employee by ID
  */
-employeesRouter.get('/:id', async (req: AuthenticatedRequest, res: Response) => {
-  try {
-    const { id } = req.params;
-    const isAdmin = req.user?.role === 'admin';
-    const userId = req.user?.id;
+employeesRouter.get('/:id', asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
+  const { id } = req.params;
+  const isAdmin = req.user?.role === 'admin';
+  const userId = req.user?.id;
+  
+  routeLogger.debug(`Fetching employee: ${id}`);
 
-    // Non-admins can only view their own profile
-    if (!isAdmin && id !== userId) {
-      return res.status(403).json({
-        error: {
-          code: 'FORBIDDEN',
-          message: 'You can only view your own profile',
-        },
-      });
-    }
+  // Validate ID format
+  if (!validateId(id)) {
+    throw new ValidationError('Invalid employee ID format');
+  }
+
+  // Non-admins can only view their own profile
+  if (!isAdmin && id !== userId) {
+    throw new ForbiddenError('You can only view your own profile');
+  }
 
     const employee = await prisma.user.findUnique({
       where: { id },
@@ -141,69 +140,57 @@ employeesRouter.get('/:id', async (req: AuthenticatedRequest, res: Response) => 
       },
     });
 
-    if (!employee) {
-      return res.status(404).json({
-        error: {
-          code: 'NOT_FOUND',
-          message: 'Employee not found',
-        },
-      });
-    }
-
-    res.json({ data: employee });
-  } catch (error: any) {
-    console.error('Error fetching employee:', error);
-    res.status(500).json({
-      error: {
-        code: 'INTERNAL_ERROR',
-        message: 'Failed to fetch employee',
-      },
-    });
+  if (!employee) {
+    throw new NotFoundError('Employee', id);
   }
-});
+
+  routeLogger.info(`Fetched employee: ${id}`);
+  res.json({ data: employee });
+}));
 
 /**
  * POST /api/employees
  * Create a new employee (admin only)
  */
-employeesRouter.post('/', requireAdmin, async (req: AuthenticatedRequest, res: Response) => {
-  try {
-    const {
-      email,
-      name,
-      phone,
-      role,
-      employeeId,
-      hireDate,
-      hourlyRate,
-      salary,
-      payType,
-      addressLine1,
-      addressLine2,
-      city,
-      state,
-      postalCode,
-      emergencyContactName,
-      emergencyContactPhone,
-    } = req.body;
+employeesRouter.post('/', requireAdmin, asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
+  const {
+    email,
+    name,
+    phone,
+    role,
+    employeeId,
+    hireDate,
+    hourlyRate,
+    salary,
+    payType,
+    addressLine1,
+    addressLine2,
+    city,
+    state,
+    postalCode,
+    emergencyContactName,
+    emergencyContactPhone,
+  } = req.body;
+  
+  routeLogger.debug('Creating employee', { email, name });
 
-    if (!email || !name) {
-      return res.status(400).json({
-        error: {
-          code: 'VALIDATION_ERROR',
-          message: 'email and name are required',
-        },
-      });
-    }
+  if (!email || !name) {
+    throw new ValidationError('email and name are required');
+  }
 
-    if (role && !['admin', 'staff'].includes(role)) {
-      return res.status(400).json({
-        error: {
-          code: 'VALIDATION_ERROR',
-          message: "role must be 'admin' or 'staff'",
-        },
-      });
-    }
+  // Validate email format
+  if (!validateEmail(email)) {
+    throw new ValidationError('Invalid email format');
+  }
+
+  // Validate phone if provided
+  if (phone && !validatePhone(phone)) {
+    throw new ValidationError('Invalid phone format');
+  }
+
+  if (role && !['admin', 'staff'].includes(role)) {
+    throw new ValidationError("role must be 'admin' or 'staff'");
+  }
 
     // Generate API key for the employee
     const apiKey = await generateApiKey();
@@ -285,21 +272,22 @@ employeesRouter.post('/', requireAdmin, async (req: AuthenticatedRequest, res: R
  * PUT /api/employees/:id
  * Update an employee (admin only, or employee updating their own profile)
  */
-employeesRouter.put('/:id', async (req: AuthenticatedRequest, res: Response) => {
-  try {
-    const { id } = req.params;
-    const isAdmin = req.user?.role === 'admin';
-    const userId = req.user?.id;
+employeesRouter.put('/:id', asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
+  const { id } = req.params;
+  const isAdmin = req.user?.role === 'admin';
+  const userId = req.user?.id;
+  
+  routeLogger.debug(`Updating employee: ${id}`);
 
-    // Non-admins can only update their own profile (limited fields)
-    if (!isAdmin && id !== userId) {
-      return res.status(403).json({
-        error: {
-          code: 'FORBIDDEN',
-          message: 'You can only update your own profile',
-        },
-      });
-    }
+  // Validate ID format
+  if (!validateId(id)) {
+    throw new ValidationError('Invalid employee ID format');
+  }
+
+  // Non-admins can only update their own profile (limited fields)
+  if (!isAdmin && id !== userId) {
+    throw new ForbiddenError('You can only update your own profile');
+  }
 
     const {
       name,
@@ -321,100 +309,113 @@ employeesRouter.put('/:id', async (req: AuthenticatedRequest, res: Response) => 
       isActive,
     } = req.body;
 
-    // Only admins can change role and isActive
-    const updateData: any = {};
-    if (name) updateData.name = name;
-    if (phone !== undefined) updateData.phone = phone;
-    if (addressLine1 !== undefined) updateData.addressLine1 = addressLine1;
-    if (addressLine2 !== undefined) updateData.addressLine2 = addressLine2;
-    if (city !== undefined) updateData.city = city;
-    if (state !== undefined) updateData.state = state;
-    if (postalCode !== undefined) updateData.postalCode = postalCode;
-    if (emergencyContactName !== undefined) updateData.emergencyContactName = emergencyContactName;
-    if (emergencyContactPhone !== undefined) updateData.emergencyContactPhone = emergencyContactPhone;
+  // Check if employee exists
+  const existing = await prisma.user.findUnique({
+    where: { id },
+  });
 
-    if (isAdmin) {
-      if (role && ['admin', 'staff'].includes(role)) updateData.role = role;
-      if (isActive !== undefined) updateData.isActive = isActive;
-      if (employeeId !== undefined) updateData.employeeId = employeeId;
-      if (hireDate !== undefined) updateData.hireDate = hireDate ? new Date(hireDate) : null;
-      if (terminationDate !== undefined) updateData.terminationDate = terminationDate ? new Date(terminationDate) : null;
-      if (hourlyRate !== undefined) updateData.hourlyRate = hourlyRate ? parseFloat(hourlyRate) : null;
-      if (salary !== undefined) updateData.salary = salary ? parseFloat(salary) : null;
-      if (payType !== undefined) updateData.payType = payType;
-    }
-
-    const employee = await prisma.user.update({
-      where: { id },
-      data: updateData,
-      include: {
-        apiKey: {
-          select: {
-            id: true,
-            name: true,
-            lastUsedAt: true,
-            isActive: true,
-          },
-        },
-        licenses: {
-          where: { isActive: true },
-        },
-      },
-    });
-
-    res.json({ data: employee });
-  } catch (error: any) {
-    console.error('Error updating employee:', error);
-    res.status(500).json({
-      error: {
-        code: 'INTERNAL_ERROR',
-        message: 'Failed to update employee',
-      },
-    });
+  if (!existing) {
+    throw new NotFoundError('Employee', id);
   }
-});
+
+  // Only admins can change role and isActive
+  const updateData: any = {};
+  if (name) updateData.name = sanitizeString(name, 255);
+  if (phone !== undefined) {
+    if (phone && !validatePhone(phone)) {
+      throw new ValidationError('Invalid phone format');
+    }
+    updateData.phone = phone ? sanitizeString(phone, 50) : null;
+  }
+  if (addressLine1 !== undefined) updateData.addressLine1 = addressLine1 ? sanitizeString(addressLine1, 255) : null;
+  if (addressLine2 !== undefined) updateData.addressLine2 = addressLine2 ? sanitizeString(addressLine2, 255) : null;
+  if (city !== undefined) updateData.city = city ? sanitizeString(city, 100) : null;
+  if (state !== undefined) updateData.state = state ? sanitizeString(state, 2).toUpperCase() : null;
+  if (postalCode !== undefined) updateData.postalCode = postalCode ? sanitizeString(postalCode, 10) : null;
+  if (emergencyContactName !== undefined) updateData.emergencyContactName = emergencyContactName ? sanitizeString(emergencyContactName, 255) : null;
+  if (emergencyContactPhone !== undefined) {
+    if (emergencyContactPhone && !validatePhone(emergencyContactPhone)) {
+      throw new ValidationError('Invalid emergency contact phone format');
+    }
+    updateData.emergencyContactPhone = emergencyContactPhone ? sanitizeString(emergencyContactPhone, 50) : null;
+  }
+
+  if (isAdmin) {
+    if (role && ['admin', 'staff'].includes(role)) updateData.role = role;
+    if (isActive !== undefined) updateData.isActive = isActive;
+    if (employeeId !== undefined) updateData.employeeId = employeeId ? sanitizeString(employeeId, 50) : null;
+    if (hireDate !== undefined) updateData.hireDate = hireDate ? new Date(hireDate) : null;
+    if (terminationDate !== undefined) updateData.terminationDate = terminationDate ? new Date(terminationDate) : null;
+    if (hourlyRate !== undefined) updateData.hourlyRate = hourlyRate ? parseFloat(hourlyRate.toString()) : null;
+    if (salary !== undefined) updateData.salary = salary ? parseFloat(salary.toString()) : null;
+    if (payType !== undefined) updateData.payType = payType ? sanitizeString(payType, 50) : null;
+  }
+
+  const employee = await prisma.user.update({
+    where: { id },
+    data: updateData,
+    include: {
+      apiKey: {
+        select: {
+          id: true,
+          name: true,
+          lastUsedAt: true,
+          isActive: true,
+        },
+      },
+      licenses: {
+        where: { isActive: true },
+      },
+    },
+  });
+
+  routeLogger.info(`Updated employee: ${id}`);
+  res.json({ data: employee });
+}));
 
 /**
  * DELETE /api/employees/:id
  * Deactivate an employee (admin only)
  */
-employeesRouter.delete('/:id', requireAdmin, async (req: AuthenticatedRequest, res: Response) => {
-  try {
-    const { id } = req.params;
+employeesRouter.delete('/:id', requireAdmin, asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
+  const { id } = req.params;
+  
+  routeLogger.debug(`Deactivating employee: ${id}`);
 
-    // Don't allow deleting yourself
-    if (id === req.user?.id) {
-      return res.status(400).json({
-        error: {
-          code: 'VALIDATION_ERROR',
-          message: 'You cannot deactivate your own account',
-        },
-      });
-    }
-
-    // Soft delete by setting isActive to false
-    const employee = await prisma.user.update({
-      where: { id },
-      data: {
-        isActive: false,
-        terminationDate: new Date(),
-      },
-    });
-
-    res.json({
-      data: employee,
-      message: 'Employee deactivated successfully',
-    });
-  } catch (error: any) {
-    console.error('Error deactivating employee:', error);
-    res.status(500).json({
-      error: {
-        code: 'INTERNAL_ERROR',
-        message: 'Failed to deactivate employee',
-      },
-    });
+  // Validate ID format
+  if (!validateId(id)) {
+    throw new ValidationError('Invalid employee ID format');
   }
-});
+
+  // Don't allow deleting yourself
+  if (id === req.user?.id) {
+    throw new ValidationError('You cannot deactivate your own account');
+  }
+
+  // Check if employee exists
+  const existing = await prisma.user.findUnique({
+    where: { id },
+  });
+
+  if (!existing) {
+    throw new NotFoundError('Employee', id);
+  }
+
+  // Soft delete by setting isActive to false
+  const employee = await prisma.user.update({
+    where: { id },
+    data: {
+      isActive: false,
+      terminationDate: new Date(),
+    },
+  });
+
+  routeLogger.info(`Deactivated employee: ${id}`);
+  res.json({
+    data: employee,
+    message: 'Employee deactivated successfully',
+  });
+}));
 
 // ============================================
 // Employee Licenses

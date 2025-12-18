@@ -3,15 +3,18 @@ import multer from "multer";
 import path from "path";
 import fs from "fs";
 import prisma from "../lib/prisma";
-import { validatePart } from "../utils/validation";
+import { validatePart, validateId, sanitizeString } from "../utils/validation";
 import { extractMaterialListFromImages } from "../services/openaiService";
 import { extractTextFromImage } from "../services/ocrService";
 import { authenticateApiKey } from "../middleware/auth";
 import * as XLSX from "xlsx";
 import { analyzeCSVStructure, mapCSVRowToPart } from "../services/csvAnalysisService";
 import { analyzeAndNormalizePartsBatch } from "../services/partsDatabaseMaintenanceService";
+import { logger } from "../utils/logger";
+import { asyncHandler, NotFoundError, ValidationError, ConflictError } from "../utils/errors";
 
 export const partsRouter = Router();
+const routeLogger = logger.withContext('PartsRoute');
 
 // Configure multer for file uploads
 const uploadsDir = path.join(__dirname, '../../uploads');
@@ -69,91 +72,76 @@ const upload = multer({
  * GET /api/parts
  * List all parts with optional filtering
  */
-partsRouter.get("/", async (req: Request, res: Response) => {
-  try {
-    const { category, search, isCommon, isTruckStock } = req.query;
+partsRouter.get("/", asyncHandler(async (req: Request, res: Response) => {
+  const { category, search, isCommon, isTruckStock } = req.query;
+  
+  routeLogger.debug('Fetching parts list', { query: req.query });
 
-    const where: any = {};
+  const where: any = {};
 
-    if (category) {
-      where.category = category as string;
-    }
+  if (category) {
+    where.category = sanitizeString(category as string, 100);
+  }
 
-    if (search) {
-      where.OR = [
-        { name: { contains: search as string, mode: "insensitive" } },
-        { description: { contains: search as string, mode: "insensitive" } },
-        { partNumber: { contains: search as string, mode: "insensitive" } },
-      ];
-    }
+  if (search) {
+    const searchTerm = sanitizeString(search as string, 100);
+    where.OR = [
+      { name: { contains: searchTerm, mode: "insensitive" } },
+      { description: { contains: searchTerm, mode: "insensitive" } },
+      { partNumber: { contains: searchTerm, mode: "insensitive" } },
+    ];
+  }
 
-    if (isCommon !== undefined) {
-      where.isCommon = isCommon === "true";
-    }
+  if (isCommon !== undefined) {
+    where.isCommon = isCommon === "true";
+  }
 
-    if (isTruckStock !== undefined) {
-      where.isTruckStock = isTruckStock === "true";
-    }
+  if (isTruckStock !== undefined) {
+    where.isTruckStock = isTruckStock === "true";
+  }
 
-    const parts = await prisma.part.findMany({
-      where,
-      include: {
-        _count: {
-          select: {
-            supplierParts: true,
-            jobMaterials: true,
-          },
+  const parts = await prisma.part.findMany({
+    where,
+    include: {
+      _count: {
+        select: {
+          supplierParts: true,
+          jobMaterials: true,
         },
       },
-      orderBy: [
-        { isCommon: "desc" },
-        { name: "asc" },
-      ],
-    });
+    },
+    orderBy: [
+      { isCommon: "desc" },
+      { name: "asc" },
+    ],
+  });
 
-    console.log(`[PARTS] GET /api/parts - Found ${parts.length} parts`);
-    console.log(`[PARTS] Query params:`, req.query);
-    res.json({ data: parts });
-  } catch (error: any) {
-    console.error("Error fetching parts:", error);
-    res.status(500).json({
-      error: {
-        code: "INTERNAL_ERROR",
-        message: "Failed to fetch parts",
-      },
-    });
-  }
-});
+  routeLogger.info(`Fetched ${parts.length} parts`);
+  res.json({ data: parts });
+}));
 
 /**
  * GET /api/parts/categories
  * Get list of all part categories
  */
-partsRouter.get("/categories", async (_req: Request, res: Response) => {
-  try {
-    const categories = await prisma.part.findMany({
-      select: {
-        category: true,
-      },
-      distinct: ["category"],
-      orderBy: {
-        category: "asc",
-      },
-    });
+partsRouter.get("/categories", asyncHandler(async (req: Request, res: Response) => {
+  routeLogger.debug('Fetching part categories');
+  
+  const categories = await prisma.part.findMany({
+    select: {
+      category: true,
+    },
+    distinct: ["category"],
+    orderBy: {
+      category: "asc",
+    },
+  });
 
-    res.json({
-      data: categories.map((c) => c.category),
-    });
-  } catch (error: any) {
-    console.error("Error fetching categories:", error);
-    res.status(500).json({
-      error: {
-        code: "INTERNAL_ERROR",
-        message: "Failed to fetch categories",
-      },
-    });
-  }
-});
+  routeLogger.info(`Fetched ${categories.length} categories`);
+  res.json({
+    data: categories.map((c) => c.category),
+  });
+}));
 
 /**
  * GET /api/parts/most-used
@@ -235,244 +223,196 @@ partsRouter.get("/most-used", async (req: Request, res: Response) => {
  * GET /api/parts/:id
  * Get a single part by ID
  */
-partsRouter.get("/:id", async (req: Request, res: Response) => {
-  try {
-    const { id } = req.params;
+partsRouter.get("/:id", asyncHandler(async (req: Request, res: Response) => {
+  const { id } = req.params;
+  
+  routeLogger.debug(`Fetching part: ${id}`);
 
-    const part = await prisma.part.findUnique({
-      where: { id },
-      include: {
-        supplierParts: {
-          include: {
-            supplier: {
-              select: {
-                id: true,
-                name: true,
-              },
+  // Validate ID format
+  if (!validateId(id)) {
+    throw new ValidationError('Invalid part ID format');
+  }
+
+  const part = await prisma.part.findUnique({
+    where: { id },
+    include: {
+      supplierParts: {
+        include: {
+          supplier: {
+            select: {
+              id: true,
+              name: true,
             },
           },
         },
-        _count: {
-          select: {
-            jobMaterials: true,
-          },
+      },
+      _count: {
+        select: {
+          jobMaterials: true,
         },
       },
-    });
+    },
+  });
 
-    if (!part) {
-      return res.status(404).json({
-        error: {
-          code: "NOT_FOUND",
-          message: "Part not found",
-        },
-      });
-    }
-
-    res.json({ data: part });
-  } catch (error: any) {
-    console.error("Error fetching part:", error);
-    res.status(500).json({
-      error: {
-        code: "INTERNAL_ERROR",
-        message: "Failed to fetch part",
-      },
-    });
+  if (!part) {
+    throw new NotFoundError('Part', id);
   }
-});
+
+  routeLogger.info(`Fetched part: ${id}`);
+  res.json({ data: part });
+}));
 
 /**
  * POST /api/parts
  * Create a new part
  */
-partsRouter.post("/", async (req: Request, res: Response) => {
-  try {
-    const {
-      name,
-      partNumber,
-      category,
-      description,
-      defaultUnit,
-      isCommon,
-      isTruckStock,
-      metadataJson,
-    } = req.body;
+partsRouter.post("/", asyncHandler(async (req: Request, res: Response) => {
+  routeLogger.debug('Creating new part', { body: req.body });
 
-    // Validation using validation utility
-    const validation = validatePart(req.body);
-    if (!validation.isValid) {
-      return res.status(400).json({
-        error: {
-          code: "VALIDATION_ERROR",
-          message: "Validation failed",
-          details: validation.errors,
-        },
-      });
-    }
-
-    // Check for duplicate part number if provided
-    if (partNumber) {
-      const existing = await prisma.part.findUnique({
-        where: { partNumber },
-      });
-
-      if (existing) {
-        return res.status(409).json({
-          error: {
-            code: "DUPLICATE",
-            message: "Part with this part number already exists",
-          },
-        });
-      }
-    }
-
-    const part = await prisma.part.create({
-      data: {
-        name: name.trim(),
-        partNumber: partNumber?.trim() || null,
-        category: category.trim(),
-        description: description?.trim() || null,
-        defaultUnit: defaultUnit?.trim() || "each",
-        isCommon: isCommon === true,
-        isTruckStock: isTruckStock === true,
-        metadataJson: metadataJson || {},
-      },
-    });
-
-    res.status(201).json({ data: part });
-  } catch (error: any) {
-    console.error("Error creating part:", error);
-    res.status(500).json({
-      error: {
-        code: "INTERNAL_ERROR",
-        message: "Failed to create part",
-      },
-    });
+  // Validation using validation utility
+  const validation = validatePart(req.body);
+  if (!validation.isValid) {
+    throw new ValidationError('Validation failed', validation.errors);
   }
-});
+
+  const {
+    name,
+    partNumber,
+    category,
+    description,
+    defaultUnit,
+    isCommon,
+    isTruckStock,
+    metadataJson,
+  } = req.body;
+
+  // Check for duplicate part number if provided
+  if (partNumber) {
+    const existing = await prisma.part.findUnique({
+      where: { partNumber },
+    });
+
+    if (existing) {
+      throw new ConflictError('Part with this part number already exists');
+    }
+  }
+
+  // Sanitize inputs
+  const part = await prisma.part.create({
+    data: {
+      name: sanitizeString(name, 255),
+      partNumber: partNumber ? sanitizeString(partNumber, 100) : null,
+      category: sanitizeString(category, 100),
+      description: description ? sanitizeString(description, 2000) : null,
+      defaultUnit: defaultUnit ? sanitizeString(defaultUnit, 20) : "each",
+      isCommon: isCommon === true,
+      isTruckStock: isTruckStock === true,
+      metadataJson: metadataJson || {},
+    },
+  });
+
+  routeLogger.info(`Created part: ${part.id}`);
+  res.status(201).json({ data: part });
+}));
 
 /**
  * PUT /api/parts/:id
  * Update a part
  */
-partsRouter.put("/:id", async (req: Request, res: Response) => {
-  try {
-    const { id } = req.params;
-    const updateData = req.body;
+partsRouter.put("/:id", asyncHandler(async (req: Request, res: Response) => {
+  const { id } = req.params;
+  const updateData = req.body;
+  
+  routeLogger.debug(`Updating part: ${id}`);
 
-    // Check if part exists
-    const existing = await prisma.part.findUnique({
-      where: { id },
-    });
-
-    if (!existing) {
-      return res.status(404).json({
-        error: {
-          code: "NOT_FOUND",
-          message: "Part not found",
-        },
-      });
-    }
-
-    // Build update object
-    const data: any = {};
-    if (updateData.name !== undefined) data.name = updateData.name.trim();
-    if (updateData.partNumber !== undefined) {
-      const partNumber = updateData.partNumber?.trim() || null;
-      // Check for duplicate if changing part number
-      if (partNumber && partNumber !== existing.partNumber) {
-        const duplicate = await prisma.part.findUnique({
-          where: { partNumber },
-        });
-        if (duplicate) {
-          return res.status(409).json({
-            error: {
-              code: "DUPLICATE",
-              message: "Part with this part number already exists",
-            },
-          });
-        }
-      }
-      data.partNumber = partNumber;
-    }
-    if (updateData.category !== undefined) data.category = updateData.category.trim();
-    if (updateData.description !== undefined) data.description = updateData.description?.trim() || null;
-    if (updateData.defaultUnit !== undefined) data.defaultUnit = updateData.defaultUnit.trim();
-    if (updateData.isCommon !== undefined) data.isCommon = updateData.isCommon === true;
-    if (updateData.isTruckStock !== undefined) data.isTruckStock = updateData.isTruckStock === true;
-    if (updateData.metadataJson !== undefined) data.metadataJson = updateData.metadataJson;
-
-    const part = await prisma.part.update({
-      where: { id },
-      data,
-    });
-
-    res.json({ data: part });
-  } catch (error: any) {
-    console.error("Error updating part:", error);
-    res.status(500).json({
-      error: {
-        code: "INTERNAL_ERROR",
-        message: "Failed to update part",
-      },
-    });
+  // Validate ID format
+  if (!validateId(id)) {
+    throw new ValidationError('Invalid part ID format');
   }
-});
+
+  // Check if part exists
+  const existing = await prisma.part.findUnique({
+    where: { id },
+  });
+
+  if (!existing) {
+    throw new NotFoundError('Part', id);
+  }
+
+  // Build update object
+  const data: any = {};
+  if (updateData.name !== undefined) data.name = sanitizeString(updateData.name, 255);
+  if (updateData.partNumber !== undefined) {
+    const partNumber = updateData.partNumber ? sanitizeString(updateData.partNumber, 100) : null;
+    // Check for duplicate if changing part number
+    if (partNumber && partNumber !== existing.partNumber) {
+      const duplicate = await prisma.part.findUnique({
+        where: { partNumber },
+      });
+      if (duplicate) {
+        throw new ConflictError('Part with this part number already exists');
+      }
+    }
+    data.partNumber = partNumber;
+  }
+  if (updateData.category !== undefined) data.category = sanitizeString(updateData.category, 100);
+  if (updateData.description !== undefined) data.description = updateData.description ? sanitizeString(updateData.description, 2000) : null;
+  if (updateData.defaultUnit !== undefined) data.defaultUnit = sanitizeString(updateData.defaultUnit, 20);
+  if (updateData.isCommon !== undefined) data.isCommon = updateData.isCommon === true;
+  if (updateData.isTruckStock !== undefined) data.isTruckStock = updateData.isTruckStock === true;
+  if (updateData.metadataJson !== undefined) data.metadataJson = updateData.metadataJson;
+
+  const part = await prisma.part.update({
+    where: { id },
+    data,
+  });
+
+  routeLogger.info(`Updated part: ${id}`);
+  res.json({ data: part });
+}));
 
 /**
  * DELETE /api/parts/:id
  * Delete a part
  */
-partsRouter.delete("/:id", async (req: Request, res: Response) => {
-  try {
-    const { id } = req.params;
+partsRouter.delete("/:id", asyncHandler(async (req: Request, res: Response) => {
+  const { id } = req.params;
+  
+  routeLogger.debug(`Deleting part: ${id}`);
 
-    const part = await prisma.part.findUnique({
-      where: { id },
-      include: {
-        _count: {
-          select: {
-            jobMaterials: true,
-            supplierParts: true,
-          },
-        },
-      },
-    });
-
-    if (!part) {
-      return res.status(404).json({
-        error: {
-          code: "NOT_FOUND",
-          message: "Part not found",
-        },
-      });
-    }
-
-    // Check if part is in use
-    if (part._count.jobMaterials > 0) {
-      return res.status(409).json({
-        error: {
-          code: "IN_USE",
-          message: `Cannot delete part: it is used in ${part._count.jobMaterials} job(s)`,
-        },
-      });
-    }
-
-    await prisma.part.delete({
-      where: { id },
-    });
-
-    res.status(204).send();
-  } catch (error: any) {
-    console.error("Error deleting part:", error);
-    res.status(500).json({
-      error: {
-        code: "INTERNAL_ERROR",
-        message: "Failed to delete part",
-      },
-    });
+  // Validate ID format
+  if (!validateId(id)) {
+    throw new ValidationError('Invalid part ID format');
   }
-});
+
+  const part = await prisma.part.findUnique({
+    where: { id },
+    include: {
+      _count: {
+        select: {
+          jobMaterials: true,
+          supplierParts: true,
+        },
+      },
+    },
+  });
+
+  if (!part) {
+    throw new NotFoundError('Part', id);
+  }
+
+  // Check if part is in use
+  if (part._count.jobMaterials > 0) {
+    throw new ConflictError(`Cannot delete part: it is used in ${part._count.jobMaterials} job(s)`);
+  }
+
+  await prisma.part.delete({
+    where: { id },
+  });
+
+  routeLogger.info(`Deleted part: ${id}`);
+  res.status(204).send();
+}));
 
 /**
  * POST /api/parts/import/csv

@@ -1,0 +1,146 @@
+{
+  "timestamp": "2025-12-18T22:00:52.437Z",
+  "server": {
+    "nodeProcesses": 8,
+    "portInUse": false,
+    "dockerRunning": false,
+    "connectivity": {
+      "http://localhost:4000": {
+        "reachable": false,
+        "error": "connect ECONNREFUSED ::1:4000"
+      },
+      "http://127.0.0.1:4000": {
+        "reachable": false,
+        "error": "connect ECONNREFUSED 127.0.0.1:4000"
+      },
+      "http://192.168.4.100:4000": {
+        "reachable": true,
+        "status": 200,
+        "responseTime": "N/A"
+      }
+    },
+    "reachableUrl": "http://192.168.4.100:4000"
+  },
+  "database": {
+    "schemaModels": 23,
+    "apiHealth": {
+      "status": "ok",
+      "database": "healthy",
+      "timestamp": "2025-12-18T22:00:52.288Z"
+    },
+    "ready": true
+  },
+  "endpoints": {
+    "total": 9,
+    "reachable": 9,
+    "unreachable": 0,
+    "details": [
+      {
+        "method": "GET",
+        "path": "/",
+        "name": "Root Health",
+        "url": "http://192.168.4.100:4000/",
+        "status": 200,
+        "reachable": true,
+        "authenticated": true
+      },
+      {
+        "method": "GET",
+        "path": "/api/health",
+        "name": "Health Check",
+        "url": "http://192.168.4.100:4000/api/health",
+        "status": 200,
+        "reachable": true,
+        "authenticated": true
+      },
+      {
+        "method": "GET",
+        "path": "/api/health/database",
+        "name": "Database Health",
+        "requiresAuth": true,
+        "url": "http://192.168.4.100:4000/api/health/database",
+        "status": 401,
+        "reachable": true,
+        "authenticated": false
+      },
+      {
+        "method": "GET",
+        "path": "/api/health/system",
+        "name": "System Health",
+        "requiresAuth": true,
+        "url": "http://192.168.4.100:4000/api/health/system",
+        "status": 429,
+        "reachable": true,
+        "authenticated": true
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/jobs",
+        "name": "Jobs List",
+        "requiresAuth": true,
+        "url": "http://192.168.4.100:4000/api/v1/jobs",
+        "status": 200,
+        "reachable": true,
+        "authenticated": true
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/customers",
+        "name": "Customers List",
+        "requiresAuth": true,
+        "url": "http://192.168.4.100:4000/api/v1/customers",
+        "status": 200,
+        "reachable": true,
+        "authenticated": true
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/parts",
+        "name": "Parts List",
+        "requiresAuth": true,
+        "url": "http://192.168.4.100:4000/api/v1/parts",
+        "status": 200,
+        "reachable": true,
+        "authenticated": true
+      },
+      {
+        "method": "GET",
+        "path": "/api/ai-agents",
+        "name": "AI Agents",
+        "requiresAuth": true,
+        "url": "http://192.168.4.100:4000/api/ai-agents",
+        "status": 429,
+        "reachable": true,
+        "authenticated": true
+      },
+      {
+        "method": "GET",
+        "path": "/api/master-ai/health",
+        "name": "Master AI Health",
+        "requiresAuth": true,
+        "url": "http://192.168.4.100:4000/api/master-ai/health",
+        "status": 200,
+        "reachable": true,
+        "authenticated": true
+      }
+    ]
+  },
+  "configuration": {
+    "envFiles": {
+      "/Users/andrew/Documents/FS-Tech/service-departmen/.env": false,
+      "/Users/andrew/Documents/FS-Tech/service-departmen/backend/.env": false
+    },
+    "dockerCompose": true
+  },
+  "issues": [],
+  "warnings": [
+    "Port 4000 is not in use - server may not be running"
+  ],
+  "summary": {
+    "serverReachable": true,
+    "databaseReady": true,
+    "totalIssues": 0,
+    "totalWarnings": 1,
+    "overallHealth": "good"
+  }
+}

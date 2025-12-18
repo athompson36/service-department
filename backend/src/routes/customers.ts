@@ -1,83 +1,73 @@
 import { Router, Request, Response } from "express";
 import prisma from "../lib/prisma";
+import { validateCustomer, validateId, sanitizeString } from "../utils/validation";
+import { logger } from "../utils/logger";
+import { asyncHandler, sendErrorResponse, NotFoundError, ValidationError } from "../utils/errors";
 
 export const customersRouter = Router();
+const routeLogger = logger.withContext('CustomersRoute');
 
 /**
  * GET /api/customers
  * List all customers
  */
-customersRouter.get("/", async (_req: Request, res: Response) => {
-  try {
-    const customers = await prisma.customer.findMany({
-      include: {
-        billingProfiles: true,
-        _count: {
-          select: {
-            jobs: true,
-          },
+customersRouter.get("/", asyncHandler(async (req: Request, res: Response) => {
+  routeLogger.debug('Fetching customers list');
+  
+  const customers = await prisma.customer.findMany({
+    include: {
+      billingProfiles: true,
+      _count: {
+        select: {
+          jobs: true,
         },
       },
-      orderBy: {
-        createdAt: "desc",
-      },
-    });
+    },
+    orderBy: {
+      createdAt: "desc",
+    },
+  });
 
-    res.json({
-      data: customers,
-    });
-  } catch (error: any) {
-    console.error("Error fetching customers:", error);
-    res.status(500).json({
-      error: {
-        code: "INTERNAL_ERROR",
-        message: "Failed to fetch customers",
-      },
-    });
-  }
-});
+  routeLogger.info(`Fetched ${customers.length} customers`);
+  res.json({
+    data: customers,
+  });
+}));
 
 /**
  * GET /api/customers/:id
  * Get a single customer by ID
  */
-customersRouter.get("/:id", async (req: Request, res: Response) => {
-  try {
-    const { id } = req.params;
+customersRouter.get("/:id", asyncHandler(async (req: Request, res: Response) => {
+  const { id } = req.params;
+  
+  routeLogger.debug(`Fetching customer: ${id}`);
 
-    const customer = await prisma.customer.findUnique({
-      where: { id },
-      include: {
-        billingProfiles: true,
-        jobs: {
-          take: 10,
-          orderBy: {
-            createdAt: "desc",
-          },
-        },
-      },
-    });
-
-    if (!customer) {
-      return res.status(404).json({
-        error: {
-          code: "NOT_FOUND",
-          message: "Customer not found",
-        },
-      });
-    }
-
-    res.json({ data: customer });
-  } catch (error: any) {
-    console.error("Error fetching customer:", error);
-    res.status(500).json({
-      error: {
-        code: "INTERNAL_ERROR",
-        message: "Failed to fetch customer",
-      },
-    });
+  // Validate ID format
+  if (!validateId(id)) {
+    throw new ValidationError('Invalid customer ID format');
   }
-});
+
+  const customer = await prisma.customer.findUnique({
+    where: { id },
+    include: {
+      billingProfiles: true,
+      jobs: {
+        take: 10,
+        orderBy: {
+          createdAt: "desc",
+        },
+      },
+    },
+  });
+
+  if (!customer) {
+    throw new NotFoundError('Customer', id);
+  }
+
+  routeLogger.info(`Fetched customer: ${id}`);
+  res.json({ data: customer });
+}));
 
 /**
  * @swagger
@@ -125,135 +115,117 @@ customersRouter.get("/:id", async (req: Request, res: Response) => {
  *             schema:
  *               $ref: '#/components/schemas/Error'
  */
-customersRouter.post("/", async (req: Request, res: Response) => {
-  try {
-    const { name, phone, primaryEmail, notes } = req.body;
+customersRouter.post("/", asyncHandler(async (req: Request, res: Response) => {
+  routeLogger.debug('Creating new customer', { body: req.body });
 
-    // Basic validation
-    if (!name || typeof name !== "string" || name.trim().length === 0) {
-      return res.status(400).json({
-        error: {
-          code: "VALIDATION_ERROR",
-          message: "Customer name is required",
-        },
-      });
-    }
-
-    const customer = await prisma.customer.create({
-      data: {
-        name: name.trim(),
-        phone: phone?.trim() || null,
-        primaryEmail: primaryEmail?.trim() || null,
-        notes: notes?.trim() || null,
-      },
-      include: {
-        billingProfiles: true,
-      },
-    });
-
-    res.status(201).json({ data: customer });
-  } catch (error: any) {
-    console.error("Error creating customer:", error);
-    res.status(500).json({
-      error: {
-        code: "INTERNAL_ERROR",
-        message: "Failed to create customer",
-      },
-    });
+  // Validate input
+  const validation = validateCustomer(req.body);
+  if (!validation.isValid) {
+    throw new ValidationError('Validation failed', validation.errors);
   }
-});
+
+  // Sanitize inputs
+  const { name, phone, primaryEmail, notes } = req.body;
+  const sanitizedData = {
+    name: sanitizeString(name, 255),
+    phone: phone ? sanitizeString(phone, 50) : null,
+    primaryEmail: primaryEmail ? sanitizeString(primaryEmail, 255) : null,
+    notes: notes ? sanitizeString(notes, 5000) : null,
+  };
+
+  const customer = await prisma.customer.create({
+    data: sanitizedData,
+    include: {
+      billingProfiles: true,
+    },
+  });
+
+  routeLogger.info(`Created customer: ${customer.id}`);
+  res.status(201).json({ data: customer });
+}));
 
 /**
  * PUT /api/customers/:id
  * Update a customer
  */
-customersRouter.put("/:id", async (req: Request, res: Response) => {
-  try {
-    const { id } = req.params;
-    const { name, phone, primaryEmail, notes } = req.body;
+customersRouter.put("/:id", asyncHandler(async (req: Request, res: Response) => {
+  const { id } = req.params;
+  
+  routeLogger.debug(`Updating customer: ${id}`);
 
-    // Check if customer exists
-    const existing = await prisma.customer.findUnique({
-      where: { id },
-    });
-
-    if (!existing) {
-      return res.status(404).json({
-        error: {
-          code: "NOT_FOUND",
-          message: "Customer not found",
-        },
-      });
-    }
-
-    // Validation
-    if (name !== undefined && (typeof name !== "string" || name.trim().length === 0)) {
-      return res.status(400).json({
-        error: {
-          code: "VALIDATION_ERROR",
-          message: "Customer name cannot be empty",
-        },
-      });
-    }
-
-    const customer = await prisma.customer.update({
-      where: { id },
-      data: {
-        ...(name !== undefined && { name: name.trim() }),
-        ...(phone !== undefined && { phone: phone?.trim() || null }),
-        ...(primaryEmail !== undefined && { primaryEmail: primaryEmail?.trim() || null }),
-        ...(notes !== undefined && { notes: notes?.trim() || null }),
-      },
-      include: {
-        billingProfiles: true,
-      },
-    });
-
-    res.json({ data: customer });
-  } catch (error: any) {
-    console.error("Error updating customer:", error);
-    res.status(500).json({
-      error: {
-        code: "INTERNAL_ERROR",
-        message: "Failed to update customer",
-      },
-    });
+  // Validate ID format
+  if (!validateId(id)) {
+    throw new ValidationError('Invalid customer ID format');
   }
-});
+
+  // Check if customer exists
+  const existing = await prisma.customer.findUnique({
+    where: { id },
+  });
+
+  if (!existing) {
+    throw new NotFoundError('Customer', id);
+  }
+
+  // Validate update data (only validate fields that are being updated)
+  const updateData: any = {};
+  if (req.body.name !== undefined) {
+    if (typeof req.body.name !== "string" || req.body.name.trim().length === 0) {
+      throw new ValidationError('Customer name cannot be empty');
+    }
+    updateData.name = sanitizeString(req.body.name, 255);
+  }
+  if (req.body.phone !== undefined) {
+    updateData.phone = req.body.phone ? sanitizeString(req.body.phone, 50) : null;
+  }
+  if (req.body.primaryEmail !== undefined) {
+    if (req.body.primaryEmail && !validateCustomer({ primaryEmail: req.body.primaryEmail }).isValid) {
+      throw new ValidationError('Invalid email format');
+    }
+    updateData.primaryEmail = req.body.primaryEmail ? sanitizeString(req.body.primaryEmail, 255) : null;
+  }
+  if (req.body.notes !== undefined) {
+    updateData.notes = req.body.notes ? sanitizeString(req.body.notes, 5000) : null;
+  }
+
+  const customer = await prisma.customer.update({
+    where: { id },
+    data: updateData,
+    include: {
+      billingProfiles: true,
+    },
+  });
+
+  routeLogger.info(`Updated customer: ${id}`);
+  res.json({ data: customer });
+}));
 
 /**
  * DELETE /api/customers/:id
  * Delete a customer
  */
-customersRouter.delete("/:id", async (req: Request, res: Response) => {
-  try {
-    const { id } = req.params;
+customersRouter.delete("/:id", asyncHandler(async (req: Request, res: Response) => {
+  const { id } = req.params;
+  
+  routeLogger.debug(`Deleting customer: ${id}`);
 
-    const customer = await prisma.customer.findUnique({
-      where: { id },
-    });
-
-    if (!customer) {
-      return res.status(404).json({
-        error: {
-          code: "NOT_FOUND",
-          message: "Customer not found",
-        },
-      });
-    }
-
-    await prisma.customer.delete({
-      where: { id },
-    });
-
-    res.status(204).send();
-  } catch (error: any) {
-    console.error("Error deleting customer:", error);
-    res.status(500).json({
-      error: {
-        code: "INTERNAL_ERROR",
-        message: "Failed to delete customer",
-      },
-    });
+  // Validate ID format
+  if (!validateId(id)) {
+    throw new ValidationError('Invalid customer ID format');
   }
-});
+
+  const customer = await prisma.customer.findUnique({
+    where: { id },
+  });
+
+  if (!customer) {
+    throw new NotFoundError('Customer', id);
+  }
+
+  await prisma.customer.delete({
+    where: { id },
+  });
+
+  routeLogger.info(`Deleted customer: ${id}`);
+  res.status(204).send();
+}));

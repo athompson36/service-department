@@ -16,8 +16,12 @@ import {
   analyzeJobImages,
   extractMaterialListFromImages,
 } from "../services/openaiService";
+import { sanitizeString } from "../utils/validation";
+import { logger } from "../utils/logger";
+import { asyncHandler, ValidationError } from "../utils/errors";
 
 export const transcriptionRouter = Router();
+const routeLogger = logger.withContext('TranscriptionRoute');
 
 // Configure multer for file uploads
 const upload = multer({
@@ -31,123 +35,110 @@ const upload = multer({
  * POST /api/transcription/audio
  * Transcribe audio file
  */
-transcriptionRouter.post("/audio", upload.single("audio"), async (req: Request, res: Response) => {
-  try {
-    if (!isVoiceTranscriptionConfigured()) {
-      return res.status(400).json({
-        error: {
-          code: "NOT_CONFIGURED",
-          message: "Voice transcription is not configured. OpenAI API key required.",
-        },
-      });
-    }
+transcriptionRouter.post("/audio", upload.single("audio"), asyncHandler(async (req: Request, res: Response) => {
+  routeLogger.debug('Transcribing audio file');
 
-    if (!req.file) {
-      return res.status(400).json({
-        error: {
-          code: "VALIDATION_ERROR",
-          message: "Audio file is required",
-        },
-      });
-    }
-
-    const { language, prompt, responseFormat, temperature } = req.body;
-
-    const result = await transcribeAudio(req.file.buffer, {
-      language,
-      prompt,
-      responseFormat: responseFormat || "verbose_json",
-      temperature: temperature ? parseFloat(temperature) : undefined,
-    });
-
-    res.json({
-      data: result,
-      message: "Audio transcribed successfully",
-    });
-  } catch (error: any) {
-    console.error("Error transcribing audio:", error);
-    res.status(500).json({
-      error: {
-        code: "INTERNAL_ERROR",
-        message: error.message || "Failed to transcribe audio",
-      },
-    });
+  if (!isVoiceTranscriptionConfigured()) {
+    throw new ValidationError('Voice transcription is not configured. OpenAI API key required.');
   }
-});
+
+  if (!req.file) {
+    throw new ValidationError('Audio file is required');
+  }
+
+  const { language, prompt, responseFormat, temperature } = req.body;
+
+  // Validate temperature if provided
+  let temperatureValue = undefined;
+  if (temperature !== undefined) {
+    temperatureValue = parseFloat(temperature);
+    if (isNaN(temperatureValue) || temperatureValue < 0 || temperatureValue > 1) {
+      throw new ValidationError('temperature must be a number between 0 and 1');
+    }
+  }
+
+  // Sanitize inputs
+  const sanitizedLanguage = language ? sanitizeString(language, 10) : undefined;
+  const sanitizedPrompt = prompt ? sanitizeString(prompt, 500) : undefined;
+  const sanitizedResponseFormat = responseFormat ? sanitizeString(responseFormat, 50) : "verbose_json";
+
+  const result = await transcribeAudio(req.file.buffer, {
+    language: sanitizedLanguage,
+    prompt: sanitizedPrompt,
+    responseFormat: sanitizedResponseFormat,
+    temperature: temperatureValue,
+  });
+
+  routeLogger.info('Audio transcribed successfully');
+  res.json({
+    data: result,
+    message: "Audio transcribed successfully",
+  });
+}));
 
 /**
  * POST /api/transcription/text
  * Verify and improve text transcription from Apple Speech Recognition using ChatGPT
  * This is the new primary method for iOS devices
  */
-transcriptionRouter.post("/text", async (req: Request, res: Response) => {
-  try {
-    const { text, language, context, verify } = req.body;
+transcriptionRouter.post("/text", asyncHandler(async (req: Request, res: Response) => {
+  const { text, language, context, verify } = req.body;
+  
+  routeLogger.debug('Processing text transcription');
 
-    if (!text || typeof text !== 'string') {
-      return res.status(400).json({
-        error: {
-          code: "VALIDATION_ERROR",
-          message: "text is required and must be a string",
-        },
-      });
-    }
-
-    const result = await transcribeText(text, {
-      language,
-      context,
-      verify: verify !== false, // Default to true
-    });
-
-    res.json({
-      data: result,
-      message: "Text transcription verified and improved successfully",
-    });
-  } catch (error: any) {
-    console.error("Error processing text transcription:", error);
-    res.status(500).json({
-      error: {
-        code: "INTERNAL_ERROR",
-        message: error.message || "Failed to process text transcription",
-      },
-    });
+  if (!text || typeof text !== 'string') {
+    throw new ValidationError('text is required and must be a string');
   }
-});
+
+  // Sanitize inputs
+  const sanitizedText = sanitizeString(text, 10000); // 10KB max
+  const sanitizedLanguage = language ? sanitizeString(language, 10) : undefined;
+  const sanitizedContext = context ? sanitizeString(context, 1000) : undefined;
+
+  const result = await transcribeText(sanitizedText, {
+    language: sanitizedLanguage,
+    context: sanitizedContext,
+    verify: verify !== false, // Default to true
+  });
+
+  routeLogger.info('Text transcription verified and improved successfully');
+  res.json({
+    data: result,
+    message: "Text transcription verified and improved successfully",
+  });
+}));
 
 /**
  * POST /api/transcription/audio/base64
  * Transcribe audio from base64 data (fallback for non-Apple devices)
  */
-transcriptionRouter.post("/audio/base64", async (req: Request, res: Response) => {
-  try {
-    if (!isVoiceTranscriptionConfigured()) {
-      return res.status(400).json({
-        error: {
-          code: "NOT_CONFIGURED",
-          message: "Voice transcription is not configured.",
-        },
-      });
-    }
+transcriptionRouter.post("/audio/base64", asyncHandler(async (req: Request, res: Response) => {
+  routeLogger.debug('Transcribing audio from base64');
 
-    const { base64Data, mimeType, language, prompt } = req.body;
+  if (!isVoiceTranscriptionConfigured()) {
+    throw new ValidationError('Voice transcription is not configured.');
+  }
 
-    if (!base64Data) {
-      return res.status(400).json({
-        error: {
-          code: "VALIDATION_ERROR",
-          message: "base64Data is required",
-        },
-      });
-    }
+  const { base64Data, mimeType, language, prompt } = req.body;
 
-    const result = await transcribeAudioFromBase64(base64Data, {
-      mimeType,
-      language,
-      prompt,
-    });
+  if (!base64Data) {
+    throw new ValidationError('base64Data is required');
+  }
 
-    res.json({
-      data: result,
+  // Sanitize inputs
+  const sanitizedMimeType = mimeType ? sanitizeString(mimeType, 50) : undefined;
+  const sanitizedLanguage = language ? sanitizeString(language, 10) : undefined;
+  const sanitizedPrompt = prompt ? sanitizeString(prompt, 500) : undefined;
+
+  const result = await transcribeAudioFromBase64(base64Data, {
+    mimeType: sanitizedMimeType,
+    language: sanitizedLanguage,
+    prompt: sanitizedPrompt,
+  });
+
+  routeLogger.info('Audio transcribed from base64 successfully');
+  res.json({
+    data: result,
       message: "Audio transcribed successfully",
     });
   } catch (error: any) {

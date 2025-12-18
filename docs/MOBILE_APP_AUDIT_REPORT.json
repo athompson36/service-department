@@ -1,0 +1,330 @@
+{
+  "timestamp": "2025-12-18T22:03:52.265Z",
+  "structure": {
+    "directories": {
+      "src": true,
+      "src/screens": true,
+      "src/components": true,
+      "src/services": true,
+      "src/config": true,
+      "src/context": true,
+      "src/types": true
+    },
+    "files": {
+      "App.tsx": true,
+      "package.json": true,
+      "tsconfig.json": true,
+      "app.json": true,
+      "index.ts": true
+    },
+    "counts": {
+      "screens": 47,
+      "components": 7,
+      "services": 29
+    }
+  },
+  "dependencies": {
+    "packageJson": true,
+    "required": {
+      "react": true,
+      "react-native": true,
+      "expo": true,
+      "@react-navigation/native": true,
+      "@react-navigation/native-stack": true,
+      "axios": true,
+      "@react-native-async-storage/async-storage": true,
+      "expo-secure-store": true
+    },
+    "optional": {
+      "@react-native-voice/voice": true,
+      "expo-image-picker": true,
+      "expo-document-picker": true,
+      "expo-notifications": true,
+      "expo-web-browser": true
+    },
+    "total": 26
+  },
+  "configuration": {
+    "tsconfig": {
+      "exists": true,
+      "hasCompilerOptions": true,
+      "strict": true
+    },
+    "appJson": {
+      "exists": true,
+      "hasName": true,
+      "hasSlug": true,
+      "hasVersion": true
+    },
+    "apiConfig": {
+      "exists": true,
+      "hasBaseUrl": true,
+      "hasApiClient": true
+    }
+  },
+  "navigation": {
+    "appTsx": true,
+    "setup": {
+      "navigationContainer": true,
+      "stackNavigator": true,
+      "tabNavigator": true,
+      "authCheck": true
+    },
+    "screens": [
+      "Home",
+      "Jobs",
+      "Customers",
+      "Main",
+      "JobDetail",
+      "CreateJob",
+      "EditJob",
+      "CustomerDetail",
+      "CreateCustomer",
+      "EditCustomer",
+      "Quotes",
+      "QuoteDetail",
+      "GenerateQuote",
+      "Invoices",
+      "InvoiceDetail",
+      "Approvals",
+      "Parts",
+      "PartDetail",
+      "Suppliers",
+      "SupplierDetail",
+      "SupplierParts",
+      "CreatePurchaseOrder",
+      "PurchaseOrders",
+      "PurchaseOrderDetail",
+      "JobMaterials",
+      "AddMaterial",
+      "Schedule",
+      "ScheduleJob",
+      "IntakeForm",
+      "GenerateIntakeLink",
+      "BillingProfiles",
+      "BillingProfileDetail",
+      "CreateBillingProfile",
+      "SupplierInvoices",
+      "SupplierInvoiceDetail",
+      "CreateSupplierInvoice",
+      "PaymentSchedule",
+      "SchedulePayment",
+      "PaymentHistory",
+      "ComplianceItems",
+      "ComplianceItemDetail",
+      "PDFViewer",
+      "Employees",
+      "EmployeeDetail",
+      "CreateEmployee",
+      "AIAgentsSettings",
+      "Receipts",
+      "UploadReceipt",
+      "ReceiptDetail",
+      "Login"
+    ],
+    "types": {
+      "exists": true,
+      "hasRootStack": true
+    }
+  },
+  "services": {
+    "files": [
+      "src/services/aiAgentService.ts",
+      "src/services/billingProfileService.ts",
+      "src/services/calendarService.ts",
+      "src/services/complianceService.ts",
+      "src/services/connectionService.ts",
+      "src/services/costSavingsService.ts",
+      "src/services/customerService.ts",
+      "src/services/emailService.ts",
+      "src/services/employeeService.ts",
+      "src/services/fileService.ts",
+      "src/services/homeLayoutService.ts",
+      "src/services/intakeService.ts",
+      "src/services/invoiceService.ts",
+      "src/services/jobMaterialsService.ts",
+      "src/services/jobService.ts",
+      "src/services/localStorageService.ts",
+      "src/services/notificationService.ts",
+      "src/services/partsService.ts",
+      "src/services/paymentService.ts",
+      "src/services/purchaseOrdersService.ts",
+      "src/services/quoteService.ts",
+      "src/services/receiptService.ts",
+      "src/services/schedulingService.ts",
+      "src/services/smsService.ts",
+      "src/services/supplierInvoiceService.ts",
+      "src/services/supplierPartsService.ts",
+      "src/services/suppliersService.ts",
+      "src/services/syncService.ts",
+      "src/services/transcriptionService.ts"
+    ],
+    "count": 29,
+    "keyServices": {
+      "api.ts": false,
+      "customerService.ts": true,
+      "jobService.ts": true,
+      "invoiceService.ts": true,
+      "quoteService.ts": true,
+      "authService.ts": false,
+      "localStorageService.ts": true,
+      "syncService.ts": true
+    },
+    "withApiIntegration": 26
+  },
+  "components": {
+    "files": [
+      "src/components/EmailTemplateSelector.tsx",
+      "src/components/GlassCard.tsx",
+      "src/components/JobInterpretationAI.tsx",
+      "src/components/LoadingSpinner.tsx",
+      "src/components/MasterAIChat.tsx",
+      "src/components/PhotoUploadWithAnalysis.tsx",
+      "src/components/VoiceRecording.tsx"
+    ],
+    "count": 7,
+    "keyComponents": {
+      "MasterAIChat": true,
+      "LoadingSpinner": true,
+      "GlassCard": true,
+      "PhotoUploadWithAnalysis": true,
+      "VoiceRecording": true,
+      "JobInterpretationAI": true
+    }
+  },
+  "screens": {
+    "files": [
+      "AIAgentsSettingsScreen.tsx",
+      "AddMaterialScreen.tsx",
+      "ApprovalsScreen.tsx",
+      "BillingProfileDetailScreen.tsx",
+      "BillingProfilesScreen.tsx",
+      "ComplianceItemDetailScreen.tsx",
+      "ComplianceItemsScreen.tsx",
+      "CreateBillingProfileScreen.tsx",
+      "CreateCustomerScreen.tsx",
+      "CreateEmployeeScreen.tsx",
+      "CreateJobScreen.tsx",
+      "CreatePurchaseOrderScreen.tsx",
+      "CreateSupplierInvoiceScreen.tsx",
+      "CustomerDetailScreen.tsx",
+      "CustomersScreen.tsx",
+      "EmployeeDetailScreen.tsx",
+      "EmployeesScreen.tsx",
+      "GenerateIntakeLinkScreen.tsx",
+      "GenerateQuoteScreen.tsx",
+      "HomeScreen.tsx",
+      "IntakeFormScreen.tsx",
+      "InvoiceDetailScreen.tsx",
+      "InvoicesScreen.tsx",
+      "JobDetailScreen.tsx",
+      "JobMaterialsScreen.tsx",
+      "JobsScreen.tsx",
+      "LoginScreen.tsx",
+      "PDFViewerScreen.tsx",
+      "PartDetailScreen.tsx",
+      "PartsScreen.tsx",
+      "PaymentHistoryScreen.tsx",
+      "PaymentScheduleScreen.tsx",
+      "PurchaseOrderDetailScreen.tsx",
+      "PurchaseOrdersScreen.tsx",
+      "QuoteDetailScreen.tsx",
+      "QuotesScreen.tsx",
+      "ReceiptDetailScreen.tsx",
+      "ReceiptsScreen.tsx",
+      "ScheduleJobScreen.tsx",
+      "SchedulePaymentScreen.tsx",
+      "ScheduleScreen.tsx",
+      "SupplierDetailScreen.tsx",
+      "SupplierInvoiceDetailScreen.tsx",
+      "SupplierInvoicesScreen.tsx",
+      "SupplierPartsScreen.tsx",
+      "SuppliersScreen.tsx",
+      "UploadReceiptScreen.tsx"
+    ],
+    "count": 47,
+    "keyScreens": {
+      "LoginScreen": true,
+      "HomeScreen": true,
+      "JobsScreen": true,
+      "JobDetailScreen": true,
+      "CustomersScreen": true,
+      "CustomerDetailScreen": true,
+      "QuotesScreen": true,
+      "QuoteDetailScreen": true,
+      "InvoicesScreen": true,
+      "InvoiceDetailScreen": true,
+      "PartsScreen": true,
+      "ScheduleScreen": true
+    }
+  },
+  "api": {
+    "configExists": true,
+    "setup": {
+      "apiClient": true,
+      "baseUrl": true,
+      "authHeader": true,
+      "interceptors": true
+    },
+    "servicesUsingApi": 26,
+    "servicesWithErrorHandling": 11
+  },
+  "authentication": {
+    "contextExists": true,
+    "features": {
+      "apiKeyStorage": true,
+      "login": true,
+      "logout": true,
+      "authState": true,
+      "userData": true,
+      "roleCheck": true
+    },
+    "loginScreen": {
+      "exists": true,
+      "hasApiKeyInput": true,
+      "hasSubmit": true
+    }
+  },
+  "types": {
+    "files": [
+      "src/types/index.ts",
+      "src/types/navigation.ts"
+    ],
+    "count": 2,
+    "navigation": {
+      "exists": true,
+      "rootStack": true,
+      "tabParamList": true
+    }
+  },
+  "dataPersistence": {
+    "localStorageService": true,
+    "hasSave": true,
+    "hasLoad": true,
+    "hasRemove": true,
+    "syncService": true
+  },
+  "backendIntegration": {
+    "hasDevUrl": true,
+    "hasProdUrl": true,
+    "configured": true,
+    "serviceCoverage": {
+      "/api/v1/jobs": true,
+      "/api/v1/customers": true,
+      "/api/v1/parts": true,
+      "/api/v1/quotes": true,
+      "/api/v1/invoices": true,
+      "/api/v1/suppliers": true,
+      "/api/v1/purchase-orders": false,
+      "/api/master-ai": false,
+      "/api/ai-agents": false
+    }
+  },
+  "issues": [],
+  "warnings": [],
+  "summary": {
+    "totalIssues": 0,
+    "totalWarnings": 0,
+    "overallHealth": "good"
+  }
+}

@@ -19,89 +19,117 @@ export const intakeRouter = Router();
  * - businessCardImageUrl (optional)
  * - customerId (optional - if existing customer)
  */
-intakeRouter.post("/job", async (req: Request, res: Response) => {
-  try {
-    const {
-      // Contact info
-      contactName,
-      contactPhone,
-      contactEmail,
-      // Job site address
-      jobSiteAddressLine1,
-      jobSiteAddressLine2,
-      jobSiteCity,
-      jobSiteState,
-      jobSitePostalCode,
-      jobSiteCountry,
-      // Billing info
-      billingName,
-      billingAddressLine1,
-      billingAddressLine2,
-      billingCity,
-      billingState,
-      billingPostalCode,
-      billingCountry,
-      billingEmail,
-      billingPhone,
-      // Optional
-      businessCardImageUrl,
-      customerId, // If this is an existing customer
-      notes,
-    } = req.body;
+intakeRouter.post("/job", asyncHandler(async (req: Request, res: Response) => {
+  const {
+    // Contact info
+    contactName,
+    contactPhone,
+    contactEmail,
+    // Job site address
+    jobSiteAddressLine1,
+    jobSiteAddressLine2,
+    jobSiteCity,
+    jobSiteState,
+    jobSitePostalCode,
+    jobSiteCountry,
+    // Billing info
+    billingName,
+    billingAddressLine1,
+    billingAddressLine2,
+    billingCity,
+    billingState,
+    billingPostalCode,
+    billingCountry,
+    billingEmail,
+    billingPhone,
+    // Optional
+    businessCardImageUrl,
+    customerId, // If this is an existing customer
+    notes,
+  } = req.body;
+  
+  routeLogger.debug('Processing intake form submission', { customerId, contactName });
 
-    // Validation
-    if (!contactName || !contactPhone) {
-      return res.status(400).json({
-        error: {
-          code: "VALIDATION_ERROR",
-          message: "Contact name and phone are required",
-        },
-      });
-    }
+  // Validation
+  if (!contactName || !contactPhone) {
+    throw new ValidationError('Contact name and phone are required');
+  }
 
-    if (!jobSiteAddressLine1 || !jobSiteCity || !jobSiteState || !jobSitePostalCode) {
-      return res.status(400).json({
-        error: {
-          code: "VALIDATION_ERROR",
-          message: "Job site address (line1, city, state, postalCode) is required",
-        },
-      });
-    }
+  // Validate phone format
+  if (!validatePhone(contactPhone)) {
+    throw new ValidationError('Invalid contact phone format');
+  }
 
-    if (!billingName || !billingAddressLine1 || !billingCity || !billingState || !billingPostalCode) {
-      return res.status(400).json({
-        error: {
-          code: "VALIDATION_ERROR",
-          message: "Billing address (name, line1, city, state, postalCode) is required",
-        },
-      });
-    }
+  // Validate email if provided
+  if (contactEmail && !validateEmail(contactEmail)) {
+    throw new ValidationError('Invalid contact email format');
+  }
 
-    // Find or create customer
-    let customer;
-    if (customerId) {
-      customer = await prisma.customer.findUnique({
-        where: { id: customerId },
-      });
-      if (!customer) {
-        return res.status(404).json({
-          error: {
-            code: "NOT_FOUND",
-            message: "Customer not found",
-          },
-        });
-      }
-    } else {
-      // Create new customer
-      customer = await prisma.customer.create({
-        data: {
-          name: contactName.trim(),
-          phone: contactPhone.trim(),
-          primaryEmail: contactEmail?.trim() || null,
-          notes: notes?.trim() || null,
-        },
-      });
+  // Validate job site address
+  const jobSiteAddressValidation = validateAddress({
+    line1: jobSiteAddressLine1,
+    line2: jobSiteAddressLine2,
+    city: jobSiteCity,
+    state: jobSiteState,
+    postalCode: jobSitePostalCode,
+  });
+  if (!jobSiteAddressValidation.isValid) {
+    throw new ValidationError('Job site address validation failed', jobSiteAddressValidation.errors);
+  }
+
+  // Validate billing address
+  const billingAddressValidation = validateAddress({
+    line1: billingAddressLine1,
+    line2: billingAddressLine2,
+    city: billingCity,
+    state: billingState,
+    postalCode: billingPostalCode,
+  });
+  if (!billingAddressValidation.isValid) {
+    throw new ValidationError('Billing address validation failed', billingAddressValidation.errors);
+  }
+
+  // Validate billing email if provided
+  if (billingEmail && !validateEmail(billingEmail)) {
+    throw new ValidationError('Invalid billing email format');
+  }
+
+  // Validate billing phone if provided
+  if (billingPhone && !validatePhone(billingPhone)) {
+    throw new ValidationError('Invalid billing phone format');
+  }
+
+  // Validate customerId if provided
+  if (customerId && !validateId(customerId)) {
+    throw new ValidationError('Invalid customer ID format');
+  }
+
+  // Sanitize all inputs
+  const sanitizedContactName = sanitizeString(contactName, 255);
+  const sanitizedContactPhone = sanitizeString(contactPhone, 50);
+  const sanitizedContactEmail = contactEmail ? sanitizeString(contactEmail, 255) : null;
+  const sanitizedNotes = notes ? sanitizeString(notes, 5000) : null;
+
+  // Find or create customer
+  let customer;
+  if (customerId) {
+    customer = await prisma.customer.findUnique({
+      where: { id: customerId },
+    });
+    if (!customer) {
+      throw new NotFoundError('Customer', customerId);
     }
+  } else {
+    // Create new customer
+    customer = await prisma.customer.create({
+      data: {
+        name: sanitizedContactName,
+        phone: sanitizedContactPhone,
+        primaryEmail: sanitizedContactEmail,
+        notes: sanitizedNotes,
+      },
+    });
+  }
 
     // Find or create billing profile
     let billingProfile = await prisma.billingProfile.findFirst({

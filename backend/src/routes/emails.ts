@@ -18,135 +18,132 @@ import {
   draftEmailWithAI,
   improveEmailWithAI,
 } from "../services/emailAIService";
+import { validateId, sanitizeString, validateEmail } from "../utils/validation";
+import { logger } from "../utils/logger";
+import { asyncHandler, NotFoundError, ValidationError } from "../utils/errors";
 
 export const emailsRouter = Router();
+const routeLogger = logger.withContext('EmailsRoute');
 
 /**
  * POST /api/emails/configure
  * Configure email service
  */
-emailsRouter.post("/configure", async (req: Request, res: Response) => {
-  try {
-    const { provider, config } = req.body;
+emailsRouter.post("/configure", asyncHandler(async (req: Request, res: Response) => {
+  const { provider, config } = req.body;
+  
+  routeLogger.debug('Configuring email service', { provider });
 
-    if (!provider || !config) {
-      return res.status(400).json({
-        error: {
-          code: "VALIDATION_ERROR",
-          message: "provider and config are required",
-        },
-      });
-    }
-
-    if (!['sendgrid', 'ses', 'smtp'].includes(provider)) {
-      return res.status(400).json({
-        error: {
-          code: "VALIDATION_ERROR",
-          message: "provider must be 'sendgrid', 'ses', or 'smtp'",
-        },
-      });
-    }
-
-    initializeEmailService(provider, config);
-
-    res.json({
-      message: "Email service configured successfully",
-      configured: true,
-    });
-  } catch (error: any) {
-    console.error("Error configuring email service:", error);
-    res.status(500).json({
-      error: {
-        code: "INTERNAL_ERROR",
-        message: error.message || "Failed to configure email service",
-      },
-    });
+  if (!provider || !config) {
+    throw new ValidationError('provider and config are required');
   }
-});
+
+  const sanitizedProvider = sanitizeString(provider, 50);
+  if (!['sendgrid', 'ses', 'smtp'].includes(sanitizedProvider)) {
+    throw new ValidationError('provider must be \'sendgrid\', \'ses\', or \'smtp\'');
+  }
+
+  initializeEmailService(sanitizedProvider, config);
+
+  routeLogger.info('Email service configured successfully');
+  res.json({
+    message: "Email service configured successfully",
+    configured: true,
+  });
+}));
 
 /**
  * GET /api/emails/status
  * Check email service status
  */
-emailsRouter.get("/status", async (req: Request, res: Response) => {
-  try {
-    res.json({
-      data: {
-        configured: isEmailServiceConfigured(),
-      },
-    });
-  } catch (error: any) {
-    console.error("Error checking email status:", error);
-    res.status(500).json({
-      error: {
-        code: "INTERNAL_ERROR",
-        message: "Failed to check email status",
-      },
-    });
-  }
-});
+emailsRouter.get("/status", asyncHandler(async (req: Request, res: Response) => {
+  routeLogger.debug('Checking email service status');
+  
+  const configured = isEmailServiceConfigured();
+  
+  routeLogger.info('Email service status checked', { configured });
+  res.json({
+    data: {
+      configured,
+    },
+  });
+}));
 
 /**
  * POST /api/emails/draft
  * Create an email draft
  */
-emailsRouter.post("/draft", async (req: Request, res: Response) => {
-  try {
-    const {
-      to,
-      toName,
-      from,
-      fromName,
-      subject,
-      bodyHtml,
-      bodyText,
-      templateType,
-      templateDataJson,
-      requiresApproval,
-      relatedQuoteId,
-      relatedInvoiceId,
-      relatedJobId,
-    } = req.body;
+emailsRouter.post("/draft", asyncHandler(async (req: Request, res: Response) => {
+  const {
+    to,
+    toName,
+    from,
+    fromName,
+    subject,
+    bodyHtml,
+    bodyText,
+    templateType,
+    templateDataJson,
+    requiresApproval,
+    relatedQuoteId,
+    relatedInvoiceId,
+    relatedJobId,
+  } = req.body;
+  
+  routeLogger.debug('Creating email draft', { to, from, subject });
 
-    if (!to || !from || !subject) {
-      return res.status(400).json({
-        error: {
-          code: "VALIDATION_ERROR",
-          message: "to, from, and subject are required",
-        },
-      });
-    }
-
-    const email = await createEmailDraft({
-      to,
-      toName,
-      from,
-      fromName,
-      subject,
-      bodyHtml,
-      bodyText,
-      templateType,
-      templateDataJson,
-      requiresApproval,
-      relatedQuoteId,
-      relatedInvoiceId,
-      relatedJobId,
-    });
-
-    res.status(201).json({
-      data: email,
-      message: "Email draft created",
-    });
-  } catch (error: any) {
-    console.error("Error creating email draft:", error);
-    res.status(500).json({
-      error: {
-        code: "INTERNAL_ERROR",
-        message: "Failed to create email draft",
-      },
-    });
+  if (!to || !from || !subject) {
+    throw new ValidationError('to, from, and subject are required');
   }
-});
+
+  // Validate email addresses
+  if (!validateEmail(to)) {
+    throw new ValidationError('Invalid to email address');
+  }
+  if (!validateEmail(from)) {
+    throw new ValidationError('Invalid from email address');
+  }
+
+  // Validate related IDs if provided
+  if (relatedQuoteId && !validateId(relatedQuoteId)) {
+    throw new ValidationError('Invalid relatedQuoteId format');
+  }
+  if (relatedInvoiceId && !validateId(relatedInvoiceId)) {
+    throw new ValidationError('Invalid relatedInvoiceId format');
+  }
+  if (relatedJobId && !validateId(relatedJobId)) {
+    throw new ValidationError('Invalid relatedJobId format');
+  }
+
+  // Sanitize inputs
+  const sanitizedTo = sanitizeString(to, 255);
+  const sanitizedFrom = sanitizeString(from, 255);
+  const sanitizedSubject = sanitizeString(subject, 500);
+  const sanitizedToName = toName ? sanitizeString(toName, 255) : undefined;
+  const sanitizedFromName = fromName ? sanitizeString(fromName, 255) : undefined;
+
+  const email = await createEmailDraft({
+    to: sanitizedTo,
+    toName: sanitizedToName,
+    from: sanitizedFrom,
+    fromName: sanitizedFromName,
+    subject: sanitizedSubject,
+    bodyHtml,
+    bodyText,
+    templateType,
+    templateDataJson,
+    requiresApproval,
+    relatedQuoteId,
+    relatedInvoiceId,
+    relatedJobId,
+  });
+
+  routeLogger.info(`Created email draft: ${email.id}`);
+  res.status(201).json({
+    data: email,
+    message: "Email draft created",
+  });
+}));
 
 /**
  * POST /api/emails/draft/quote/:quoteId

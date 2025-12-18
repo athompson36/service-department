@@ -2,140 +2,130 @@ import { Router, Request, Response } from "express";
 import prisma from "../lib/prisma";
 import { generateJobNumber, isValidStatusTransition, getValidNextStatuses } from "../services/jobService";
 import { interpretJob } from "../services/openaiService";
+import { validateJob, validateId, sanitizeString, validateEmail, validateUrl, validateAddress } from "../utils/validation";
+import { logger } from "../utils/logger";
+import { asyncHandler, NotFoundError, ValidationError, ConflictError } from "../utils/errors";
 
 export const jobsRouter = Router();
+const routeLogger = logger.withContext('JobsRoute');
 
 /**
  * GET /api/jobs
  * List all jobs
  */
-jobsRouter.get("/", async (_req: Request, res: Response) => {
-  try {
-    const jobs = await prisma.job.findMany({
-      include: {
-        customer: {
-          select: {
-            id: true,
-            name: true,
-            phone: true,
-            primaryEmail: true,
-          },
-        },
-        billingProfile: {
-          select: {
-            id: true,
-            billingName: true,
-            billingEmail: true,
-          },
-        },
-        _count: {
-          select: {
-            materials: true,
-            invoices: true,
-          },
+jobsRouter.get("/", asyncHandler(async (req: Request, res: Response) => {
+  routeLogger.debug('Fetching jobs list');
+  
+  const jobs = await prisma.job.findMany({
+    include: {
+      customer: {
+        select: {
+          id: true,
+          name: true,
+          phone: true,
+          primaryEmail: true,
         },
       },
-      orderBy: {
-        createdAt: "desc",
+      billingProfile: {
+        select: {
+          id: true,
+          billingName: true,
+          billingEmail: true,
+        },
       },
-    });
+      _count: {
+        select: {
+          materials: true,
+          invoices: true,
+        },
+      },
+    },
+    orderBy: {
+      createdAt: "desc",
+    },
+  });
 
-    res.json({ data: jobs });
-  } catch (error: any) {
-    console.error("Error fetching jobs:", error);
-    res.status(500).json({
-      error: {
-        code: "INTERNAL_ERROR",
-        message: "Failed to fetch jobs",
-      },
-    });
-  }
-});
+  routeLogger.info(`Fetched ${jobs.length} jobs`);
+  res.json({ data: jobs });
+}));
 
 /**
  * GET /api/jobs/:id
  * Get a single job by ID
  */
-jobsRouter.get("/:id", async (req: Request, res: Response) => {
-  try {
-    const { id } = req.params;
+jobsRouter.get("/:id", asyncHandler(async (req: Request, res: Response) => {
+  const { id } = req.params;
+  
+  routeLogger.debug(`Fetching job: ${id}`);
 
-    const job = await prisma.job.findUnique({
-      where: { id },
-      include: {
-        customer: {
-          select: {
-            id: true,
-            name: true,
-            phone: true,
-            primaryEmail: true,
-          },
+  // Validate ID format
+  if (!validateId(id)) {
+    throw new ValidationError('Invalid job ID format');
+  }
+
+  const job = await prisma.job.findUnique({
+    where: { id },
+    include: {
+      customer: {
+        select: {
+          id: true,
+          name: true,
+          phone: true,
+          primaryEmail: true,
         },
-        billingProfile: {
-          select: {
-            id: true,
-            billingName: true,
-            billingEmail: true,
-            billingAddressLine1: true,
-            city: true,
-            state: true,
-            postalCode: true,
-          },
+      },
+      billingProfile: {
+        select: {
+          id: true,
+          billingName: true,
+          billingEmail: true,
+          billingAddressLine1: true,
+          city: true,
+          state: true,
+          postalCode: true,
         },
-        materials: {
-          include: {
-            part: {
-              select: {
-                id: true,
-                name: true,
-                partNumber: true,
-                category: true,
-                defaultUnit: true,
-              },
+      },
+      materials: {
+        include: {
+          part: {
+            select: {
+              id: true,
+              name: true,
+              partNumber: true,
+              category: true,
+              defaultUnit: true,
             },
           },
         },
-        invoices: {
-          select: {
-            id: true,
-            invoiceNumber: true,
-            status: true,
-            total: true,
-            dueDate: true,
-            createdAt: true,
-          },
+      },
+      invoices: {
+        select: {
+          id: true,
+          invoiceNumber: true,
+          status: true,
+          total: true,
+          dueDate: true,
+          createdAt: true,
         },
       },
-    });
+    },
+  });
 
-    if (!job) {
-      return res.status(404).json({
-        error: {
-          code: "NOT_FOUND",
-          message: "Job not found",
-        },
-      });
-    }
-
-    // Include valid next statuses
-    const validNextStatuses = getValidNextStatuses(job.status);
-
-    res.json({
-      data: {
-        ...job,
-        validNextStatuses,
-      },
-    });
-  } catch (error: any) {
-    console.error("Error fetching job:", error);
-    res.status(500).json({
-      error: {
-        code: "INTERNAL_ERROR",
-        message: "Failed to fetch job",
-      },
-    });
+  if (!job) {
+    throw new NotFoundError('Job', id);
   }
-});
+
+  // Include valid next statuses
+  const validNextStatuses = getValidNextStatuses(job.status);
+
+  routeLogger.info(`Fetched job: ${id}`);
+  res.json({
+    data: {
+      ...job,
+      validNextStatuses,
+    },
+  });
+}));
 
 /**
  * POST /api/jobs
@@ -143,527 +133,454 @@ jobsRouter.get("/:id", async (req: Request, res: Response) => {
  * Creates a minimal job with contact + job site + billing info.
  * This is where the intake form would submit.
  */
-jobsRouter.post("/", async (req: Request, res: Response) => {
-  try {
-    const {
-      customerId,
-      billingProfileId,
-      contactName,
-      contactPhone,
-      contactEmail,
-      jobSiteAddressLine1,
-      jobSiteAddressLine2,
-      city,
-      state,
-      postalCode,
-      country,
-      notes,
-    } = req.body;
+jobsRouter.post("/", asyncHandler(async (req: Request, res: Response) => {
+  routeLogger.debug('Creating new job', { body: req.body });
 
-    // Basic validation
-    if (!customerId) {
-      return res.status(400).json({
-        error: {
-          code: "VALIDATION_ERROR",
-          message: "customerId is required",
-        },
-      });
-    }
-
-    if (!jobSiteAddressLine1 || !city || !state || !postalCode) {
-      return res.status(400).json({
-        error: {
-          code: "VALIDATION_ERROR",
-          message: "Job site address (line1, city, state, postalCode) is required",
-        },
-      });
-    }
-
-    // Verify customer exists
-    const customer = await prisma.customer.findUnique({
-      where: { id: customerId },
-    });
-
-    if (!customer) {
-      return res.status(404).json({
-        error: {
-          code: "NOT_FOUND",
-          message: "Customer not found",
-        },
-      });
-    }
-
-    // Verify billing profile if provided
-    if (billingProfileId) {
-      const billingProfile = await prisma.billingProfile.findUnique({
-        where: { id: billingProfileId },
-      });
-
-      if (!billingProfile || billingProfile.customerId !== customerId) {
-        return res.status(404).json({
-          error: {
-            code: "NOT_FOUND",
-            message: "Billing profile not found or does not belong to this customer",
-          },
-        });
-      }
-    }
-
-    // Generate job number
-    const jobNumber = await generateJobNumber();
-
-    const job = await prisma.job.create({
-      data: {
-        jobNumber,
-        customerId,
-        billingProfileId: billingProfileId || null,
-        contactName: contactName?.trim() || null,
-        contactPhone: contactPhone?.trim() || null,
-        contactEmail: contactEmail?.trim() || null,
-        jobSiteAddressLine1: jobSiteAddressLine1.trim(),
-        jobSiteAddressLine2: jobSiteAddressLine2?.trim() || null,
-        city: city.trim(),
-        state: state.trim(),
-        postalCode: postalCode.trim(),
-        country: country?.trim() || "USA",
-        status: "lead",
-        notes: notes?.trim() || null,
-      },
-      include: {
-        customer: {
-          select: {
-            id: true,
-            name: true,
-            phone: true,
-          },
-        },
-        billingProfile: true,
-      },
-    });
-
-    res.status(201).json({ data: job });
-  } catch (error: any) {
-    console.error("Error creating job:", error);
-    res.status(500).json({
-      error: {
-        code: "INTERNAL_ERROR",
-        message: "Failed to create job",
-      },
-    });
+  // Validate input
+  const validation = validateJob(req.body);
+  if (!validation.isValid) {
+    throw new ValidationError('Validation failed', validation.errors);
   }
-});
+
+  const {
+    customerId,
+    billingProfileId,
+    contactName,
+    contactPhone,
+    contactEmail,
+    jobSiteAddressLine1,
+    jobSiteAddressLine2,
+    city,
+    state,
+    postalCode,
+    country,
+    notes,
+  } = req.body;
+
+  // Verify customer exists
+  const customer = await prisma.customer.findUnique({
+    where: { id: customerId },
+  });
+
+  if (!customer) {
+    throw new NotFoundError('Customer', customerId);
+  }
+
+  // Verify billing profile if provided
+  if (billingProfileId) {
+    const billingProfile = await prisma.billingProfile.findUnique({
+      where: { id: billingProfileId },
+    });
+
+    if (!billingProfile || billingProfile.customerId !== customerId) {
+      throw new NotFoundError('Billing profile', billingProfileId);
+    }
+  }
+
+  // Generate job number
+  const jobNumber = await generateJobNumber();
+
+  // Sanitize inputs
+  const job = await prisma.job.create({
+    data: {
+      jobNumber,
+      customerId,
+      billingProfileId: billingProfileId || null,
+      contactName: contactName ? sanitizeString(contactName, 255) : null,
+      contactPhone: contactPhone ? sanitizeString(contactPhone, 50) : null,
+      contactEmail: contactEmail ? sanitizeString(contactEmail, 255) : null,
+      jobSiteAddressLine1: sanitizeString(jobSiteAddressLine1, 255),
+      jobSiteAddressLine2: jobSiteAddressLine2 ? sanitizeString(jobSiteAddressLine2, 255) : null,
+      city: sanitizeString(city, 100),
+      state: sanitizeString(state, 2).toUpperCase(),
+      postalCode: sanitizeString(postalCode, 10),
+      country: country ? sanitizeString(country, 50) : "USA",
+      status: "lead",
+      notes: notes ? sanitizeString(notes, 5000) : null,
+    },
+    include: {
+      customer: {
+        select: {
+          id: true,
+          name: true,
+          phone: true,
+        },
+      },
+      billingProfile: true,
+    },
+  });
+
+  routeLogger.info(`Created job: ${job.id} (${job.jobNumber})`);
+  res.status(201).json({ data: job });
+}));
 
 /**
  * PUT /api/jobs/:id
  * Update a job
  */
-jobsRouter.put("/:id", async (req: Request, res: Response) => {
-  try {
-    const { id } = req.params;
-    const updateData = req.body;
+jobsRouter.put("/:id", asyncHandler(async (req: Request, res: Response) => {
+  const { id } = req.params;
+  const updateData = req.body;
+  
+  routeLogger.debug(`Updating job: ${id}`);
 
-    // Check if job exists
-    const existing = await prisma.job.findUnique({
-      where: { id },
-    });
-
-    if (!existing) {
-      return res.status(404).json({
-        error: {
-          code: "NOT_FOUND",
-          message: "Job not found",
-        },
-      });
-    }
-
-    // Build update object (only include provided fields)
-    const data: any = {};
-    
-    // Validate status transition if status is being updated
-    if (updateData.status !== undefined) {
-      if (!isValidStatusTransition(existing.status, updateData.status)) {
-        const validNext = getValidNextStatuses(existing.status);
-        return res.status(400).json({
-          error: {
-            code: "INVALID_STATUS_TRANSITION",
-            message: `Cannot transition from "${existing.status}" to "${updateData.status}". Valid next statuses: ${validNext.join(", ")}`,
-            validNextStatuses: validNext,
-          },
-        });
-      }
-      data.status = updateData.status;
-    }
-    if (updateData.contactName !== undefined) data.contactName = updateData.contactName?.trim() || null;
-    if (updateData.contactPhone !== undefined) data.contactPhone = updateData.contactPhone?.trim() || null;
-    if (updateData.contactEmail !== undefined) data.contactEmail = updateData.contactEmail?.trim() || null;
-    if (updateData.jobSiteAddressLine1 !== undefined) data.jobSiteAddressLine1 = updateData.jobSiteAddressLine1.trim();
-    if (updateData.jobSiteAddressLine2 !== undefined) data.jobSiteAddressLine2 = updateData.jobSiteAddressLine2?.trim() || null;
-    if (updateData.city !== undefined) data.city = updateData.city.trim();
-    if (updateData.state !== undefined) data.state = updateData.state.trim();
-    if (updateData.postalCode !== undefined) data.postalCode = updateData.postalCode.trim();
-    if (updateData.country !== undefined) data.country = updateData.country.trim();
-    if (updateData.scheduledFor !== undefined) data.scheduledFor = updateData.scheduledFor ? new Date(updateData.scheduledFor) : null;
-    if (updateData.notes !== undefined) data.notes = updateData.notes?.trim() || null;
-
-    const job = await prisma.job.update({
-      where: { id },
-      data,
-      include: {
-        customer: {
-          select: {
-            id: true,
-            name: true,
-          },
-        },
-        billingProfile: true,
-      },
-    });
-
-    res.json({ data: job });
-  } catch (error: any) {
-    console.error("Error updating job:", error);
-    res.status(500).json({
-      error: {
-        code: "INTERNAL_ERROR",
-        message: "Failed to update job",
-      },
-    });
+  // Validate ID format
+  if (!validateId(id)) {
+    throw new ValidationError('Invalid job ID format');
   }
-});
+
+  // Check if job exists
+  const existing = await prisma.job.findUnique({
+    where: { id },
+  });
+
+  if (!existing) {
+    throw new NotFoundError('Job', id);
+  }
+
+  // Build update object (only include provided fields)
+  const data: any = {};
+  
+  // Validate status transition if status is being updated
+  if (updateData.status !== undefined) {
+    if (!isValidStatusTransition(existing.status, updateData.status)) {
+      const validNext = getValidNextStatuses(existing.status);
+      throw new ValidationError(
+        `Cannot transition from "${existing.status}" to "${updateData.status}". Valid next statuses: ${validNext.join(", ")}`,
+        { validNextStatuses: validNext }
+      );
+    }
+    data.status = updateData.status;
+  }
+  
+  // Sanitize and validate address fields if being updated
+  if (updateData.jobSiteAddressLine1 !== undefined || updateData.city !== undefined || 
+      updateData.state !== undefined || updateData.postalCode !== undefined) {
+    const addressData = {
+      line1: updateData.jobSiteAddressLine1 || existing.jobSiteAddressLine1,
+      city: updateData.city || existing.city,
+      state: updateData.state || existing.state,
+      postalCode: updateData.postalCode || existing.postalCode,
+    };
+    const addressValidation = validateAddress(addressData);
+    if (!addressValidation.isValid) {
+      throw new ValidationError('Address validation failed', addressValidation.errors);
+    }
+  }
+  
+  if (updateData.contactName !== undefined) data.contactName = updateData.contactName ? sanitizeString(updateData.contactName, 255) : null;
+  if (updateData.contactPhone !== undefined) data.contactPhone = updateData.contactPhone ? sanitizeString(updateData.contactPhone, 50) : null;
+  if (updateData.contactEmail !== undefined) {
+    if (updateData.contactEmail && !validateEmail(updateData.contactEmail)) {
+      throw new ValidationError('Invalid contact email format');
+    }
+    data.contactEmail = updateData.contactEmail ? sanitizeString(updateData.contactEmail, 255) : null;
+  }
+  if (updateData.jobSiteAddressLine1 !== undefined) data.jobSiteAddressLine1 = sanitizeString(updateData.jobSiteAddressLine1, 255);
+  if (updateData.jobSiteAddressLine2 !== undefined) data.jobSiteAddressLine2 = updateData.jobSiteAddressLine2 ? sanitizeString(updateData.jobSiteAddressLine2, 255) : null;
+  if (updateData.city !== undefined) data.city = sanitizeString(updateData.city, 100);
+  if (updateData.state !== undefined) data.state = sanitizeString(updateData.state, 2).toUpperCase();
+  if (updateData.postalCode !== undefined) data.postalCode = sanitizeString(updateData.postalCode, 10);
+  if (updateData.country !== undefined) data.country = sanitizeString(updateData.country, 50);
+  if (updateData.scheduledFor !== undefined) data.scheduledFor = updateData.scheduledFor ? new Date(updateData.scheduledFor) : null;
+  if (updateData.notes !== undefined) data.notes = updateData.notes ? sanitizeString(updateData.notes, 5000) : null;
+
+  const job = await prisma.job.update({
+    where: { id },
+    data,
+    include: {
+      customer: {
+        select: {
+          id: true,
+          name: true,
+        },
+      },
+      billingProfile: true,
+    },
+  });
+
+  routeLogger.info(`Updated job: ${id}`);
+  res.json({ data: job });
+}));
 
 /**
  * DELETE /api/jobs/:id
  * Delete a job
  */
-jobsRouter.delete("/:id", async (req: Request, res: Response) => {
-  try {
-    const { id } = req.params;
+jobsRouter.delete("/:id", asyncHandler(async (req: Request, res: Response) => {
+  const { id } = req.params;
+  
+  routeLogger.debug(`Deleting job: ${id}`);
 
-    const job = await prisma.job.findUnique({
-      where: { id },
-    });
-
-    if (!job) {
-      return res.status(404).json({
-        error: {
-          code: "NOT_FOUND",
-          message: "Job not found",
-        },
-      });
-    }
-
-    await prisma.job.delete({
-      where: { id },
-    });
-
-    res.status(204).send();
-  } catch (error: any) {
-    console.error("Error deleting job:", error);
-    res.status(500).json({
-      error: {
-        code: "INTERNAL_ERROR",
-        message: "Failed to delete job",
-      },
-    });
+  // Validate ID format
+  if (!validateId(id)) {
+    throw new ValidationError('Invalid job ID format');
   }
-});
+
+  const job = await prisma.job.findUnique({
+    where: { id },
+  });
+
+  if (!job) {
+    throw new NotFoundError('Job', id);
+  }
+
+  await prisma.job.delete({
+    where: { id },
+  });
+
+  routeLogger.info(`Deleted job: ${id}`);
+  res.status(204).send();
+}));
 
 /**
  * GET /api/jobs/:id/materials
  * Get all materials used in a job with source breakdown
  */
-jobsRouter.get("/:id/materials", async (req: Request, res: Response) => {
-  try {
-    const { id } = req.params;
+jobsRouter.get("/:id/materials", asyncHandler(async (req: Request, res: Response) => {
+  const { id } = req.params;
+  
+  routeLogger.debug(`Fetching materials for job: ${id}`);
 
-    // Verify job exists
-    const job = await prisma.job.findUnique({
-      where: { id },
-    });
+  // Validate ID format
+  if (!validateId(id)) {
+    throw new ValidationError('Invalid job ID format');
+  }
 
-    if (!job) {
-      return res.status(404).json({
-        error: {
-          code: "NOT_FOUND",
-          message: "Job not found",
+  // Verify job exists
+  const job = await prisma.job.findUnique({
+    where: { id },
+  });
+
+  if (!job) {
+    throw new NotFoundError('Job', id);
+  }
+
+  const materials = await prisma.jobMaterial.findMany({
+    where: { jobId: id },
+    include: {
+      part: {
+        select: {
+          id: true,
+          name: true,
+          category: true,
+          defaultUnit: true,
+          partNumber: true,
         },
-      });
-    }
-
-    const materials = await prisma.jobMaterial.findMany({
-      where: { jobId: id },
-      include: {
-        part: {
-          select: {
-            id: true,
-            name: true,
-            category: true,
-            defaultUnit: true,
-            partNumber: true,
-          },
-        },
-        purchaseOrder: {
-          select: {
-            id: true,
-            poNumber: true,
-            supplier: {
-              select: {
-                id: true,
-                name: true,
-              },
+      },
+      purchaseOrder: {
+        select: {
+          id: true,
+          poNumber: true,
+          supplier: {
+            select: {
+              id: true,
+              name: true,
             },
           },
         },
       },
-      orderBy: {
-        createdAt: "desc",
-      },
-    });
+    },
+    orderBy: {
+      createdAt: "desc",
+    },
+  });
 
-    // Calculate source breakdown
-    const sourceBreakdown = {
-      truckStock: materials.filter((m) => m.source === "TRUCK_STOCK").length,
-      purchaseOrder: materials.filter((m) => m.source === "PURCHASE_ORDER").length,
-      other: materials.filter((m) => m.source === "OTHER").length,
-    };
+  // Calculate source breakdown
+  const sourceBreakdown = {
+    truckStock: materials.filter((m) => m.source === "TRUCK_STOCK").length,
+    purchaseOrder: materials.filter((m) => m.source === "PURCHASE_ORDER").length,
+    other: materials.filter((m) => m.source === "OTHER").length,
+  };
 
-    res.json({
-      data: materials,
-      summary: {
-        total: materials.length,
-        sourceBreakdown,
-      },
-    });
-  } catch (error: any) {
-    console.error("Error fetching job materials:", error);
-    res.status(500).json({
-      error: {
-        code: "INTERNAL_ERROR",
-        message: "Failed to fetch job materials",
-      },
-    });
-  }
-});
+  routeLogger.info(`Fetched ${materials.length} materials for job: ${id}`);
+  res.json({
+    data: materials,
+    summary: {
+      total: materials.length,
+      sourceBreakdown,
+    },
+  });
+}));
 
 /**
  * POST /api/jobs/:id/materials
  * Add materials used to a job.
  * Supports truck stock, purchase order, or other sources.
  */
-jobsRouter.post("/:id/materials", async (req: Request, res: Response) => {
-  try {
-    const { id } = req.params;
-    const { materials } = req.body;
+jobsRouter.post("/:id/materials", asyncHandler(async (req: Request, res: Response) => {
+  const { id } = req.params;
+  const { materials } = req.body;
+  
+  routeLogger.debug(`Adding materials to job: ${id}`, { materialCount: materials?.length });
 
-    // Verify job exists
-    const job = await prisma.job.findUnique({
-      where: { id },
-    });
-
-    if (!job) {
-      return res.status(404).json({
-        error: {
-          code: "NOT_FOUND",
-          message: "Job not found",
-        },
-      });
-    }
-
-    // Validation
-    if (!Array.isArray(materials) || materials.length === 0) {
-      return res.status(400).json({
-        error: {
-          code: "VALIDATION_ERROR",
-          message: "materials must be a non-empty array",
-        },
-      });
-    }
-
-    // Validate each material
-    for (const material of materials) {
-      if (!material.partId) {
-        return res.status(400).json({
-          error: {
-            code: "VALIDATION_ERROR",
-            message: "Each material must have a partId",
-          },
-        });
-      }
-
-      if (!material.quantity || material.quantity <= 0) {
-        return res.status(400).json({
-          error: {
-            code: "VALIDATION_ERROR",
-            message: "Each material must have a quantity > 0",
-          },
-        });
-      }
-
-      // Verify part exists
-      const part = await prisma.part.findUnique({
-        where: { id: material.partId },
-      });
-
-      if (!part) {
-        return res.status(404).json({
-          error: {
-            code: "NOT_FOUND",
-            message: `Part not found: ${material.partId}`,
-          },
-        });
-      }
-
-      // If source is PURCHASE_ORDER, verify PO exists
-      if (material.source === "PURCHASE_ORDER" && material.purchaseOrderId) {
-        const po = await prisma.purchaseOrder.findUnique({
-          where: { id: material.purchaseOrderId },
-        });
-
-        if (!po) {
-          return res.status(404).json({
-            error: {
-              code: "NOT_FOUND",
-              message: `Purchase order not found: ${material.purchaseOrderId}`,
-            },
-          });
-        }
-      }
-    }
-
-    // Create materials
-    const createdMaterials = await Promise.all(
-      materials.map((material: any) =>
-        prisma.jobMaterial.create({
-          data: {
-            jobId: id,
-            partId: material.partId,
-            quantity: parseFloat(material.quantity.toString()),
-            unit: material.unit || undefined,
-            unitCost: material.unitCost ? parseFloat(material.unitCost.toString()) : null,
-            source: material.source || "TRUCK_STOCK",
-            purchaseOrderId: material.purchaseOrderId || null,
-            notes: material.notes?.trim() || null,
-          },
-          include: {
-            part: {
-              select: {
-                id: true,
-                name: true,
-                category: true,
-                defaultUnit: true,
-              },
-            },
-          },
-        })
-      )
-    );
-
-    res.status(201).json({
-      data: createdMaterials,
-      message: `Added ${createdMaterials.length} material(s) to job`,
-    });
-  } catch (error: any) {
-    console.error("Error adding materials to job:", error);
-    res.status(500).json({
-      error: {
-        code: "INTERNAL_ERROR",
-        message: "Failed to add materials to job",
-      },
-    });
+  // Validate ID format
+  if (!validateId(id)) {
+    throw new ValidationError('Invalid job ID format');
   }
-});
+
+  // Verify job exists
+  const job = await prisma.job.findUnique({
+    where: { id },
+  });
+
+  if (!job) {
+    throw new NotFoundError('Job', id);
+  }
+
+  // Validation
+  if (!Array.isArray(materials) || materials.length === 0) {
+    throw new ValidationError('materials must be a non-empty array');
+  }
+
+  // Validate each material
+  for (const material of materials) {
+    if (!material.partId) {
+      throw new ValidationError('Each material must have a partId');
+    }
+
+    if (!validateId(material.partId)) {
+      throw new ValidationError(`Invalid partId format: ${material.partId}`);
+    }
+
+    if (!material.quantity || material.quantity <= 0) {
+      throw new ValidationError('Each material must have a quantity > 0');
+    }
+
+    // Verify part exists
+    const part = await prisma.part.findUnique({
+      where: { id: material.partId },
+    });
+
+    if (!part) {
+      throw new NotFoundError('Part', material.partId);
+    }
+
+    // If source is PURCHASE_ORDER, verify PO exists
+    if (material.source === "PURCHASE_ORDER" && material.purchaseOrderId) {
+      if (!validateId(material.purchaseOrderId)) {
+        throw new ValidationError(`Invalid purchaseOrderId format: ${material.purchaseOrderId}`);
+      }
+      
+      const po = await prisma.purchaseOrder.findUnique({
+        where: { id: material.purchaseOrderId },
+      });
+
+      if (!po) {
+        throw new NotFoundError('Purchase order', material.purchaseOrderId);
+      }
+    }
+  }
+
+  // Create materials
+  const createdMaterials = await Promise.all(
+    materials.map((material: any) =>
+      prisma.jobMaterial.create({
+        data: {
+          jobId: id,
+          partId: material.partId,
+          quantity: parseFloat(material.quantity.toString()),
+          unit: material.unit || undefined,
+          unitCost: material.unitCost ? parseFloat(material.unitCost.toString()) : null,
+          source: material.source || "TRUCK_STOCK",
+          purchaseOrderId: material.purchaseOrderId || null,
+          notes: material.notes ? sanitizeString(material.notes, 1000) : null,
+        },
+        include: {
+          part: {
+            select: {
+              id: true,
+              name: true,
+              category: true,
+              defaultUnit: true,
+            },
+          },
+        },
+      })
+    )
+  );
+
+  routeLogger.info(`Added ${createdMaterials.length} materials to job: ${id}`);
+  res.status(201).json({
+    data: createdMaterials,
+    message: `Added ${createdMaterials.length} material(s) to job`,
+  });
+}));
 
 /**
  * POST /api/jobs/interpret
  * Interpret job notes and photos using AI
  */
-jobsRouter.post("/interpret", async (req: Request, res: Response) => {
-  try {
-    const { notes, imageUrls } = req.body;
+jobsRouter.post("/interpret", asyncHandler(async (req: Request, res: Response) => {
+  const { notes, imageUrls } = req.body;
+  
+  routeLogger.debug('Interpreting job', { hasNotes: !!notes, imageCount: imageUrls?.length });
 
-    if (!notes && (!imageUrls || imageUrls.length === 0)) {
-      return res.status(400).json({
-        error: {
-          code: "VALIDATION_ERROR",
-          message: "notes or imageUrls are required",
-        },
-      });
-    }
-
-    const interpretation = await interpretJob({
-      notes: notes || "",
-      photoUrls: imageUrls || [],
-    });
-
-    res.json({ data: interpretation });
-  } catch (error: any) {
-    console.error("Error interpreting job:", error);
-    res.status(500).json({
-      error: {
-        code: "INTERNAL_ERROR",
-        message: error.message || "Failed to interpret job",
-      },
-    });
+  if (!notes && (!imageUrls || imageUrls.length === 0)) {
+    throw new ValidationError('notes or imageUrls are required');
   }
-});
+
+  // Validate imageUrls if provided
+  if (imageUrls && Array.isArray(imageUrls)) {
+    for (const url of imageUrls) {
+      if (typeof url !== 'string' || !validateUrl(url)) {
+        throw new ValidationError(`Invalid image URL: ${url}`);
+      }
+    }
+  }
+
+  const interpretation = await interpretJob({
+    notes: notes || "",
+    photoUrls: imageUrls || [],
+  });
+
+  routeLogger.info('Job interpretation completed');
+  res.json({ data: interpretation });
+}));
 
 /**
  * DELETE /api/jobs/:id/materials/:materialId
  * Remove a material from a job
  */
-jobsRouter.delete("/:id/materials/:materialId", async (req: Request, res: Response) => {
-  try {
-    const { id, materialId } = req.params;
+jobsRouter.delete("/:id/materials/:materialId", asyncHandler(async (req: Request, res: Response) => {
+  const { id, materialId } = req.params;
+  
+  routeLogger.debug(`Deleting material ${materialId} from job ${id}`);
 
-    // Verify job exists
-    const job = await prisma.job.findUnique({
-      where: { id },
-    });
-
-    if (!job) {
-      return res.status(404).json({
-        error: {
-          code: "NOT_FOUND",
-          message: "Job not found",
-        },
-      });
-    }
-
-    // Verify material exists and belongs to this job
-    const material = await prisma.jobMaterial.findUnique({
-      where: { id: materialId },
-    });
-
-    if (!material) {
-      return res.status(404).json({
-        error: {
-          code: "NOT_FOUND",
-          message: "Material not found",
-        },
-      });
-    }
-
-    if (material.jobId !== id) {
-      return res.status(400).json({
-        error: {
-          code: "VALIDATION_ERROR",
-          message: "Material does not belong to this job",
-        },
-      });
-    }
-
-    await prisma.jobMaterial.delete({
-      where: { id: materialId },
-    });
-
-    res.status(204).send();
-  } catch (error: any) {
-    console.error("Error deleting job material:", error);
-    res.status(500).json({
-      error: {
-        code: "INTERNAL_ERROR",
-        message: "Failed to delete job material",
-      },
-    });
+  // Validate ID formats
+  if (!validateId(id)) {
+    throw new ValidationError('Invalid job ID format');
   }
-});
+  if (!validateId(materialId)) {
+    throw new ValidationError('Invalid material ID format');
+  }
+
+  // Verify job exists
+  const job = await prisma.job.findUnique({
+    where: { id },
+  });
+
+  if (!job) {
+    throw new NotFoundError('Job', id);
+  }
+
+  // Verify material exists and belongs to this job
+  const material = await prisma.jobMaterial.findUnique({
+    where: { id: materialId },
+  });
+
+  if (!material) {
+    throw new NotFoundError('Material', materialId);
+  }
+
+  if (material.jobId !== id) {
+    throw new ValidationError('Material does not belong to this job');
+  }
+
+  await prisma.jobMaterial.delete({
+    where: { id: materialId },
+  });
+
+  routeLogger.info(`Deleted material ${materialId} from job ${id}`);
+  res.status(204).send();
+}));

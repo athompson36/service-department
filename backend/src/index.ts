@@ -35,6 +35,7 @@ import { swaggerSpec } from "./config/swagger";
 import { requestLogger, errorLogger } from "./middleware/logging";
 import { healthMonitoringMiddleware } from "./middleware/healthMonitoring";
 import { healthRouter } from "./routes/health";
+import { errorHandler, notFoundHandler } from "./middleware/errorHandler";
 import { bookkeepingRouter } from "./routes/bookkeeping";
 import { taxRouter } from "./routes/tax";
 import { complianceScannerRouter } from "./routes/compliance-scanner";
@@ -170,9 +171,11 @@ app.use("/api/employees", employeesRouter);
 app.use("/api", billingProfilesRouter);
 app.use("/api", schedulingRouter);
 
-// Debug: Log route registration
-console.log('[ROUTES] Master AI router registered at /api/master-ai');
-console.log('[ROUTES] Cost Savings router registered at /api/cost-savings');
+// Debug: Log route registration (using logger in production)
+if (process.env.NODE_ENV === 'development') {
+  console.log('[ROUTES] Master AI router registered at /api/master-ai');
+  console.log('[ROUTES] Cost Savings router registered at /api/cost-savings');
+}
 // Mount Google router BEFORE optional auth to allow /callback route
 app.use("/api/google", googleRouter);
 
@@ -182,18 +185,11 @@ app.use("/api/google", googleRouter);
 // Error handling middleware (must be last)
 app.use(errorLogger);
 
-// Global error handler
-app.use((err: Error, req: express.Request, res: express.Response, next: express.NextFunction) => {
-  console.error('Unhandled error:', err);
-  res.status(500).json({
-    error: {
-      code: 'INTERNAL_ERROR',
-      message: process.env.NODE_ENV === 'production' 
-        ? 'An internal error occurred' 
-        : err.message,
-    },
-  });
-});
+// 404 handler for unmatched routes (before error handler)
+app.use(notFoundHandler);
+
+// Global error handler (must be last)
+app.use(errorHandler);
 
 // Store app reference for route enumeration
 let appInstance: express.Express | null = null;
@@ -208,34 +204,32 @@ appInstance = app;
 
 const port = process.env.PORT || 4000;
 app.listen(port, () => {
-  console.log(`Service Department backend listening on port ${port}`);
-  console.log(`API Documentation available at http://localhost:${port}/api-docs`);
-  console.log('[ROUTES] Master AI router registered at /api/master-ai');
-  console.log('[ROUTES] Cost Savings router registered at /api/cost-savings');
+  const { logger } = require('./utils/logger');
+  const appLogger = logger.withContext('Server');
   
-  // Debug: Verify routes are actually registered
-  try {
-    console.log('[DEBUG] Checking registered routes...');
-    const routes: string[] = [];
-    if (app._router && app._router.stack) {
-      app._router.stack.forEach((layer: any) => {
-        if (layer.route) {
-          routes.push(`${layer.route.stack[0].method.toUpperCase()} ${layer.route.path}`);
-        } else if (layer.name === 'router' && layer.regexp) {
-          const path = layer.regexp.toString().replace(/^\^\\\/?|\$\/i/g, '').replace(/\\\//g, '/');
-          routes.push(`Router mounted at: ${path}`);
-        }
-      });
-      console.log('[DEBUG] Total routes registered:', routes.length);
-      const masterAIRoutes = routes.filter((r: string) => r.includes('master-ai'));
-      console.log('[DEBUG] Master AI routes found:', masterAIRoutes.length);
-      if (masterAIRoutes.length > 0) {
-        masterAIRoutes.forEach((r: string) => console.log(`  - ${r}`));
-      } else {
-        console.log('[DEBUG] ⚠️  No Master AI routes found in registered routes!');
+  appLogger.info(`Service Department backend listening on port ${port}`);
+  appLogger.info(`API Documentation available at http://localhost:${port}/api-docs`);
+  
+  // Debug: Verify routes are actually registered (development only)
+  if (process.env.NODE_ENV === 'development') {
+    try {
+      appLogger.debug('Checking registered routes...');
+      const routes: string[] = [];
+      if (app._router && app._router.stack) {
+        app._router.stack.forEach((layer: any) => {
+          if (layer.route) {
+            routes.push(`${layer.route.stack[0].method.toUpperCase()} ${layer.route.path}`);
+          } else if (layer.name === 'router' && layer.regexp) {
+            const path = layer.regexp.toString().replace(/^\^\\\/?|\$\/i/g, '').replace(/\\\//g, '/');
+            routes.push(`Router mounted at: ${path}`);
+          }
+        });
+        appLogger.debug(`Total routes registered: ${routes.length}`);
+        const masterAIRoutes = routes.filter((r: string) => r.includes('master-ai'));
+        appLogger.debug(`Master AI routes found: ${masterAIRoutes.length}`);
       }
+    } catch (error) {
+      appLogger.error('Could not enumerate routes', error as Error);
     }
-  } catch (error) {
-    console.log('[DEBUG] Could not enumerate routes:', error);
   }
 });

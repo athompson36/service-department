@@ -18,8 +18,12 @@ import {
 import { authenticateApiKey } from '../middleware/auth';
 import { requireAdmin } from '../middleware/authorization';
 import { env } from '../config/env';
+import { sanitizeString, validateEmail } from '../utils/validation';
+import { logger } from '../utils/logger';
+import { asyncHandler, ValidationError } from '../utils/errors';
 
 export const googleRouter = Router();
+const routeLogger = logger.withContext('GoogleRoute');
 
 // OAuth callback route - no auth required
 googleRouter.get('/callback', async (req: Request, res: Response) => {
@@ -144,212 +148,159 @@ googleRouter.use(requireAdmin);
  * POST /api/google/initialize
  * Initialize Google OAuth with client credentials
  */
-googleRouter.post('/initialize', async (req: Request, res: Response) => {
-  try {
-    const { clientId, clientSecret, redirectUri, refreshToken } = req.body;
+googleRouter.post('/initialize', asyncHandler(async (req: Request, res: Response) => {
+  const { clientId, clientSecret, redirectUri, refreshToken } = req.body;
+  
+  routeLogger.debug('Initializing Google OAuth');
 
-    if (!clientId || !clientSecret || !redirectUri) {
-      return res.status(400).json({
-        error: {
-          code: 'VALIDATION_ERROR',
-          message: 'clientId, clientSecret, and redirectUri are required',
-        },
-      });
-    }
-
-    initializeGoogleAuth(clientId, clientSecret, redirectUri, refreshToken);
-
-    res.json({
-      message: 'Google OAuth initialized successfully',
-      hasRefreshToken: !!refreshToken,
-    });
-  } catch (error: any) {
-    console.error('Error initializing Google OAuth:', error);
-    res.status(500).json({
-      error: {
-        code: 'INTERNAL_ERROR',
-        message: error.message || 'Failed to initialize Google OAuth',
-      },
-    });
+  if (!clientId || !clientSecret || !redirectUri) {
+    throw new ValidationError('clientId, clientSecret, and redirectUri are required');
   }
-});
+
+  // Sanitize inputs
+  const sanitizedClientId = sanitizeString(clientId, 500);
+  const sanitizedClientSecret = sanitizeString(clientSecret, 500);
+  const sanitizedRedirectUri = sanitizeString(redirectUri, 500);
+  const sanitizedRefreshToken = refreshToken ? sanitizeString(refreshToken, 500) : undefined;
+
+  initializeGoogleAuth(sanitizedClientId, sanitizedClientSecret, sanitizedRedirectUri, sanitizedRefreshToken);
+
+  routeLogger.info('Google OAuth initialized successfully');
+  res.json({
+    message: 'Google OAuth initialized successfully',
+    hasRefreshToken: !!sanitizedRefreshToken,
+  });
+}));
 
 /**
  * GET /api/google/auth-url
  * Get authorization URL for OAuth flow
  */
-googleRouter.get('/auth-url', async (req: Request, res: Response) => {
-  try {
-    const authUrl = getAuthUrl();
-    res.json({
-      data: {
-        authUrl,
-      },
-    });
-  } catch (error: any) {
-    console.error('Error getting auth URL:', error);
-    res.status(500).json({
-      error: {
-        code: 'INTERNAL_ERROR',
-        message: error.message || 'Failed to get authorization URL',
-      },
-    });
-  }
-});
+googleRouter.get('/auth-url', asyncHandler(async (req: Request, res: Response) => {
+  routeLogger.debug('Getting Google auth URL');
+  
+  const authUrl = getAuthUrl();
+  
+  routeLogger.info('Google auth URL retrieved');
+  res.json({
+    data: {
+      authUrl,
+    },
+  });
+}));
 
 /**
  * POST /api/google/tokens
  * Exchange authorization code for tokens
  */
-googleRouter.post('/tokens', async (req: Request, res: Response) => {
-  try {
-    const { code } = req.body;
+googleRouter.post('/tokens', asyncHandler(async (req: Request, res: Response) => {
+  const { code } = req.body;
+  
+  routeLogger.debug('Exchanging authorization code for tokens');
 
-    if (!code) {
-      return res.status(400).json({
-        error: {
-          code: 'VALIDATION_ERROR',
-          message: 'Authorization code is required',
-        },
-      },
-      );
-    }
-
-    const tokens = await getTokensFromCode(code);
-
-    res.json({
-      data: tokens,
-      message: 'Tokens retrieved successfully. Save the refreshToken securely.',
-    });
-  } catch (error: any) {
-    console.error('Error getting tokens:', error);
-    res.status(500).json({
-      error: {
-        code: 'INTERNAL_ERROR',
-        message: error.message || 'Failed to exchange code for tokens',
-      },
-    });
+  if (!code) {
+    throw new ValidationError('Authorization code is required');
   }
-});
+
+  // Sanitize code
+  const sanitizedCode = sanitizeString(code, 500);
+
+  const tokens = await getTokensFromCode(sanitizedCode);
+
+  routeLogger.info('Tokens retrieved successfully');
+  res.json({
+    data: tokens,
+    message: 'Tokens retrieved successfully. Save the refreshToken securely.',
+  });
+}));
 
 /**
  * GET /api/google/access-token
  * Get current valid access token
  */
-googleRouter.get('/access-token', async (req: Request, res: Response) => {
-  try {
-    const accessToken = await getValidAccessToken();
-    res.json({
-      data: {
-        accessToken,
-      },
-    });
-  } catch (error: any) {
-    console.error('Error getting access token:', error);
-    res.status(500).json({
-      error: {
-        code: 'INTERNAL_ERROR',
-        message: error.message || 'Failed to get access token',
-      },
-    });
-  }
-});
+googleRouter.get('/access-token', asyncHandler(async (req: Request, res: Response) => {
+  routeLogger.debug('Getting Google access token');
+  
+  const accessToken = await getValidAccessToken();
+  
+  routeLogger.info('Google access token retrieved');
+  res.json({
+    data: {
+      accessToken,
+    },
+  });
+}));
 
 /**
  * GET /api/google/calendar-id
  * Get primary calendar ID
  */
-googleRouter.get('/calendar-id', async (req: Request, res: Response) => {
-  try {
-    const calendarId = await getPrimaryCalendarId();
-    res.json({
-      data: {
-        calendarId,
-      },
-    });
-  } catch (error: any) {
-    console.error('Error getting calendar ID:', error);
-    res.status(500).json({
-      error: {
-        code: 'INTERNAL_ERROR',
-        message: error.message || 'Failed to get calendar ID',
-      },
-    });
-  }
-});
+googleRouter.get('/calendar-id', asyncHandler(async (req: Request, res: Response) => {
+  routeLogger.debug('Getting primary calendar ID');
+  
+  const calendarId = await getPrimaryCalendarId();
+  
+  routeLogger.info('Primary calendar ID retrieved');
+  res.json({
+    data: {
+      calendarId,
+    },
+  });
+}));
 
 /**
  * POST /api/google/test/calendar
  * Test calendar sync by creating a test event
  */
-googleRouter.post('/test/calendar', async (req: Request, res: Response) => {
-  try {
-    const result = await testCalendarSync();
-    
-    if (result.success) {
-      res.json({
-        data: result,
-        message: 'Calendar sync test successful',
-      });
-    } else {
-      res.status(500).json({
-        error: {
-          code: 'TEST_FAILED',
-          message: result.error || 'Calendar sync test failed',
-        },
-      });
-    }
-  } catch (error: any) {
-    console.error('Error testing calendar sync:', error);
-    res.status(500).json({
-      error: {
-        code: 'INTERNAL_ERROR',
-        message: error.message || 'Failed to test calendar sync',
-      },
+googleRouter.post('/test/calendar', asyncHandler(async (req: Request, res: Response) => {
+  routeLogger.debug('Testing calendar sync');
+  
+  const result = await testCalendarSync();
+  
+  if (result.success) {
+    routeLogger.info('Calendar sync test successful', { eventId: result.eventId });
+    res.json({
+      data: result,
+      message: 'Calendar sync test successful',
     });
+  } else {
+    routeLogger.warn('Calendar sync test failed', { error: result.error });
+    throw new ValidationError(result.error || 'Calendar sync test failed');
   }
-});
+}));
 
 /**
  * POST /api/google/test/email
  * Test Gmail send by sending a test email
  */
-googleRouter.post('/test/email', async (req: Request, res: Response) => {
-  try {
-    const { to } = req.body;
+googleRouter.post('/test/email', asyncHandler(async (req: Request, res: Response) => {
+  const { to } = req.body;
+  
+  routeLogger.debug('Testing Gmail send', { to });
 
-    if (!to) {
-      return res.status(400).json({
-        error: {
-          code: 'VALIDATION_ERROR',
-          message: 'Email address (to) is required',
-        },
-      });
-    }
-
-    const result = await testGmailSend(to);
-    
-    if (result.success) {
-      res.json({
-        data: result,
-        message: 'Email test successful',
-      });
-    } else {
-      res.status(500).json({
-        error: {
-          code: 'TEST_FAILED',
-          message: result.error || 'Email test failed',
-        },
-      });
-    }
-  } catch (error: any) {
-    console.error('Error testing email:', error);
-    res.status(500).json({
-      error: {
-        code: 'INTERNAL_ERROR',
-        message: error.message || 'Failed to test email',
-      },
-    });
+  if (!to) {
+    throw new ValidationError('Email address (to) is required');
   }
-});
+
+  // Validate email format
+  if (!validateEmail(to)) {
+    throw new ValidationError('Invalid email address format');
+  }
+
+  // Sanitize email
+  const sanitizedTo = sanitizeString(to, 255).toLowerCase();
+
+  const result = await testGmailSend(sanitizedTo);
+  
+  if (result.success) {
+    routeLogger.info('Email test successful', { messageId: result.messageId });
+    res.json({
+      data: result,
+      message: 'Email test successful',
+    });
+  } else {
+    routeLogger.warn('Email test failed', { error: result.error });
+    throw new ValidationError(result.error || 'Email test failed');
+  }
+}));
 
