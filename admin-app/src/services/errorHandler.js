@@ -9,6 +9,7 @@
  */
 
 import { notificationService } from './notificationService';
+import { captureException, captureMessage, addBreadcrumb } from './errorTracking';
 import logger from './logger';
 
 /**
@@ -54,6 +55,41 @@ export function handleApiError(error, context = 'Operation') {
   
   // Log error using logger service
   logger.error(`[${context}] Error:`, error);
+  
+  // Add breadcrumb for debugging
+  addBreadcrumb({
+    message: fullMessage,
+    category: 'error',
+    level: 'error',
+    data: {
+      context,
+      errorMessage: message,
+    },
+  });
+  
+  // Capture exception in Sentry (if available)
+  if (error instanceof Error) {
+    captureException(error, {
+      custom: {
+        context,
+        apiError: true,
+        statusCode: error.response?.status,
+        responseData: error.response?.data,
+      },
+      tags: {
+        errorType: 'api',
+        context,
+      },
+    });
+  } else {
+    // Capture as message if not an Error object
+    captureMessage(fullMessage, 'error', {
+      extra: {
+        context,
+        error,
+      },
+    });
+  }
   
   // Show user-friendly notification
   notificationService.error(fullMessage);

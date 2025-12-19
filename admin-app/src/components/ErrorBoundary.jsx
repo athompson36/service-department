@@ -1,23 +1,11 @@
 /**
  * Error Boundary Component
- * Catches React errors in child components and displays a fallback UI
- * 
- * @component
- * @class
- * @extends {React.Component}
- * 
- * @property {React.ReactNode} children - Child components to wrap
- * 
- * @example
- * <ErrorBoundary>
- *   <App />
- * </ErrorBoundary>
+ * Catches React errors and displays a user-friendly error message
  */
 
 import React from 'react';
-import logger from '../services/logger';
-
-const log = logger.withContext('ErrorBoundary');
+import { captureException } from '../services/errorTracking';
+import './ErrorBoundary.css';
 
 class ErrorBoundary extends React.Component {
   constructor(props) {
@@ -26,68 +14,69 @@ class ErrorBoundary extends React.Component {
   }
 
   static getDerivedStateFromError(error) {
+    // Update state so the next render will show the fallback UI
     return { hasError: true };
   }
 
   componentDidCatch(error, errorInfo) {
-    log.error('Error caught by boundary', error, errorInfo);
+    // Log error details
+    console.error('ErrorBoundary caught an error:', error, errorInfo);
+    
+    // Store error info for display
     this.setState({
       error,
       errorInfo,
     });
+
+    // Send error to error tracking service (Sentry)
+    captureException(error, {
+      react: errorInfo,
+      custom: {
+        componentStack: errorInfo.componentStack,
+      },
+      tags: {
+        errorBoundary: true,
+      },
+    });
   }
+
+  handleReset = () => {
+    this.setState({ hasError: false, error: null, errorInfo: null });
+    // Optionally reload the page
+    // window.location.reload();
+  };
 
   render() {
     if (this.state.hasError) {
+      // Custom fallback UI
       return (
-        <div style={{
-          display: 'flex',
-          flexDirection: 'column',
-          alignItems: 'center',
-          justifyContent: 'center',
-          height: '100vh',
-          padding: '40px',
-          backgroundColor: '#0a0a0a',
-          color: '#fff',
-          fontFamily: '-apple-system, BlinkMacSystemFont, sans-serif',
-        }}>
-          <h1 style={{ fontSize: '24px', marginBottom: '16px' }}>⚠️ Something went wrong</h1>
-          <p style={{ marginBottom: '24px', color: '#888' }}>
-            The application encountered an error. Please check the console for details.
-          </p>
-          <button
-            onClick={() => {
-              this.setState({ hasError: false, error: null, errorInfo: null });
-              window.location.reload();
-            }}
-            style={{
-              padding: '12px 24px',
-              backgroundColor: '#007AFF',
-              color: '#fff',
-              border: 'none',
-              borderRadius: '8px',
-              cursor: 'pointer',
-              fontSize: '14px',
-            }}
-          >
-            Reload App
-          </button>
-          {process.env.NODE_ENV === 'development' && this.state.error && (
-            <details style={{ marginTop: '24px', maxWidth: '800px' }}>
-              <summary style={{ cursor: 'pointer', color: '#007AFF' }}>Error Details</summary>
-              <pre style={{
-                marginTop: '16px',
-                padding: '16px',
-                backgroundColor: '#1a1a1a',
-                borderRadius: '8px',
-                overflow: 'auto',
-                fontSize: '12px',
-              }}>
-                {this.state.error.toString()}
-                {this.state.errorInfo?.componentStack}
-              </pre>
-            </details>
-          )}
+        <div className="error-boundary">
+          <div className="error-boundary-content">
+            <h1>Something went wrong</h1>
+            <p>We're sorry, but something unexpected happened.</p>
+            
+            {process.env.NODE_ENV === 'development' && this.state.error && (
+              <details className="error-details">
+                <summary>Error Details (Development Only)</summary>
+                <pre className="error-stack">
+                  {this.state.error.toString()}
+                  {this.state.errorInfo?.componentStack}
+                </pre>
+              </details>
+            )}
+            
+            <div className="error-actions">
+              <button onClick={this.handleReset} className="btn-primary">
+                Try Again
+              </button>
+              <button 
+                onClick={() => window.location.reload()} 
+                className="btn-secondary"
+              >
+                Reload Page
+              </button>
+            </div>
+          </div>
         </div>
       );
     }
@@ -97,9 +86,3 @@ class ErrorBoundary extends React.Component {
 }
 
 export default ErrorBoundary;
-
-
-
-
-
-

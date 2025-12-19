@@ -11,7 +11,10 @@ import MasterAIChat from './components/MasterAIChat';
 import ErrorBoundary from './components/ErrorBoundary';
 import NotificationContainer from './components/NotificationContainer';
 import { themeService } from './services/themeService';
+import { keyboardShortcutsService } from './services/keyboardShortcutsService';
 import { getSecureItem, setSecureItem, removeSecureItem } from './services/secureStorage';
+import { setUserContext, clearUserContext } from './services/errorTracking';
+import { initAccessibility } from './utils/accessibility';
 import './App.css';
 import './theme/glassTheme.css';
 import './theme/lightTheme.css';
@@ -37,6 +40,7 @@ const SchedulingPage = lazy(() => import('./pages/SchedulingPage'));
 const InvoicesPage = lazy(() => import('./pages/InvoicesPage'));
 const PaymentsPage = lazy(() => import('./pages/PaymentsPage'));
 const SystemUtilitiesPage = lazy(() => import('./pages/SystemUtilitiesPage'));
+const ReportsPage = lazy(() => import('./pages/ReportsPage'));
 
 // Loading component for lazy-loaded routes
 const PageLoader = () => (
@@ -54,6 +58,34 @@ function App() {
   useEffect(() => {
     // Initialize theme
     themeService.init();
+    
+    // Initialize accessibility features
+    initAccessibility();
+    
+    // Initialize keyboard shortcuts
+    keyboardShortcutsService.init({
+      onNavigate: (path) => {
+        window.location.hash = path;
+      },
+      onCreate: () => {
+        const createButton = document.querySelector('button:has-text("Create"), button:has-text("New"), [data-action="create"]');
+        if (createButton) createButton.click();
+      },
+      onSearch: () => {
+        const searchInput = document.querySelector('input[type="search"], input[placeholder*="Search" i]');
+        if (searchInput) searchInput.focus();
+      },
+      onClose: () => {
+        const modal = document.querySelector('.modal, [role="dialog"]');
+        if (modal) {
+          const closeButton = modal.querySelector('button[aria-label="Close"], .close-button');
+          if (closeButton) closeButton.click();
+        }
+      },
+      onThemeChange: (theme) => {
+        themeService.setTheme(theme);
+      },
+    });
     
     // Check for stored API key (using secure storage)
     const loadStoredKey = async () => {
@@ -85,6 +117,12 @@ function App() {
     await setSecureItem('admin_api_key', key);
     // Also store in localStorage as fallback
     localStorage.setItem('admin_api_key', key);
+    
+    // Set user context for error tracking (using API key as identifier)
+    setUserContext({
+      id: key.substring(0, 8), // Use first 8 chars of API key as identifier
+      username: 'admin',
+    });
   };
 
   const handleLogout = () => {
@@ -92,6 +130,9 @@ function App() {
     setIsAuthenticated(false);
     removeSecureItem('admin_api_key');
     localStorage.removeItem('admin_api_key');
+    
+    // Clear user context for error tracking
+    clearUserContext();
   };
 
   if (loading) {
@@ -138,6 +179,7 @@ function App() {
                   <Route path="/invoices" element={<InvoicesPage apiKey={apiKey} />} />
                   <Route path="/payments" element={<PaymentsPage apiKey={apiKey} />} />
                   <Route path="/system-utilities" element={<SystemUtilitiesPage apiKey={apiKey} />} />
+                  <Route path="/reports" element={<ReportsPage apiKey={apiKey} />} />
                   <Route path="*" element={<Navigate to="/" replace />} />
                 </Routes>
               </Suspense>

@@ -1,7 +1,7 @@
 import { Router, Request, Response } from "express";
 import prisma from "../lib/prisma";
 import { requireAdmin } from "../middleware/authorization";
-import { AuthenticatedRequest } from "../middleware/auth";
+import { authenticateApiKey, AuthenticatedRequest } from "../middleware/auth";
 import {
   initializeEmailService,
   isEmailServiceConfigured,
@@ -18,12 +18,30 @@ import {
   draftEmailWithAI,
   improveEmailWithAI,
 } from "../services/emailAIService";
+import {
+  trackEmailOpen,
+  trackEmailClick,
+  trackEmailBounce,
+  getEmailTracking,
+  processInboundEmail,
+  extractEmailAttachments,
+} from "../services/emailTrackingService";
 import { validateId, sanitizeString, validateEmail } from "../utils/validation";
 import { logger } from "../utils/logger";
 import { asyncHandler, NotFoundError, ValidationError } from "../utils/errors";
 
 export const emailsRouter = Router();
 const routeLogger = logger.withContext('EmailsRoute');
+
+// Most routes require authentication (tracking endpoints are public)
+// Apply authentication middleware conditionally
+emailsRouter.use((req, res, next) => {
+  // Skip auth for tracking and inbound endpoints
+  if (req.path.includes('/track/') || req.path === '/inbound') {
+    return next();
+  }
+  authenticateApiKey(req, res, next);
+});
 
 /**
  * POST /api/emails/configure

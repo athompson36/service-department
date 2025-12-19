@@ -15,6 +15,11 @@ export const env = {
   openaiApiKeyTaxManagement: process.env.OPENAI_API_KEY_TAX_MANAGEMENT || '',
   openaiApiKeyComplianceScanner: process.env.OPENAI_API_KEY_COMPLIANCE_SCANNER || '',
   openaiApiKeyLegalAid: process.env.OPENAI_API_KEY_LEGAL_AID || '',
+  // Local LLM Configuration
+  localLLMBaseUrl: process.env.LOCAL_LLM_BASE_URL || 'http://localhost:11434',
+  localLLMApiKey: process.env.LOCAL_LLM_API_KEY || '',
+  localLLMDefaultModel: process.env.LOCAL_LLM_DEFAULT_MODEL || 'llama2',
+  localLLMEnabled: process.env.LOCAL_LLM_ENABLED === 'true',
   plaidClientId: process.env.PLAID_CLIENT_ID || '',
   plaidSecret: process.env.PLAID_SECRET || '',
   plaidEnv: process.env.PLAID_ENV || 'sandbox',

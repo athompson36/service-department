@@ -35,8 +35,11 @@ import { swaggerSpec } from "./config/swagger";
 import { requestLogger, errorLogger } from "./middleware/logging";
 import { healthMonitoringMiddleware } from "./middleware/healthMonitoring";
 import { healthRouter } from "./routes/health";
+import metricsRouter from "./routes/metrics";
 import { errorHandler, notFoundHandler } from "./middleware/errorHandler";
 import compression from "compression";
+import { requestSizeLimit, xssProtection, sanitizeRequest } from "./middleware/security";
+import { csrfProtection, addCSRFToken, getCSRFToken } from "./middleware/csrf";
 import { bookkeepingRouter } from "./routes/bookkeeping";
 import { taxRouter } from "./routes/tax";
 import { complianceScannerRouter } from "./routes/compliance-scanner";
@@ -45,16 +48,82 @@ import { receiptsRouter } from "./routes/receipts";
 import { costSavingsRouter } from "./routes/cost-savings";
 import { serviceControlRouter } from "./routes/service-control";
 import { databaseUtilitiesRouter } from "./routes/database-utilities";
+import reportsRouter from "./routes/reports";
+import workflowsRouter from "./routes/workflows";
+import notificationsRouter from "./routes/notifications";
+import cacheRouter from "./routes/cache";
+import validationRouter from "./routes/data-validation";
+import configRouter from "./routes/system-config";
+import emailTemplatesRouter from "./routes/email-templates";
+import { smsRouter } from "./routes/sms";
+import { passwordResetRouter } from "./routes/password-reset";
+import aiAgentMonitoringRouter from "./routes/ai-agent-monitoring";
+import contextOptimizationRouter from "./routes/context-optimization";
+import alertsRouter from "./routes/alerts";
+import conflictsRouter from "./routes/scheduling-conflicts";
+import automationRouter from "./routes/job-automation";
+import completionRouter from "./routes/job-completion";
+import notesRouter from "./routes/job-notes";
+import communicationsRouter from "./routes/customer-communications";
+import paymentHistoryRouter from "./routes/payment-history";
+import jobCostsRouter from "./routes/job-costs";
+import complianceEnhancedRouter from "./routes/compliance-enhanced";
+import partsAnalyticsRouter from "./routes/parts-analytics";
+import financialReportsRouter from "./routes/financial-reports";
+import performanceRouter from "./routes/employee-performance";
+import jobPhotosRouter from "./routes/job-photos";
+import satisfactionRouter from "./routes/customer-satisfaction";
+import partsImportRouter from "./routes/parts-import";
+import inventoryRouter from "./routes/inventory";
+import schedulingRouter from "./routes/employee-scheduling";
+import timeTrackingRouter from "./routes/time-tracking";
+import customerSearchRouter from "./routes/customer-search";
+import paymentProcessingRouter from "./routes/payment-processing";
+import employeePortalRouter from "./routes/employee-portal";
+import customerPortalRouter from "./routes/customer-portal";
+import webhooksRouter from "./routes/webhooks";
+import apiVersioningRouter from "./routes/api-versioning";
+import { apiVersioningMiddleware } from "./middleware/apiVersioning";
+import graphqlRouter from "./routes/graphql";
+import multiTenancyRouter from "./routes/multi-tenancy";
 import { initializeErrorTracking } from "./utils/errorTracking";
+import { initializeLogRotation } from "./utils/logRotation";
+import { initializeCache } from "./services/cacheService";
+import { performanceMiddleware } from "./utils/performanceMonitor";
+import { validateConfigOrExit, getConfigSummary } from "./utils/configValidator";
 
 dotenv.config();
 
+// Validate configuration on startup
+if (process.env.NODE_ENV !== 'test') {
+  validateConfigOrExit();
+}
+
 // Initialize error tracking (Sentry) if configured
 initializeErrorTracking();
+// Initialize log rotation
+initializeLogRotation();
+// Initialize cache service (Redis or in-memory)
+initializeCache(process.env.REDIS_URL);
 
 const app = express();
 app.use(cors());
-app.use(express.json());
+
+// Security middleware (before body parsing)
+app.use(xssProtection);
+app.use(requestSizeLimit(10 * 1024 * 1024)); // 10MB limit
+
+// Body parsing with size limit
+app.use(express.json({ limit: '10mb' }));
+app.use(express.urlencoded({ extended: true, limit: '10mb' }));
+
+// Request sanitization
+app.use(sanitizeRequest);
+
+// CSRF protection (skip for API key authenticated requests)
+app.get("/api/csrf-token", getCSRFToken);
+app.use(addCSRFToken); // Add token to all responses
+app.use(csrfProtection); // Verify token on state-changing requests
 
 // Response compression (gzip/deflate)
 app.use(compression({
@@ -72,6 +141,9 @@ app.use(compression({
 
 // Apply logging middleware
 app.use(requestLogger);
+
+// Apply performance monitoring middleware
+app.use(performanceMiddleware);
 
 // Apply health monitoring middleware (after logging, before routes)
 app.use(healthMonitoringMiddleware);
@@ -109,8 +181,9 @@ const v1Router = express.Router();
 // Mount /users route FIRST before optionalAuthenticateApiKey
 // This ensures /users/me is accessible without optional auth interfering
 v1Router.use("/users", usersRouter);
+v1Router.use("/password-reset", passwordResetRouter);
 
-// Apply optional authentication to all v1 routes (except /users which is already mounted)
+// Apply optional authentication to all v1 routes (except /users and /password-reset which are already mounted)
 v1Router.use(optionalAuthenticateApiKey);
 
 // Mount v1 API routes
@@ -147,6 +220,41 @@ v1Router.use("/receipts", receiptsRouter);
 v1Router.use("/cost-savings", costSavingsRouter);
 v1Router.use("/service", serviceControlRouter);
 v1Router.use("/database-utilities", databaseUtilitiesRouter);
+v1Router.use("/reports", reportsRouter);
+v1Router.use("/workflows", workflowsRouter);
+v1Router.use("/notifications", notificationsRouter);
+v1Router.use("/cache", cacheRouter);
+v1Router.use("/data-validation", validationRouter);
+v1Router.use("/system-config", configRouter);
+v1Router.use("/email-templates", emailTemplatesRouter);
+v1Router.use("/ai-agent-monitoring", aiAgentMonitoringRouter);
+v1Router.use("/context-optimization", contextOptimizationRouter);
+v1Router.use("/alerts", alertsRouter);
+v1Router.use("/scheduling-conflicts", conflictsRouter);
+v1Router.use("/job-automation", automationRouter);
+v1Router.use("/job-completion", completionRouter);
+v1Router.use("/job-notes", notesRouter);
+v1Router.use("/customer-communications", communicationsRouter);
+v1Router.use("/payment-history", paymentHistoryRouter);
+v1Router.use("/job-costs", jobCostsRouter);
+v1Router.use("/compliance-enhanced", complianceEnhancedRouter);
+v1Router.use("/parts-analytics", partsAnalyticsRouter);
+v1Router.use("/financial-reports", financialReportsRouter);
+v1Router.use("/employee-performance", performanceRouter);
+v1Router.use("/job-photos", jobPhotosRouter);
+v1Router.use("/customer-satisfaction", satisfactionRouter);
+v1Router.use("/parts-import", partsImportRouter);
+v1Router.use("/inventory", inventoryRouter);
+v1Router.use("/employee-scheduling", schedulingRouter);
+v1Router.use("/time-tracking", timeTrackingRouter);
+v1Router.use("/customer-search", customerSearchRouter);
+v1Router.use("/payment-processing", paymentProcessingRouter);
+v1Router.use("/employee-portal", employeePortalRouter);
+v1Router.use("/customer-portal", customerPortalRouter);
+v1Router.use("/webhooks", webhooksRouter);
+v1Router.use("/versioning", apiVersioningRouter);
+v1Router.use("/graphql", graphqlRouter);
+v1Router.use("/", multiTenancyRouter);
 // /users is already mounted above, before optionalAuthenticateApiKey
 
 // Mount v1 router at /api/v1
@@ -158,6 +266,7 @@ app.use("/api/master-ai", masterAIRouter);
 app.use("/api/cost-savings", costSavingsRouter);
 app.use("/api/ai-agents", aiAgentsRouter);
 app.use("/api/health", healthRouter);
+app.use("/api/metrics", metricsRouter);
 app.use("/api/bookkeeping", bookkeepingRouter);
 app.use("/api/tax", taxRouter);
 app.use("/api/compliance-scanner", complianceScannerRouter);
@@ -165,6 +274,38 @@ app.use("/api/legal-aid", legalAidRouter);
 app.use("/api/receipts", receiptsRouter);
 app.use("/api/service", serviceControlRouter);
 app.use("/api/database-utilities", databaseUtilitiesRouter);
+app.use("/api/reports", reportsRouter);
+app.use("/api/workflows", workflowsRouter);
+app.use("/api/notifications", notificationsRouter);
+app.use("/api/cache", cacheRouter);
+app.use("/api/data-validation", validationRouter);
+app.use("/api/system-config", configRouter);
+app.use("/api/email-templates", emailTemplatesRouter);
+app.use("/api/ai-agent-monitoring", aiAgentMonitoringRouter);
+app.use("/api/context-optimization", contextOptimizationRouter);
+app.use("/api/alerts", alertsRouter);
+app.use("/api/scheduling-conflicts", conflictsRouter);
+app.use("/api/job-automation", automationRouter);
+app.use("/api/job-completion", completionRouter);
+app.use("/api/job-notes", notesRouter);
+app.use("/api/customer-communications", communicationsRouter);
+app.use("/api/payment-history", paymentHistoryRouter);
+app.use("/api/job-costs", jobCostsRouter);
+app.use("/api/compliance-enhanced", complianceEnhancedRouter);
+app.use("/api/parts-analytics", partsAnalyticsRouter);
+app.use("/api/financial-reports", financialReportsRouter);
+app.use("/api/employee-performance", performanceRouter);
+app.use("/api/job-photos", jobPhotosRouter);
+app.use("/api/customer-satisfaction", satisfactionRouter);
+app.use("/api/parts-import", partsImportRouter);
+app.use("/api/inventory", inventoryRouter);
+app.use("/api/employee-scheduling", schedulingRouter);
+app.use("/api/time-tracking", timeTrackingRouter);
+app.use("/api/customer-search", customerSearchRouter);
+app.use("/api/payment-processing", paymentProcessingRouter);
+app.use("/api/employee-portal", employeePortalRouter);
+app.use("/api/customer-portal", customerPortalRouter);
+app.use("/api/webhooks", webhooksRouter);
 app.use("/api/jobs", jobsRouter);
 app.use("/api/customers", customersRouter);
 app.use("/api/intake", intakeRouter);
@@ -185,6 +326,7 @@ app.use("/api/emails", emailsRouter);
 app.use("/api/transcription", transcriptionRouter);
 app.use("/api/api-keys", apiKeysRouter);
 app.use("/api/users", usersRouter);
+app.use("/api/password-reset", passwordResetRouter);
 app.use("/api/employees", employeesRouter);
 // Mount generic /api routes LAST (after all specific routes)
 app.use("/api", billingProfilesRouter);

@@ -16,6 +16,7 @@ import {
 } from 'react-native';
 import { Audio } from 'expo-av';
 import { transcriptionService, TranscriptionResult } from '../services/transcriptionService';
+import { transcribeWithRetry } from '../services/enhancedTranscriptionService';
 
 // Conditionally import Voice - only available in development builds, not Expo Go
 // Use lazy loading to avoid crashes in Expo Go

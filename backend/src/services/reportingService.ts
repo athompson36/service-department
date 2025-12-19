@@ -1,0 +1,1190 @@
+/**
+ * Reporting Service
+ * Generates financial, operational, and analytical reports
+ */
+
+import prisma from '../lib/prisma';
+import { logger } from '../utils/logger';
+
+const reportLogger = logger.withContext('ReportingService');
+
+export interface ReportFilters {
+  startDate?: Date;
+  endDate?: Date;
+  customerId?: string;
+  jobId?: string;
+  employeeId?: string;
+  status?: string;
+  category?: string;
+}
+
+export interface RevenueReport {
+  totalRevenue: number;
+  totalInvoices: number;
+  paidInvoices: number;
+  unpaidInvoices: number;
+  averageInvoiceAmount: number;
+  revenueByCustomer: Array<{ customerId: string; customerName: string; revenue: number; invoiceCount: number }>;
+  revenueByMonth: Array<{ month: string; revenue: number; invoiceCount: number }>;
+  revenueByStatus: Array<{ status: string; revenue: number; count: number }>;
+}
+
+export interface ExpenseReport {
+  totalExpenses: number;
+  totalSupplierInvoices: number;
+  paidExpenses: number;
+  unpaidExpenses: number;
+  averageExpenseAmount: number;
+  expensesBySupplier: Array<{ supplierId: string; supplierName: string; expenses: number; invoiceCount: number }>;
+  expensesByMonth: Array<{ month: string; expenses: number; invoiceCount: number }>;
+  expensesByCategory: Array<{ category: string; expenses: number; count: number }>;
+}
+
+export interface ProfitLossReport {
+  period: { start: Date; end: Date };
+  revenue: {
+    total: number;
+    breakdown: Array<{ source: string; amount: number }>;
+  };
+  expenses: {
+    total: number;
+    breakdown: Array<{ category: string; amount: number }>;
+  };
+  profit: {
+    gross: number;
+    net: number;
+    margin: number; // percentage
+  };
+  summary: {
+    totalInvoices: number;
+    totalExpenses: number;
+    averageProfitPerJob: number;
+  };
+}
+
+export interface JobCompletionReport {
+  totalJobs: number;
+  completedJobs: number;
+  inProgressJobs: number;
+  pendingJobs: number;
+  cancelledJobs: number;
+  averageCompletionTime: number; // in days
+  jobsByStatus: Array<{ status: string; count: number; percentage: number }>;
+  jobsByEmployee: Array<{ employeeId: string; employeeName: string; jobCount: number; completedCount: number }>;
+  jobsByMonth: Array<{ month: string; total: number; completed: number }>;
+}
+
+export interface EmployeePerformanceReport {
+  employeeId: string;
+  employeeName: string;
+  period: { start: Date; end: Date };
+  jobsCompleted: number;
+  jobsInProgress: number;
+  totalHoursWorked: number;
+  averageJobCompletionTime: number;
+  customerSatisfaction?: number;
+  revenueGenerated: number;
+  efficiency: number; // jobs per hour
+}
+
+export interface MaterialUsageReport {
+  period: { start: Date; end: Date };
+  totalMaterialsUsed: number;
+  totalCost: number;
+  materialsByJob: Array<{ jobId: string; jobNumber: string; materialCount: number; cost: number }>;
+  materialsByCategory: Array<{ category: string; quantity: number; cost: number }>;
+  topMaterials: Array<{ partName: string; quantity: number; cost: number }>;
+}
+
+export interface CashFlowReport {
+  period: { start: Date; end: Date };
+  openingBalance: number;
+  closingBalance: number;
+  netCashFlow: number;
+  cashInflows: {
+    total: number;
+    bySource: Array<{ source: string; amount: number; count: number }>;
+    byMonth: Array<{ month: string; amount: number; count: number }>;
+  };
+  cashOutflows: {
+    total: number;
+    byCategory: Array<{ category: string; amount: number; count: number }>;
+    byMonth: Array<{ month: string; amount: number; count: number }>;
+  };
+  monthlyCashFlow: Array<{ month: string; inflow: number; outflow: number; net: number }>;
+}
+
+export interface TaxReport {
+  period: { start: Date; end: Date };
+  totalRevenue: number;
+  totalExpenses: number;
+  taxableIncome: number;
+  estimatedTax: number;
+  revenueByTaxCategory: Array<{ category: string; revenue: number; taxable: boolean }>;
+  expensesByTaxCategory: Array<{ category: string; expenses: number; deductible: boolean }>;
+  taxDeductions: Array<{ type: string; amount: number; description: string }>;
+}
+
+export interface CustomerReport {
+  period: { start: Date; end: Date };
+  totalCustomers: number;
+  activeCustomers: number;
+  newCustomers: number;
+  customersByStatus: Array<{ status: string; count: number }>;
+  topCustomers: Array<{
+    customerId: string;
+    customerName: string;
+    totalRevenue: number;
+    jobCount: number;
+    averageJobValue: number;
+    lastJobDate: Date | null;
+  }>;
+  customerAcquisition: Array<{ month: string; newCustomers: number }>;
+  customerRetention: {
+    retentionRate: number;
+    churnedCustomers: number;
+    repeatCustomers: number;
+  };
+}
+
+export interface ScheduleReport {
+  period: { start: Date; end: Date };
+  totalJobs: number;
+  scheduledJobs: number;
+  completedJobs: number;
+  cancelledJobs: number;
+  jobsByStatus: Array<{ status: string; count: number }>;
+  jobsByDay: Array<{ date: string; scheduled: number; completed: number; cancelled: number }>;
+  jobsByEmployee: Array<{
+    employeeId: string;
+    employeeName: string;
+    scheduledCount: number;
+    completedCount: number;
+    averageDuration: number;
+  }>;
+  utilizationRate: number;
+  averageJobDuration: number;
+  peakDays: Array<{ day: string; jobCount: number }>;
+}
+
+/**
+ * Generate revenue report
+ */
+export async function generateRevenueReport(filters: ReportFilters = {}): Promise<RevenueReport> {
+  const { startDate, endDate, customerId } = filters;
+
+  const where: any = {};
+  if (startDate || endDate) {
+    where.createdAt = {};
+    if (startDate) where.createdAt.gte = startDate;
+    if (endDate) where.createdAt.lte = endDate;
+  }
+  if (customerId) {
+    where.customerId = customerId;
+  }
+
+  const invoices = await prisma.invoice.findMany({
+    where,
+    include: { customer: true },
+  });
+
+  const totalRevenue = invoices.reduce((sum, inv) => sum + parseFloat(inv.total.toString()), 0);
+  const paidInvoices = invoices.filter(inv => inv.status === 'paid');
+  const unpaidInvoices = invoices.filter(inv => inv.status !== 'paid');
+  const paidRevenue = paidInvoices.reduce((sum, inv) => sum + parseFloat(inv.total.toString()), 0);
+
+  // Revenue by customer
+  const revenueByCustomerMap = new Map<string, { customerName: string; revenue: number; invoiceCount: number }>();
+  invoices.forEach(inv => {
+    const key = inv.customerId;
+    const existing = revenueByCustomerMap.get(key) || { customerName: inv.customer.name, revenue: 0, invoiceCount: 0 };
+    existing.revenue += parseFloat(inv.total.toString());
+    existing.invoiceCount++;
+    revenueByCustomerMap.set(key, existing);
+  });
+
+  const revenueByCustomer = Array.from(revenueByCustomerMap.entries()).map(([customerId, data]) => ({
+    customerId,
+    ...data,
+  }));
+
+  // Revenue by month
+  const revenueByMonthMap = new Map<string, { revenue: number; invoiceCount: number }>();
+  invoices.forEach(inv => {
+    const month = inv.createdAt.toISOString().substring(0, 7); // YYYY-MM
+    const existing = revenueByMonthMap.get(month) || { revenue: 0, invoiceCount: 0 };
+    existing.revenue += parseFloat(inv.total.toString());
+    existing.invoiceCount++;
+    revenueByMonthMap.set(month, existing);
+  });
+
+  const revenueByMonth = Array.from(revenueByMonthMap.entries())
+    .map(([month, data]) => ({ month, ...data }))
+    .sort((a, b) => a.month.localeCompare(b.month));
+
+  // Revenue by status
+  const revenueByStatusMap = new Map<string, { revenue: number; count: number }>();
+  invoices.forEach(inv => {
+    const status = inv.status;
+    const existing = revenueByStatusMap.get(status) || { revenue: 0, count: 0 };
+    existing.revenue += parseFloat(inv.total.toString());
+    existing.count++;
+    revenueByStatusMap.set(status, existing);
+  });
+
+  const revenueByStatus = Array.from(revenueByStatusMap.entries()).map(([status, data]) => ({
+    status,
+    ...data,
+  }));
+
+  return {
+    totalRevenue,
+    totalInvoices: invoices.length,
+    paidInvoices: paidInvoices.length,
+    unpaidInvoices: unpaidInvoices.length,
+    averageInvoiceAmount: invoices.length > 0 ? totalRevenue / invoices.length : 0,
+    revenueByCustomer,
+    revenueByMonth,
+    revenueByStatus,
+  };
+}
+
+/**
+ * Generate expense report
+ */
+export async function generateExpenseReport(filters: ReportFilters = {}): Promise<ExpenseReport> {
+  const { startDate, endDate, category } = filters;
+
+  const where: any = {};
+  if (startDate || endDate) {
+    where.createdAt = {};
+    if (startDate) where.createdAt.gte = startDate;
+    if (endDate) where.createdAt.lte = endDate;
+  }
+  if (category) {
+    where.category = category;
+  }
+
+  const supplierInvoices = await prisma.supplierInvoice.findMany({
+    where,
+    include: { supplier: true },
+  });
+
+  const totalExpenses = supplierInvoices.reduce((sum, inv) => sum + parseFloat(inv.totalCost.toString()), 0);
+  const paidExpenses = supplierInvoices.filter(inv => inv.status === 'paid');
+  const unpaidExpenses = supplierInvoices.filter(inv => inv.status !== 'paid');
+
+  // Expenses by supplier
+  const expensesBySupplierMap = new Map<string, { supplierName: string; expenses: number; invoiceCount: number }>();
+  supplierInvoices.forEach(inv => {
+    const key = inv.supplierId;
+    const existing = expensesBySupplierMap.get(key) || { supplierName: inv.supplier.name, expenses: 0, invoiceCount: 0 };
+    existing.expenses += parseFloat(inv.totalCost.toString());
+    existing.invoiceCount++;
+    expensesBySupplierMap.set(key, existing);
+  });
+
+  const expensesBySupplier = Array.from(expensesBySupplierMap.entries()).map(([supplierId, data]) => ({
+    supplierId,
+    ...data,
+  }));
+
+  // Expenses by month
+  const expensesByMonthMap = new Map<string, { expenses: number; invoiceCount: number }>();
+  supplierInvoices.forEach(inv => {
+    const month = inv.createdAt.toISOString().substring(0, 7);
+    const existing = expensesByMonthMap.get(month) || { expenses: 0, invoiceCount: 0 };
+    existing.expenses += parseFloat(inv.totalCost.toString());
+    existing.invoiceCount++;
+    expensesByMonthMap.set(month, existing);
+  });
+
+  const expensesByMonth = Array.from(expensesByMonthMap.entries())
+    .map(([month, data]) => ({ month, ...data }))
+    .sort((a, b) => a.month.localeCompare(b.month));
+
+  // Expenses by category
+  const expensesByCategoryMap = new Map<string, { expenses: number; count: number }>();
+  supplierInvoices.forEach(inv => {
+    const cat = inv.category || 'Uncategorized';
+    const existing = expensesByCategoryMap.get(cat) || { expenses: 0, count: 0 };
+    existing.expenses += parseFloat(inv.totalCost.toString());
+    existing.count++;
+    expensesByCategoryMap.set(cat, existing);
+  });
+
+  const expensesByCategory = Array.from(expensesByCategoryMap.entries()).map(([category, data]) => ({
+    category,
+    ...data,
+  }));
+
+  return {
+    totalExpenses,
+    totalSupplierInvoices: supplierInvoices.length,
+    paidExpenses: paidExpenses.length,
+    unpaidExpenses: unpaidExpenses.length,
+    averageExpenseAmount: supplierInvoices.length > 0 ? totalExpenses / supplierInvoices.length : 0,
+    expensesBySupplier,
+    expensesByMonth,
+    expensesByCategory,
+  };
+}
+
+/**
+ * Generate profit/loss report
+ */
+export async function generateProfitLossReport(filters: ReportFilters = {}): Promise<ProfitLossReport> {
+  const { startDate, endDate } = filters;
+
+  const revenueReport = await generateRevenueReport(filters);
+  const expenseReport = await generateExpenseReport(filters);
+
+  const grossProfit = revenueReport.totalRevenue - expenseReport.totalExpenses;
+  const netProfit = grossProfit; // Could subtract taxes, etc.
+  const margin = revenueReport.totalRevenue > 0 ? (netProfit / revenueReport.totalRevenue) * 100 : 0;
+
+  // Get jobs for average profit calculation
+  const jobWhere: any = {};
+  if (startDate || endDate) {
+    jobWhere.createdAt = {};
+    if (startDate) jobWhere.createdAt.gte = startDate;
+    if (endDate) jobWhere.createdAt.lte = endDate;
+  }
+
+  const jobs = await prisma.job.findMany({
+    where: jobWhere,
+    include: { invoices: true },
+  });
+
+  const jobsWithRevenue = jobs.filter(job => job.invoices.length > 0);
+  const averageProfitPerJob = jobsWithRevenue.length > 0 ? netProfit / jobsWithRevenue.length : 0;
+
+  return {
+    period: {
+      start: startDate || new Date(0),
+      end: endDate || new Date(),
+    },
+    revenue: {
+      total: revenueReport.totalRevenue,
+      breakdown: revenueReport.revenueByCustomer.map(c => ({
+        source: c.customerName,
+        amount: c.revenue,
+      })),
+    },
+    expenses: {
+      total: expenseReport.totalExpenses,
+      breakdown: expenseReport.expensesByCategory.map(c => ({
+        category: c.category,
+        amount: c.expenses,
+      })),
+    },
+    profit: {
+      gross: grossProfit,
+      net: netProfit,
+      margin,
+    },
+    summary: {
+      totalInvoices: revenueReport.totalInvoices,
+      totalExpenses: expenseReport.totalSupplierInvoices,
+      averageProfitPerJob,
+    },
+  };
+}
+
+/**
+ * Generate job completion report
+ */
+export async function generateJobCompletionReport(filters: ReportFilters = {}): Promise<JobCompletionReport> {
+  const { startDate, endDate, employeeId } = filters;
+
+  const where: any = {};
+  if (startDate || endDate) {
+    where.createdAt = {};
+    if (startDate) where.createdAt.gte = startDate;
+    if (endDate) where.createdAt.lte = endDate;
+  }
+  if (employeeId) {
+    where.assignedToId = employeeId;
+  }
+
+  const jobs = await prisma.job.findMany({
+    where,
+    include: { assignedTo: true },
+  });
+
+  const completedJobs = jobs.filter(j => j.status === 'completed');
+  const inProgressJobs = jobs.filter(j => j.status === 'in_progress');
+  const pendingJobs = jobs.filter(j => j.status === 'pending');
+  const cancelledJobs = jobs.filter(j => j.status === 'cancelled');
+
+  // Calculate average completion time
+  const completedWithDates = completedJobs.filter(j => j.completedAt && j.createdAt);
+  const completionTimes = completedWithDates.map(j => {
+    const start = j.createdAt.getTime();
+    const end = j.completedAt!.getTime();
+    return (end - start) / (1000 * 60 * 60 * 24); // days
+  });
+  const averageCompletionTime = completionTimes.length > 0
+    ? completionTimes.reduce((a, b) => a + b, 0) / completionTimes.length
+    : 0;
+
+  // Jobs by status
+  const statusCounts = new Map<string, number>();
+  jobs.forEach(j => {
+    statusCounts.set(j.status, (statusCounts.get(j.status) || 0) + 1);
+  });
+
+  const jobsByStatus = Array.from(statusCounts.entries()).map(([status, count]) => ({
+    status,
+    count,
+    percentage: jobs.length > 0 ? (count / jobs.length) * 100 : 0,
+  }));
+
+  // Jobs by employee
+  const jobsByEmployeeMap = new Map<string, { employeeName: string; jobCount: number; completedCount: number }>();
+  jobs.forEach(j => {
+    if (j.assignedToId) {
+      const key = j.assignedToId;
+      const existing = jobsByEmployeeMap.get(key) || {
+        employeeName: j.assignedTo?.name || 'Unknown',
+        jobCount: 0,
+        completedCount: 0,
+      };
+      existing.jobCount++;
+      if (j.status === 'completed') existing.completedCount++;
+      jobsByEmployeeMap.set(key, existing);
+    }
+  });
+
+  const jobsByEmployee = Array.from(jobsByEmployeeMap.entries()).map(([employeeId, data]) => ({
+    employeeId,
+    ...data,
+  }));
+
+  // Jobs by month
+  const jobsByMonthMap = new Map<string, { total: number; completed: number }>();
+  jobs.forEach(j => {
+    const month = j.createdAt.toISOString().substring(0, 7);
+    const existing = jobsByMonthMap.get(month) || { total: 0, completed: 0 };
+    existing.total++;
+    if (j.status === 'completed') existing.completed++;
+    jobsByMonthMap.set(month, existing);
+  });
+
+  const jobsByMonth = Array.from(jobsByMonthMap.entries())
+    .map(([month, data]) => ({ month, ...data }))
+    .sort((a, b) => a.month.localeCompare(b.month));
+
+  return {
+    totalJobs: jobs.length,
+    completedJobs: completedJobs.length,
+    inProgressJobs: inProgressJobs.length,
+    pendingJobs: pendingJobs.length,
+    cancelledJobs: cancelledJobs.length,
+    averageCompletionTime,
+    jobsByStatus,
+    jobsByEmployee,
+    jobsByMonth,
+  };
+}
+
+/**
+ * Generate employee performance report
+ */
+export async function generateEmployeePerformanceReport(
+  employeeId: string,
+  filters: ReportFilters = {}
+): Promise<EmployeePerformanceReport> {
+  const { startDate, endDate } = filters;
+
+  const employee = await prisma.employee.findUnique({
+    where: { id: employeeId },
+  });
+
+  if (!employee) {
+    throw new Error('Employee not found');
+  }
+
+  const where: any = { assignedToId: employeeId };
+  if (startDate || endDate) {
+    where.createdAt = {};
+    if (startDate) where.createdAt.gte = startDate;
+    if (endDate) where.createdAt.lte = endDate;
+  }
+
+  const jobs = await prisma.job.findMany({
+    where,
+    include: { invoices: true },
+  });
+
+  const completedJobs = jobs.filter(j => j.status === 'completed');
+  const inProgressJobs = jobs.filter(j => j.status === 'in_progress');
+
+  // Calculate total hours (would need time cards)
+  const timeCards = await prisma.timeCard.findMany({
+    where: {
+      employeeId,
+      ...(startDate || endDate ? {
+        date: {
+          ...(startDate ? { gte: startDate } : {}),
+          ...(endDate ? { lte: endDate } : {}),
+        },
+      } : {}),
+    },
+  });
+
+  const totalHoursWorked = timeCards.reduce((sum, tc) => sum + (tc.hoursWorked || 0), 0);
+
+  // Calculate average completion time
+  const completedWithDates = completedJobs.filter(j => j.completedAt && j.createdAt);
+  const completionTimes = completedWithDates.map(j => {
+    const start = j.createdAt.getTime();
+    const end = j.completedAt!.getTime();
+    return (end - start) / (1000 * 60 * 60 * 24); // days
+  });
+  const averageJobCompletionTime = completionTimes.length > 0
+    ? completionTimes.reduce((a, b) => a + b, 0) / completionTimes.length
+    : 0;
+
+  // Calculate revenue generated
+  const revenueGenerated = jobs.reduce((sum, job) => {
+    const jobRevenue = job.invoices.reduce((invSum, inv) => {
+      return invSum + parseFloat(inv.total.toString());
+    }, 0);
+    return sum + jobRevenue;
+  }, 0);
+
+  const efficiency = totalHoursWorked > 0 ? completedJobs.length / totalHoursWorked : 0;
+
+  return {
+    employeeId,
+    employeeName: employee.name,
+    period: {
+      start: startDate || new Date(0),
+      end: endDate || new Date(),
+    },
+    jobsCompleted: completedJobs.length,
+    jobsInProgress: inProgressJobs.length,
+    totalHoursWorked,
+    averageJobCompletionTime,
+    revenueGenerated,
+    efficiency,
+  };
+}
+
+/**
+ * Generate material usage report
+ */
+export async function generateMaterialUsageReport(filters: ReportFilters = {}): Promise<MaterialUsageReport> {
+  const { startDate, endDate, jobId } = filters;
+
+  const where: any = {};
+  if (jobId) {
+    where.jobId = jobId;
+  } else if (startDate || endDate) {
+    where.job = {
+      createdAt: {},
+    };
+    if (startDate) where.job.createdAt.gte = startDate;
+    if (endDate) where.job.createdAt.lte = endDate;
+  }
+
+  const jobMaterials = await prisma.jobMaterial.findMany({
+    where,
+    include: {
+      job: true,
+      part: true,
+    },
+  });
+
+  const totalCost = jobMaterials.reduce((sum, jm) => {
+    const unitCost = parseFloat(jm.unitCost?.toString() || '0');
+    const quantity = jm.quantity || 0;
+    return sum + (unitCost * quantity);
+  }, 0);
+
+  // Materials by job
+  const materialsByJobMap = new Map<string, { jobNumber: string; materialCount: number; cost: number }>();
+  jobMaterials.forEach(jm => {
+    const key = jm.jobId;
+    const existing = materialsByJobMap.get(key) || {
+      jobNumber: jm.job.jobNumber || 'Unknown',
+      materialCount: 0,
+      cost: 0,
+    };
+    existing.materialCount++;
+    const unitCost = parseFloat(jm.unitCost?.toString() || '0');
+    const quantity = jm.quantity || 0;
+    existing.cost += unitCost * quantity;
+    materialsByJobMap.set(key, existing);
+  });
+
+  const materialsByJob = Array.from(materialsByJobMap.entries()).map(([jobId, data]) => ({
+    jobId,
+    ...data,
+  }));
+
+  // Materials by category
+  const materialsByCategoryMap = new Map<string, { quantity: number; cost: number }>();
+  jobMaterials.forEach(jm => {
+    const category = jm.part?.category || 'Uncategorized';
+    const existing = materialsByCategoryMap.get(category) || { quantity: 0, cost: 0 };
+    existing.quantity += jm.quantity || 0;
+    const unitCost = parseFloat(jm.unitCost?.toString() || '0');
+    existing.cost += unitCost * (jm.quantity || 0);
+    materialsByCategoryMap.set(category, existing);
+  });
+
+  const materialsByCategory = Array.from(materialsByCategoryMap.entries()).map(([category, data]) => ({
+    category,
+    ...data,
+  }));
+
+  // Top materials
+  const materialsMap = new Map<string, { partName: string; quantity: number; cost: number }>();
+  jobMaterials.forEach(jm => {
+    const partName = jm.part?.name || 'Unknown';
+    const existing = materialsMap.get(partName) || { partName, quantity: 0, cost: 0 };
+    existing.quantity += jm.quantity || 0;
+    const unitCost = parseFloat(jm.unitCost?.toString() || '0');
+    existing.cost += unitCost * (jm.quantity || 0);
+    materialsMap.set(partName, existing);
+  });
+
+  const topMaterials = Array.from(materialsMap.values())
+    .sort((a, b) => b.quantity - a.quantity)
+    .slice(0, 10);
+
+  return {
+    period: {
+      start: startDate || new Date(0),
+      end: endDate || new Date(),
+    },
+    totalMaterialsUsed: jobMaterials.length,
+    totalCost,
+    materialsByJob,
+    materialsByCategory,
+    topMaterials,
+  };
+}
+
+/**
+ * Generate cash flow report
+ */
+export async function generateCashFlowReport(filters: ReportFilters = {}): Promise<CashFlowReport> {
+  const { startDate, endDate } = filters;
+
+  reportLogger.info('Generating cash flow report', { startDate, endDate });
+
+  // Get all payments (cash inflows)
+  const payments = await prisma.payment.findMany({
+    where: {
+      paymentDate: {
+        gte: startDate || new Date(0),
+        lte: endDate || new Date(),
+      },
+    },
+    include: {
+      invoice: {
+        include: {
+          job: {
+            include: {
+              customer: true,
+            },
+          },
+        },
+      },
+    },
+  });
+
+  // Get all supplier invoices (cash outflows)
+  const supplierInvoices = await prisma.supplierInvoice.findMany({
+    where: {
+      createdAt: {
+        gte: startDate || new Date(0),
+        lte: endDate || new Date(),
+      },
+      status: 'paid',
+    },
+    include: {
+      supplier: true,
+    },
+  });
+
+  // Calculate opening balance (sum of all payments before start date)
+  const openingPayments = await prisma.payment.findMany({
+    where: {
+      paymentDate: {
+        lt: startDate || new Date(0),
+      },
+    },
+  });
+  const openingExpenses = await prisma.supplierInvoice.findMany({
+    where: {
+      createdAt: {
+        lt: startDate || new Date(0),
+      },
+      status: 'paid',
+    },
+  });
+  const openingBalance = 
+    openingPayments.reduce((sum, p) => sum + parseFloat(p.amount.toString()), 0) -
+    openingExpenses.reduce((sum, e) => sum + parseFloat(e.totalCost.toString()), 0);
+
+  // Cash inflows
+  const totalInflows = payments.reduce((sum, p) => sum + parseFloat(p.amount.toString()), 0);
+  const inflowsBySourceMap = new Map<string, { amount: number; count: number }>();
+  payments.forEach(p => {
+    const source = p.paymentMethod || 'Unknown';
+    const existing = inflowsBySourceMap.get(source) || { amount: 0, count: 0 };
+    existing.amount += parseFloat(p.amount.toString());
+    existing.count++;
+    inflowsBySourceMap.set(source, existing);
+  });
+  const inflowsBySource = Array.from(inflowsBySourceMap.entries()).map(([source, data]) => ({
+    source,
+    ...data,
+  }));
+
+  // Inflows by month
+  const inflowsByMonthMap = new Map<string, { amount: number; count: number }>();
+  payments.forEach(p => {
+    const month = p.paymentDate.toISOString().substring(0, 7);
+    const existing = inflowsByMonthMap.get(month) || { amount: 0, count: 0 };
+    existing.amount += parseFloat(p.amount.toString());
+    existing.count++;
+    inflowsByMonthMap.set(month, existing);
+  });
+  const inflowsByMonth = Array.from(inflowsByMonthMap.entries())
+    .map(([month, data]) => ({ month, ...data }))
+    .sort((a, b) => a.month.localeCompare(b.month));
+
+  // Cash outflows
+  const totalOutflows = supplierInvoices.reduce((sum, inv) => sum + parseFloat(inv.totalCost.toString()), 0);
+  const outflowsByCategoryMap = new Map<string, { amount: number; count: number }>();
+  supplierInvoices.forEach(inv => {
+    const category = inv.category || 'Uncategorized';
+    const existing = outflowsByCategoryMap.get(category) || { amount: 0, count: 0 };
+    existing.amount += parseFloat(inv.totalCost.toString());
+    existing.count++;
+    outflowsByCategoryMap.set(category, existing);
+  });
+  const outflowsByCategory = Array.from(outflowsByCategoryMap.entries()).map(([category, data]) => ({
+    category,
+    ...data,
+  }));
+
+  // Outflows by month
+  const outflowsByMonthMap = new Map<string, { amount: number; count: number }>();
+  supplierInvoices.forEach(inv => {
+    const month = inv.createdAt.toISOString().substring(0, 7);
+    const existing = outflowsByMonthMap.get(month) || { amount: 0, count: 0 };
+    existing.amount += parseFloat(inv.totalCost.toString());
+    existing.count++;
+    outflowsByMonthMap.set(month, existing);
+  });
+  const outflowsByMonth = Array.from(outflowsByMonthMap.entries())
+    .map(([month, data]) => ({ month, ...data }))
+    .sort((a, b) => a.month.localeCompare(b.month));
+
+  // Monthly cash flow
+  const allMonths = new Set([...inflowsByMonth.map(i => i.month), ...outflowsByMonth.map(o => o.month)]);
+  const monthlyCashFlow = Array.from(allMonths)
+    .sort()
+    .map(month => {
+      const inflow = inflowsByMonth.find(i => i.month === month)?.amount || 0;
+      const outflow = outflowsByMonth.find(o => o.month === month)?.amount || 0;
+      return {
+        month,
+        inflow,
+        outflow,
+        net: inflow - outflow,
+      };
+    });
+
+  const netCashFlow = totalInflows - totalOutflows;
+  const closingBalance = openingBalance + netCashFlow;
+
+  return {
+    period: {
+      start: startDate || new Date(0),
+      end: endDate || new Date(),
+    },
+    openingBalance,
+    closingBalance,
+    netCashFlow,
+    cashInflows: {
+      total: totalInflows,
+      bySource: inflowsBySource,
+      byMonth: inflowsByMonth,
+    },
+    cashOutflows: {
+      total: totalOutflows,
+      byCategory: outflowsByCategory,
+      byMonth: outflowsByMonth,
+    },
+    monthlyCashFlow,
+  };
+}
+
+/**
+ * Generate tax report
+ */
+export async function generateTaxReport(filters: ReportFilters = {}): Promise<TaxReport> {
+  const { startDate, endDate } = filters;
+
+  reportLogger.info('Generating tax report', { startDate, endDate });
+
+  // Get revenue (from invoices)
+  const invoices = await prisma.invoice.findMany({
+    where: {
+      createdAt: {
+        gte: startDate || new Date(0),
+        lte: endDate || new Date(),
+      },
+      status: {
+        in: ['paid', 'sent'],
+      },
+    },
+    include: {
+      job: {
+        include: {
+          customer: true,
+        },
+      },
+    },
+  });
+
+  // Get expenses (from supplier invoices)
+  const supplierInvoices = await prisma.supplierInvoice.findMany({
+    where: {
+      createdAt: {
+        gte: startDate || new Date(0),
+        lte: endDate || new Date(),
+      },
+      status: 'paid',
+    },
+  });
+
+  const totalRevenue = invoices.reduce((sum, inv) => sum + parseFloat(inv.totalAmount.toString()), 0);
+  const totalExpenses = supplierInvoices.reduce((sum, inv) => sum + parseFloat(inv.totalCost.toString()), 0);
+  const taxableIncome = totalRevenue - totalExpenses;
+
+  // Simple tax estimation (adjust based on your tax rate)
+  const estimatedTaxRate = 0.25; // 25% - adjust as needed
+  const estimatedTax = taxableIncome * estimatedTaxRate;
+
+  // Revenue by tax category
+  const revenueByTaxCategoryMap = new Map<string, { revenue: number; taxable: boolean }>();
+  invoices.forEach(inv => {
+    // Categorize revenue (all revenue is typically taxable)
+    const category = 'Service Revenue';
+    const existing = revenueByTaxCategoryMap.get(category) || { revenue: 0, taxable: true };
+    existing.revenue += parseFloat(inv.totalAmount.toString());
+    revenueByTaxCategoryMap.set(category, existing);
+  });
+  const revenueByTaxCategory = Array.from(revenueByTaxCategoryMap.entries()).map(([category, data]) => ({
+    category,
+    ...data,
+  }));
+
+  // Expenses by tax category
+  const expensesByTaxCategoryMap = new Map<string, { expenses: number; deductible: boolean }>();
+  supplierInvoices.forEach(inv => {
+    const category = inv.category || 'Uncategorized';
+    const existing = expensesByTaxCategoryMap.get(category) || { expenses: 0, deductible: true };
+    existing.expenses += parseFloat(inv.totalCost.toString());
+    expensesByTaxCategoryMap.set(category, existing);
+  });
+  const expensesByTaxCategory = Array.from(expensesByTaxCategoryMap.entries()).map(([category, data]) => ({
+    category,
+    ...data,
+  }));
+
+  // Tax deductions
+  const taxDeductions = [
+    {
+      type: 'Business Expenses',
+      amount: totalExpenses,
+      description: 'Total business expenses (supplier invoices, materials, etc.)',
+    },
+    {
+      type: 'Depreciation',
+      amount: 0, // Calculate based on assets if available
+      description: 'Equipment and asset depreciation',
+    },
+  ];
+
+  return {
+    period: {
+      start: startDate || new Date(0),
+      end: endDate || new Date(),
+    },
+    totalRevenue,
+    totalExpenses,
+    taxableIncome,
+    estimatedTax,
+    revenueByTaxCategory,
+    expensesByTaxCategory,
+    taxDeductions,
+  };
+}
+
+/**
+ * Generate customer report
+ */
+export async function generateCustomerReport(filters: ReportFilters = {}): Promise<CustomerReport> {
+  const { startDate, endDate } = filters;
+
+  reportLogger.info('Generating customer report', { startDate, endDate });
+
+  // Get all customers
+  const allCustomers = await prisma.customer.findMany({
+    include: {
+      jobs: {
+        where: {
+          createdAt: {
+            gte: startDate || new Date(0),
+            lte: endDate || new Date(),
+          },
+        },
+        include: {
+          invoices: true,
+        },
+      },
+    },
+  });
+
+  const totalCustomers = allCustomers.length;
+  const activeCustomers = allCustomers.filter(c => c.jobs.length > 0).length;
+  const newCustomers = allCustomers.filter(c => 
+    c.createdAt >= (startDate || new Date(0)) && c.createdAt <= (endDate || new Date())
+  ).length;
+
+  // Customers by status (using job status as proxy)
+  const customersByStatusMap = new Map<string, number>();
+  allCustomers.forEach(customer => {
+    if (customer.jobs.length === 0) {
+      const existing = customersByStatusMap.get('No Jobs') || 0;
+      customersByStatusMap.set('No Jobs', existing + 1);
+    } else {
+      const latestJob = customer.jobs.sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())[0];
+      const status = latestJob.status || 'Unknown';
+      const existing = customersByStatusMap.get(status) || 0;
+      customersByStatusMap.set(status, existing + 1);
+    }
+  });
+  const customersByStatus = Array.from(customersByStatusMap.entries()).map(([status, count]) => ({
+    status,
+    count,
+  }));
+
+  // Top customers by revenue
+  const customerRevenueMap = new Map<string, {
+    customerId: string;
+    customerName: string;
+    totalRevenue: number;
+    jobCount: number;
+    lastJobDate: Date | null;
+  }>();
+
+  allCustomers.forEach(customer => {
+    const totalRevenue = customer.jobs.reduce((sum, job) => {
+      return sum + job.invoices.reduce((invSum, inv) => {
+        return invSum + parseFloat(inv.totalAmount.toString());
+      }, 0);
+    }, 0);
+
+    const lastJobDate = customer.jobs.length > 0
+      ? customer.jobs.sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())[0].createdAt
+      : null;
+
+    customerRevenueMap.set(customer.id, {
+      customerId: customer.id,
+      customerName: customer.name,
+      totalRevenue,
+      jobCount: customer.jobs.length,
+      averageJobValue: customer.jobs.length > 0 ? totalRevenue / customer.jobs.length : 0,
+      lastJobDate,
+    });
+  });
+
+  const topCustomers = Array.from(customerRevenueMap.values())
+    .sort((a, b) => b.totalRevenue - a.totalRevenue)
+    .slice(0, 10);
+
+  // Customer acquisition by month
+  const acquisitionMap = new Map<string, number>();
+  allCustomers.forEach(customer => {
+    const month = customer.createdAt.toISOString().substring(0, 7);
+    const existing = acquisitionMap.get(month) || 0;
+    acquisitionMap.set(month, existing + 1);
+  });
+  const customerAcquisition = Array.from(acquisitionMap.entries())
+    .map(([month, newCustomers]) => ({ month, newCustomers }))
+    .sort((a, b) => a.month.localeCompare(b.month));
+
+  // Customer retention
+  const repeatCustomers = allCustomers.filter(c => c.jobs.length > 1).length;
+  const churnedCustomers = allCustomers.filter(c => {
+    if (c.jobs.length === 0) return false;
+    const lastJobDate = c.jobs.sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())[0].createdAt;
+    const daysSinceLastJob = (new Date().getTime() - lastJobDate.getTime()) / (1000 * 60 * 60 * 24);
+    return daysSinceLastJob > 90; // Churned if no job in 90 days
+  }).length;
+  const retentionRate = totalCustomers > 0 ? ((totalCustomers - churnedCustomers) / totalCustomers) * 100 : 0;
+
+  return {
+    period: {
+      start: startDate || new Date(0),
+      end: endDate || new Date(),
+    },
+    totalCustomers,
+    activeCustomers,
+    newCustomers,
+    customersByStatus,
+    topCustomers,
+    customerAcquisition,
+    customerRetention: {
+      retentionRate,
+      churnedCustomers,
+      repeatCustomers,
+    },
+  };
+}
+
+/**
+ * Generate schedule report
+ */
+export async function generateScheduleReport(filters: ReportFilters = {}): Promise<ScheduleReport> {
+  const { startDate, endDate, employeeId } = filters;
+
+  reportLogger.info('Generating schedule report', { startDate, endDate, employeeId });
+
+  // Get jobs in the period
+  const jobs = await prisma.job.findMany({
+    where: {
+      scheduledFor: {
+        gte: startDate || new Date(0),
+        lte: endDate || new Date(),
+      },
+      ...(employeeId ? {
+        assignments: {
+          some: {
+            employeeId,
+          },
+        },
+      } : {}),
+    },
+    include: {
+      assignments: {
+        include: {
+          employee: true,
+        },
+      },
+    },
+  });
+
+  const totalJobs = jobs.length;
+  const scheduledJobs = jobs.filter(j => j.status === 'scheduled').length;
+  const completedJobs = jobs.filter(j => j.status === 'complete').length;
+  const cancelledJobs = jobs.filter(j => j.status === 'cancelled').length;
+
+  // Jobs by status
+  const jobsByStatusMap = new Map<string, number>();
+  jobs.forEach(job => {
+    const status = job.status || 'Unknown';
+    const existing = jobsByStatusMap.get(status) || 0;
+    jobsByStatusMap.set(status, existing + 1);
+  });
+  const jobsByStatus = Array.from(jobsByStatusMap.entries()).map(([status, count]) => ({
+    status,
+    count,
+  }));
+
+  // Jobs by day
+  const jobsByDayMap = new Map<string, { scheduled: number; completed: number; cancelled: number }>();
+  jobs.forEach(job => {
+    if (!job.scheduledFor) return;
+    const date = job.scheduledFor.toISOString().substring(0, 10);
+    const existing = jobsByDayMap.get(date) || { scheduled: 0, completed: 0, cancelled: 0 };
+    if (job.status === 'scheduled') existing.scheduled++;
+    if (job.status === 'complete') existing.completed++;
+    if (job.status === 'cancelled') existing.cancelled++;
+    jobsByDayMap.set(date, existing);
+  });
+  const jobsByDay = Array.from(jobsByDayMap.entries())
+    .map(([date, data]) => ({ date, ...data }))
+    .sort((a, b) => a.date.localeCompare(b.date));
+
+  // Jobs by employee
+  const jobsByEmployeeMap = new Map<string, {
+    employeeId: string;
+    employeeName: string;
+    scheduledCount: number;
+    completedCount: number;
+    totalDuration: number;
+    jobCount: number;
+  }>();
+
+  jobs.forEach(job => {
+    job.assignments.forEach(assignment => {
+      if (!assignment.employee) return;
+      const key = assignment.employeeId;
+      const existing = jobsByEmployeeMap.get(key) || {
+        employeeId: assignment.employeeId,
+        employeeName: assignment.employee.name,
+        scheduledCount: 0,
+        completedCount: 0,
+        totalDuration: 0,
+        jobCount: 0,
+      };
+      existing.jobCount++;
+      if (job.status === 'scheduled') existing.scheduledCount++;
+      if (job.status === 'complete') existing.completedCount++;
+      if (job.scheduledDuration) existing.totalDuration += job.scheduledDuration;
+      jobsByEmployeeMap.set(key, existing);
+    });
+  });
+
+  const jobsByEmployee = Array.from(jobsByEmployeeMap.values()).map(emp => ({
+    ...emp,
+    averageDuration: emp.jobCount > 0 ? emp.totalDuration / emp.jobCount : 0,
+  }));
+
+  // Utilization rate (scheduled jobs / total available time slots)
+  const totalDays = Math.ceil(((endDate || new Date()).getTime() - (startDate || new Date(0)).getTime()) / (1000 * 60 * 60 * 24));
+  const availableSlots = totalDays * 8; // Assume 8 hours per day
+  const utilizationRate = availableSlots > 0 ? (scheduledJobs / availableSlots) * 100 : 0;
+
+  // Average job duration
+  const totalDuration = jobs.reduce((sum, job) => sum + (job.scheduledDuration || 0), 0);
+  const averageJobDuration = jobs.length > 0 ? totalDuration / jobs.length : 0;
+
+  // Peak days
+  const peakDays = Array.from(jobsByDayMap.entries())
+    .map(([day, data]) => ({
+      day,
+      jobCount: data.scheduled + data.completed,
+    }))
+    .sort((a, b) => b.jobCount - a.jobCount)
+    .slice(0, 10);
+
+  return {
+    period: {
+      start: startDate || new Date(0),
+      end: endDate || new Date(),
+    },
+    totalJobs,
+    scheduledJobs,
+    completedJobs,
+    cancelledJobs,
+    jobsByStatus,
+    jobsByDay,
+    jobsByEmployee,
+    utilizationRate,
+    averageJobDuration,
+    peakDays,
+  };
+}
+

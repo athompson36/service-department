@@ -24,6 +24,8 @@ import { dashboardService, widgetTypes, dataSources } from '../services/dashboar
 import { aiLayoutService } from '../services/aiLayoutService';
 import { handleApiError } from '../services/errorHandler';
 import logger from '../services/logger';
+import { realtimeService } from '../services/realtimeService';
+import analyticsService from '../services/analyticsService';
 import './DashboardPage.css';
 
 const COLORS = ['#007AFF', '#34C759', '#FF9500', '#FF3B30', '#AF52DE', '#FF2D55'];
@@ -39,6 +41,8 @@ function DashboardPage({ apiKey }) {
   const [dataCache, setDataCache] = useState({});
   const [selectedTimeframe, setSelectedTimeframe] = useState('24h');
   const [aiSuggesting, setAiSuggesting] = useState(false);
+  const [keyMetrics, setKeyMetrics] = useState(null);
+  const [trends, setTrends] = useState({});
 
   useEffect(() => {
     apiService.setApiKey(apiKey);
@@ -46,10 +50,22 @@ function DashboardPage({ apiKey }) {
   }, [apiKey]);
 
   useEffect(() => {
-    const interval = setInterval(() => {
-      loadDashboardData();
-    }, 30000);
-    return () => clearInterval(interval);
+    // Use realtime service for polling
+    const cleanup = realtimeService.startPolling(
+      'dashboard',
+      loadDashboardData,
+      {
+        interval: 30000,
+        immediate: false, // Already loaded in loadDashboard
+        onUpdate: (data) => {
+          // Data is already set in loadDashboardData
+        },
+        onError: (error) => {
+          handleApiError(error, 'Updating dashboard data');
+        },
+      }
+    );
+    return cleanup;
   }, [loadDashboardData]);
 
   const loadDashboard = async () => {
@@ -68,13 +84,14 @@ function DashboardPage({ apiKey }) {
 
   const loadDashboardData = useCallback(async () => {
     try {
-      const [healthData, metricsData, jobsData, customersData, agentsData, costSavingsData] = await Promise.all([
+      const [healthData, metricsData, jobsData, customersData, agentsData, costSavingsData, analyticsData] = await Promise.all([
         apiService.getSystemHealth().catch(() => null),
         apiService.getHealthMetrics().catch(() => null),
         apiService.getJobs().catch(() => []),
         apiService.getCustomers().catch(() => []),
         apiService.getAIAgents().catch(() => []),
         apiService.getCostSavingsSummary().catch(() => null),
+        analyticsService.getAnalyticsDashboard(selectedTimeframe === '24h' ? '7d' : selectedTimeframe).catch(() => null),
       ]);
 
       setDataCache({
@@ -85,10 +102,16 @@ function DashboardPage({ apiKey }) {
         [dataSources.AI_AGENTS]: agentsData || [],
         cost_savings: costSavingsData,
       });
+
+      // Set analytics data
+      if (analyticsData) {
+        setKeyMetrics(analyticsData.keyMetrics);
+        setTrends(analyticsData.trends);
+      }
     } catch (error) {
       handleApiError(error, 'Loading dashboard data');
     }
-  }, []);
+  }, [selectedTimeframe]);
 
   const getWidgetValue = (widget) => {
     const data = dataCache[widget.dataSource];
@@ -375,6 +398,120 @@ function DashboardPage({ apiKey }) {
             + Add Widget
           </button>
           <span className="edit-hint">Drag widgets to reorder • Click to edit • Use AI to create widgets</span>
+        </div>
+      )}
+
+      {/* Key Metrics Section */}
+      {keyMetrics && (
+        <div className="key-metrics-section">
+          <h2>Key Metrics</h2>
+          <div className="metrics-grid">
+            <div className="metric-card revenue">
+              <div className="metric-label">Total Revenue</div>
+              <div className="metric-value">${keyMetrics.revenue.total.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
+              {trends.revenue && (
+                <div className={`metric-change ${trends.revenue.growthRate >= 0 ? 'positive' : 'negative'}`}>
+                  {trends.revenue.growthRate >= 0 ? '↑' : '↓'} {Math.abs(trends.revenue.growthRate).toFixed(1)}%
+                </div>
+              )}
+            </div>
+            <div className="metric-card expenses">
+              <div className="metric-label">Total Expenses</div>
+              <div className="metric-value">${keyMetrics.expenses.total.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
+              {trends.expenses && (
+                <div className={`metric-change ${trends.expenses.growthRate <= 0 ? 'positive' : 'negative'}`}>
+                  {trends.expenses.growthRate <= 0 ? '↓' : '↑'} {Math.abs(trends.expenses.growthRate).toFixed(1)}%
+                </div>
+              )}
+            </div>
+            <div className="metric-card profit">
+              <div className="metric-label">Net Profit</div>
+              <div className="metric-value">${keyMetrics.profit.net.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
+              <div className="metric-subvalue">Margin: {keyMetrics.profit.margin.toFixed(1)}%</div>
+            </div>
+            <div className="metric-card jobs">
+              <div className="metric-label">Jobs</div>
+              <div className="metric-value">{keyMetrics.jobs.total}</div>
+              <div className="metric-subvalue">Completed: {keyMetrics.jobs.completed} ({keyMetrics.jobs.completionRate.toFixed(1)}%)</div>
+            </div>
+            <div className="metric-card customers">
+              <div className="metric-label">Customers</div>
+              <div className="metric-value">{keyMetrics.customers.total}</div>
+              <div className="metric-subvalue">Active: {keyMetrics.customers.active}</div>
+            </div>
+            <div className="metric-card invoices">
+              <div className="metric-label">Invoices</div>
+              <div className="metric-value">{keyMetrics.invoices.total}</div>
+              <div className="metric-subvalue">Paid: {keyMetrics.invoices.paid} ({keyMetrics.invoices.paymentRate.toFixed(1)}%)</div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Trend Analysis Section */}
+      {trends.revenue && trends.revenue.trends && trends.revenue.trends.length > 0 && (
+        <div className="trends-section">
+          <h2>Trend Analysis</h2>
+          <div className="trends-grid">
+            <div className="trend-card">
+              <h3>Revenue Trend</h3>
+              <ResponsiveContainer width="100%" height={200}>
+                <LineChart data={trends.revenue.trends}>
+                  <CartesianGrid strokeDasharray="3 3" />
+                  <XAxis dataKey="label" />
+                  <YAxis />
+                  <Tooltip formatter={(value) => `$${value.toLocaleString()}`} />
+                  <Legend />
+                  <Line type="monotone" dataKey="value" stroke="#007AFF" strokeWidth={2} />
+                </LineChart>
+              </ResponsiveContainer>
+            </div>
+            {trends.expenses && trends.expenses.trends && (
+              <div className="trend-card">
+                <h3>Expenses Trend</h3>
+                <ResponsiveContainer width="100%" height={200}>
+                  <LineChart data={trends.expenses.trends}>
+                    <CartesianGrid strokeDasharray="3 3" />
+                    <XAxis dataKey="label" />
+                    <YAxis />
+                    <Tooltip formatter={(value) => `$${value.toLocaleString()}`} />
+                    <Legend />
+                    <Line type="monotone" dataKey="value" stroke="#FF3B30" strokeWidth={2} />
+                  </LineChart>
+                </ResponsiveContainer>
+              </div>
+            )}
+            {trends.jobs && trends.jobs.trends && (
+              <div className="trend-card">
+                <h3>Jobs Trend</h3>
+                <ResponsiveContainer width="100%" height={200}>
+                  <BarChart data={trends.jobs.trends}>
+                    <CartesianGrid strokeDasharray="3 3" />
+                    <XAxis dataKey="label" />
+                    <YAxis />
+                    <Tooltip />
+                    <Legend />
+                    <Bar dataKey="value" fill="#34C759" />
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
+            )}
+            {trends.customers && trends.customers.trends && (
+              <div className="trend-card">
+                <h3>Customers Trend</h3>
+                <ResponsiveContainer width="100%" height={200}>
+                  <BarChart data={trends.customers.trends}>
+                    <CartesianGrid strokeDasharray="3 3" />
+                    <XAxis dataKey="label" />
+                    <YAxis />
+                    <Tooltip />
+                    <Legend />
+                    <Bar dataKey="value" fill="#AF52DE" />
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
+            )}
+          </div>
         </div>
       )}
 

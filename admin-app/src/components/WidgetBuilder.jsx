@@ -7,6 +7,7 @@ import React, { useState } from 'react';
 import { widgetTypes, dataSources } from '../services/dashboardService';
 import { handleApiError } from '../services/errorHandler';
 import logger from '../services/logger';
+import WidgetTemplates from './WidgetTemplates';
 import './WidgetBuilder.css';
 
 const log = logger.withContext('WidgetBuilder');
@@ -25,6 +26,8 @@ function WidgetBuilder({ visible, widget, onSave, onClose, onAICreate }) {
 
   const [aiDescription, setAiDescription] = useState('');
   const [aiLoading, setAiLoading] = useState(false);
+  const [showTemplates, setShowTemplates] = useState(false);
+  const [activeTab, setActiveTab] = useState('manual'); // 'manual', 'templates', 'ai'
 
   React.useEffect(() => {
     if (widget) {
@@ -83,27 +86,67 @@ function WidgetBuilder({ visible, widget, onSave, onClose, onAICreate }) {
         </div>
 
         <div className="widget-builder-content">
-          {/* AI Assistant Tab */}
-          <div className="ai-assistant-section">
-            <h3>Create Widget with AI</h3>
-            <p className="ai-hint">Describe the widget you want to create, and AI will generate it for you.</p>
-            <textarea
-              className="ai-description-input"
-              placeholder="e.g., 'Show me a chart of error rates over time' or 'Create a metric widget for total active jobs'"
-              value={aiDescription}
-              onChange={(e) => setAiDescription(e.target.value)}
-              rows={4}
-            />
+          {/* Tabs */}
+          <div className="widget-builder-tabs">
             <button
-              className="ai-create-button"
-              onClick={handleAICreate}
-              disabled={aiLoading || !aiDescription.trim()}
+              className={`tab-button ${activeTab === 'templates' ? 'active' : ''}`}
+              onClick={() => setActiveTab('templates')}
             >
-              {aiLoading ? 'Creating...' : '🤖 Create with AI'}
+              📋 Templates
+            </button>
+            <button
+              className={`tab-button ${activeTab === 'manual' ? 'active' : ''}`}
+              onClick={() => setActiveTab('manual')}
+            >
+              ⚙️ Manual
+            </button>
+            <button
+              className={`tab-button ${activeTab === 'ai' ? 'active' : ''}`}
+              onClick={() => setActiveTab('ai')}
+            >
+              🤖 AI
             </button>
           </div>
 
+          {/* Templates Tab */}
+          {activeTab === 'templates' && (
+            <WidgetTemplates
+              onSelectTemplate={(templateWidget) => {
+                setFormData({
+                  ...formData,
+                  ...templateWidget,
+                  id: widget?.id || `widget-${Date.now()}`,
+                });
+                setActiveTab('manual'); // Switch to manual tab to review/edit
+              }}
+              onClose={() => setShowTemplates(false)}
+            />
+          )}
+
+          {/* AI Assistant Tab */}
+          {activeTab === 'ai' && (
+            <div className="ai-assistant-section">
+              <h3>Create Widget with AI</h3>
+              <p className="ai-hint">Describe the widget you want to create, and AI will generate it for you.</p>
+              <textarea
+                className="ai-description-input"
+                placeholder="e.g., 'Show me a chart of error rates over time' or 'Create a metric widget for total active jobs'"
+                value={aiDescription}
+                onChange={(e) => setAiDescription(e.target.value)}
+                rows={4}
+              />
+              <button
+                className="ai-create-button"
+                onClick={handleAICreate}
+                disabled={aiLoading || !aiDescription.trim()}
+              >
+                {aiLoading ? 'Creating...' : '🤖 Create with AI'}
+              </button>
+            </div>
+          )}
+
           {/* Manual Form */}
+          {activeTab === 'manual' && (
           <div className="widget-form">
             <div className="form-group">
               <label>Title</label>
@@ -147,6 +190,10 @@ function WidgetBuilder({ visible, widget, onSave, onClose, onAICreate }) {
                 <option value={widgetTypes.CHART_BAR}>Bar Chart</option>
                 <option value={widgetTypes.CHART_PIE}>Pie Chart</option>
                 <option value={widgetTypes.TABLE}>Table</option>
+                <option value={widgetTypes.LIST}>List</option>
+                <option value={widgetTypes.PROGRESS}>Progress</option>
+                <option value={widgetTypes.GAUGE}>Gauge</option>
+                <option value={widgetTypes.SPARKLINE}>Sparkline</option>
                 <option value={widgetTypes.CUSTOM}>Custom</option>
               </select>
             </div>
@@ -217,7 +264,35 @@ function WidgetBuilder({ visible, widget, onSave, onClose, onAICreate }) {
                 Visible
               </label>
             </div>
+
+            <div className="form-group">
+              <label>Refresh Interval (seconds)</label>
+              <input
+                type="number"
+                min="0"
+                value={formData.refreshInterval || 0}
+                onChange={(e) => setFormData({ ...formData, refreshInterval: parseInt(e.target.value) || 0 })}
+                placeholder="0 = no auto-refresh"
+              />
+              <small>Set to 0 to disable auto-refresh</small>
+            </div>
+
+            <div className="form-group">
+              <label>Format</label>
+              <select
+                value={formData.format || 'auto'}
+                onChange={(e) => setFormData({ ...formData, format: e.target.value })}
+              >
+                <option value="auto">Auto-detect</option>
+                <option value="number">Number</option>
+                <option value="currency">Currency</option>
+                <option value="percentage">Percentage</option>
+                <option value="date">Date</option>
+                <option value="duration">Duration</option>
+              </select>
+            </div>
           </div>
+          )}
         </div>
 
         <div className="widget-builder-footer">

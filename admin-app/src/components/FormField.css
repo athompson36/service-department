@@ -1,0 +1,116 @@
+.form-field {
+  margin-bottom: 20px;
+}
+
+.form-field label {
+  display: block;
+  margin-bottom: 8px;
+  font-weight: 600;
+  color: var(--text-primary, rgba(255, 255, 255, 0.95));
+  font-size: 14px;
+}
+
+.required-indicator {
+  color: var(--accent-danger, rgba(255, 59, 48, 0.8));
+  margin-left: 4px;
+}
+
+.form-field input,
+.form-field textarea,
+.form-field select {
+  width: 100%;
+  padding: 12px;
+  background: var(--bg-secondary, rgba(15, 15, 25, 0.9));
+  border: 1px solid var(--glass-border, rgba(255, 255, 255, 0.2));
+  border-radius: var(--radius-sm, 8px);
+  color: var(--text-primary, rgba(255, 255, 255, 0.95));
+  font-size: 14px;
+  transition: all 0.2s;
+  font-family: inherit;
+}
+
+.form-field input:focus,
+.form-field textarea:focus,
+.form-field select:focus {
+  outline: none;
+  border-color: var(--accent-primary, rgba(0, 122, 255, 0.8));
+  box-shadow: 0 0 0 3px var(--accent-primary-light, rgba(0, 122, 255, 0.3));
+}
+
+.form-field input.error,
+.form-field textarea.error,
+.form-field select.error {
+  border-color: var(--accent-danger, rgba(255, 59, 48, 0.8));
+  background: var(--accent-danger-light, rgba(255, 59, 48, 0.1));
+}
+
+.form-field input:disabled,
+.form-field textarea:disabled,
+.form-field select:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.form-field textarea {
+  resize: vertical;
+  min-height: 100px;
+}
+
+.error-message {
+  display: block;
+  margin-top: 6px;
+  font-size: 12px;
+  color: var(--accent-danger, rgba(255, 59, 48, 0.8));
+  font-weight: 500;
+}
+
+.help-text {
+  display: block;
+  margin-top: 6px;
+  font-size: 12px;
+  color: var(--text-tertiary, rgba(255, 255, 255, 0.5));
+}
+
+.form-field.has-error input,
+.form-field.has-error textarea,
+.form-field.has-error select {
+  animation: shake 0.3s;
+}
+
+@keyframes shake {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-4px); }
+  75% { transform: translateX(4px); }
+}
+
+/* Light theme overrides */
+.theme-light .form-field label {
+  color: rgba(0, 0, 0, 0.9);
+}
+
+.theme-light .form-field input,
+.theme-light .form-field textarea,
+.theme-light .form-field select {
+  background: rgba(255, 255, 255, 0.9);
+  border-color: rgba(0, 0, 0, 0.1);
+  color: rgba(0, 0, 0, 0.9);
+}
+
+.theme-light .form-field input:focus,
+.theme-light .form-field textarea:focus,
+.theme-light .form-field select:focus {
+  border-color: rgba(0, 122, 255, 0.8);
+  box-shadow: 0 0 0 3px rgba(0, 122, 255, 0.15);
+}
+
+.theme-light .form-field input.error,
+.theme-light .form-field textarea.error,
+.theme-light .form-field select.error {
+  border-color: rgba(255, 59, 48, 0.8);
+  background: rgba(255, 59, 48, 0.05);
+}
+
+.theme-light .help-text {
+  color: rgba(0, 0, 0, 0.5);
+}
+

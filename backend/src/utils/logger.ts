@@ -103,6 +103,23 @@ class Logger {
 
     try {
       const logFile = this.getLogFileName(level);
+      
+      // Check file size and rotate if needed (before writing)
+      if (fs.existsSync(logFile)) {
+        const stats = fs.statSync(logFile);
+        const maxSize = 10 * 1024 * 1024; // 10MB
+        if (stats.size >= maxSize) {
+          // Import rotation utility dynamically to avoid circular dependency
+          try {
+            const { rotateLogFile } = require('./logRotation');
+            rotateLogFile(logFile);
+          } catch (rotationError) {
+            // If rotation fails, continue with normal logging
+            console.error('Failed to rotate log file:', rotationError);
+          }
+        }
+      }
+      
       const logLine = JSON.stringify(entry) + '\n';
       fs.appendFileSync(logFile, logLine, { encoding: 'utf8' });
     } catch (error) {

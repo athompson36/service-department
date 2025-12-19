@@ -1,10 +1,12 @@
 import { Router, Request, Response } from "express";
 import prisma from "../lib/prisma";
 import { authenticateApiKey, generateApiKey, hashApiKey } from "../middleware/auth";
+import { requireAdmin } from "../middleware/authorization";
 import { AuthenticatedRequest } from "../middleware/auth";
 import { validateId, sanitizeString } from "../utils/validation";
 import { logger } from "../utils/logger";
 import { asyncHandler, NotFoundError, ValidationError, ForbiddenError } from "../utils/errors";
+import { rotateApiKey, getKeysNeedingRotation, checkKeyRotation } from "../utils/apiKeyRotation";
 
 export const apiKeysRouter = Router();
 const routeLogger = logger.withContext('APIKeysRoute');
@@ -260,6 +262,78 @@ apiKeysRouter.delete("/:id", asyncHandler(async (req: AuthenticatedRequest, res:
 
   routeLogger.info(`Deactivated API key: ${id}`);
   res.status(204).send();
+}));
+
+/**
+ * POST /api/api-keys/:id/rotate
+ * Rotate an API key
+ */
+apiKeysRouter.post('/:id/rotate', requireAdmin, asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
+  const { id } = req.params;
+  const userId = req.user?.id;
+
+  if (!validateId(id)) {
+    throw new ValidationError('Invalid API key ID');
+  }
+
+  if (!userId) {
+    throw new ForbiddenError('User ID required');
+  }
+
+  const result = await rotateApiKey(id, userId, {
+    autoRotate: false,
+    notifyOnRotation: true,
+  });
+
+  if (!result.success) {
+    throw new ValidationError(result.error || 'Failed to rotate API key');
+  }
+
+  res.json({
+    success: true,
+    data: {
+      newKey: result.newKey,
+      message: 'API key rotated successfully. Save the new key - it will not be shown again.',
+    },
+  });
+}));
+
+/**
+ * GET /api/api-keys/rotation/check
+ * Check which keys need rotation
+ */
+apiKeysRouter.get('/rotation/check', requireAdmin, asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
+  const keysNeedingRotation = await getKeysNeedingRotation({
+    maxAge: 90,
+    warningDays: 7,
+  });
+
+  res.json({
+    success: true,
+    data: keysNeedingRotation,
+  });
+}));
+
+/**
+ * GET /api/api-keys/:id/rotation/status
+ * Check rotation status for a specific key
+ */
+apiKeysRouter.get('/:id/rotation/status', requireAdmin, asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
+  const { id } = req.params;
+
+  if (!validateId(id)) {
+    throw new ValidationError('Invalid API key ID');
+  }
+
+  const status = await checkKeyRotation(id, {
+    maxAge: 90,
+    warningDays: 7,
+  });
+
+  res.json({
+    success: true,
+    data: status,
+  });
 }));
 
 

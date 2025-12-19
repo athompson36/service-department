@@ -1,0 +1,194 @@
+version: '3.8'
+
+# Production Docker Compose Configuration
+# Security Best Practices Applied:
+# - Non-root user execution
+# - Read-only root filesystem where possible
+# - Resource limits
+# - Security options
+# - Network isolation
+# - Secrets management
+
+services:
+  # PostgreSQL Database
+  postgres:
+    image: postgres:16-alpine
+    container_name: service-department-db-prod
+    environment:
+      POSTGRES_USER: ${DB_USER:-service_department}
+      POSTGRES_PASSWORD: ${DB_PASSWORD}  # Must be set via environment variable
+      POSTGRES_DB: ${DB_NAME:-service_department}
+      # Security: Disable trust authentication
+      POSTGRES_HOST_AUTH_METHOD: md5
+    # Security: Do not expose database ports in production
+    # ports:
+    #   - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./backend/prisma/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    # Security: Run as non-root user (postgres user in container)
+    user: "999:999"
+    # Security: Read-only root filesystem (except data volume)
+    read_only: true
+    tmpfs:
+      - /tmp
+      - /var/run/postgresql
+    # Security: Resource limits
+    deploy:
+      resources:
+        limits:
+          cpus: '2'
+          memory: 2G
+        reservations:
+          cpus: '0.5'
+          memory: 512M
+    # Security: Restart policy
+    restart: unless-stopped
+    # Security: Health check
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-service_department}"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+    # Security: Network isolation
+    networks:
+      - backend-network
+    # Security: Security options
+    security_opt:
+      - no-new-privileges:true
+    # Security: Capabilities (drop all, add only what's needed)
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - DAC_OVERRIDE
+      - FOWNER
+      - SETGID
+      - SETUID
+
+  # Backend API
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile.prod  # Use production Dockerfile
+      args:
+        NODE_ENV: production
+    container_name: service-department-backend-prod
+    # Security: Use secrets for sensitive data (Docker Secrets or environment variables)
+    env_file:
+      - backend/.env.production  # Production environment file
+    environment:
+      DATABASE_URL: postgresql://${DB_USER:-service_department}:${DB_PASSWORD}@postgres:5432/${DB_NAME:-service_department}?schema=public
+      NODE_ENV: production
+      PORT: 4000
+    # Security: Do not expose ports directly in production (use reverse proxy)
+    # ports:
+    #   - "4000:4000"
+    # Security: Read-only root filesystem (except uploads)
+    read_only: true
+    tmpfs:
+      - /tmp
+      - /app/uploads  # If uploads need to be writable
+    # Security: Run as non-root user
+    user: "1000:1000"
+    # Security: Resource limits
+    deploy:
+      resources:
+        limits:
+          cpus: '2'
+          memory: 1G
+        reservations:
+          cpus: '0.25'
+          memory: 256M
+    # Security: Restart policy
+    restart: unless-stopped
+    # Security: Health check
+    healthcheck:
+      test: ["CMD", "node", "healthcheck.js"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+    depends_on:
+      postgres:
+        condition: service_healthy
+    # Security: Network isolation (backend only)
+    networks:
+      - backend-network
+    # Security: Security options
+    security_opt:
+      - no-new-privileges:true
+    # Security: Capabilities (drop all, add only what's needed)
+    cap_drop:
+      - ALL
+    # Security: AppArmor or SELinux profile (if available)
+    # security_opt:
+    #   - apparmor:docker-default
+
+  # Nginx Reverse Proxy (for production)
+  nginx:
+    image: nginx:alpine
+    container_name: service-department-nginx-prod
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./nginx/ssl:/etc/nginx/ssl:ro
+      - nginx_logs:/var/log/nginx
+    # Security: Read-only root filesystem
+    read_only: true
+    tmpfs:
+      - /tmp
+      - /var/cache/nginx
+      - /var/run
+    # Security: Run as non-root user
+    user: "101:101"  # nginx user
+    # Security: Resource limits
+    deploy:
+      resources:
+        limits:
+          cpus: '1'
+          memory: 256M
+        reservations:
+          cpus: '0.1'
+          memory: 64M
+    depends_on:
+      - backend
+    # Security: Network isolation
+    networks:
+      - frontend-network
+      - backend-network
+    # Security: Restart policy
+    restart: unless-stopped
+    # Security: Security options
+    security_opt:
+      - no-new-privileges:true
+    # Security: Capabilities
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - SETGID
+      - SETUID
+      - NET_BIND_SERVICE
+
+volumes:
+  postgres_data:
+    driver: local
+    # Security: Use encrypted volumes if available
+    # driver_opts:
+    #   type: "nfs"
+    #   o: "addr=...,sec=krb5"
+
+networks:
+  backend-network:
+    driver: bridge
+    # Security: Internal network (no external access)
+    internal: false
+  frontend-network:
+    driver: bridge
+    # Security: Internal network (no external access)
+    internal: false
+

@@ -16,6 +16,7 @@ import {
   findReceiptAssignments,
   assignReceipt,
 } from '../services/receiptService';
+import { processReceiptEnhanced } from '../services/enhancedReceiptOCR';
 import { validateId, sanitizeString } from '../utils/validation';
 import { logger } from '../utils/logger';
 import { asyncHandler, NotFoundError, ValidationError } from '../utils/errors';
@@ -101,24 +102,35 @@ receiptsRouter.post('/upload', upload.single('receipt'), asyncHandler(async (req
   const sanitizedNotes = notes ? sanitizeString(notes, 1000) : null;
   const sanitizedCategory = category ? sanitizeString(category, 100) : null;
 
-    // Extract receipt data using OCR and AI
+    // Extract receipt data using enhanced OCR with retry and confidence scoring
     let extractedData = null;
     let ocrText = null;
     let categorization = null;
+    let confidence = 0;
 
     try {
-      const imageUrl = `/api/receipts/${req.file.filename}/view`;
-      extractedData = await extractReceiptData(req.file.path, imageUrl);
-      
-      // Get OCR text (for display)
-      const ocrResult = await extractReceiptData(req.file.path);
-      ocrText = JSON.stringify(ocrResult, null, 2);
+      const enhancedResult = await processReceiptEnhanced(req.file.path, {
+        maxRetries: 3,
+        minConfidence: 60,
+        enableCategorization: !category, // Only categorize if category not provided
+      });
 
-      // Categorize receipt (use provided category or AI categorization)
+      extractedData = enhancedResult.extractedData;
+      ocrText = enhancedResult.ocrText;
+      categorization = enhancedResult.categorization;
+      confidence = enhancedResult.confidence;
+
+      if (enhancedResult.errors && enhancedResult.errors.length > 0) {
+        routeLogger.warn('Receipt processing had errors', { errors: enhancedResult.errors });
+      }
+
+      if (enhancedResult.warnings && enhancedResult.warnings.length > 0) {
+        routeLogger.warn('Receipt processing warnings', { warnings: enhancedResult.warnings });
+      }
+
+      // Use provided category if available
       if (category) {
         categorization = { category };
-      } else {
-        categorization = await categorizeReceipt(extractedData);
       }
     } catch (error: any) {
       routeLogger.warn('Error processing receipt (non-blocking)', { error: (error as Error).message });

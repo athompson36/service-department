@@ -10,6 +10,10 @@ import fs from 'fs';
 import prisma from '../lib/prisma';
 import { authenticateApiKey, optionalAuthenticateApiKey } from '../middleware/auth';
 import { requireStaff } from '../middleware/authorization';
+import { validateId, sanitizeString } from '../utils/validation';
+import { logger } from '../utils/logger';
+import { asyncHandler, NotFoundError, ValidationError } from '../utils/errors';
+import { validateFileUpload } from '../middleware/security';
 
 export const filesRouter = Router();
 
@@ -91,6 +95,16 @@ filesRouter.post(
 
     if (!req.file) {
       throw new ValidationError('No file uploaded');
+    }
+
+    // Enhanced file validation
+    const fileValidation = validateFileUpload(req.file);
+    if (!fileValidation.valid) {
+      // Clean up uploaded file
+      if (fs.existsSync(req.file.path)) {
+        fs.unlinkSync(req.file.path);
+      }
+      throw new ValidationError(fileValidation.error || 'File validation failed');
     }
 
     // Verify job exists

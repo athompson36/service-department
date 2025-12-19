@@ -27,6 +27,8 @@ function MaterialsPage({ apiKey }) {
   const [showImportModal, setShowImportModal] = useState(false);
   const [showImportConfirm, setShowImportConfirm] = useState(false);
   const [pendingFile, setPendingFile] = useState(null);
+  const [uploadProgress, setUploadProgress] = useState(null);
+  const [uploadStatus, setUploadStatus] = useState('uploading');
 
   useEffect(() => {
     apiService.setApiKey(apiKey);
@@ -143,35 +145,66 @@ function MaterialsPage({ apiKey }) {
     event.target.value = ''; // Reset input
   };
 
+  const [uploadProgress, setUploadProgress] = useState(null);
+  const [uploadStatus, setUploadStatus] = useState('uploading');
+
   const handleImportConfirm = async () => {
     if (!pendingFile) return;
 
     setShowImportConfirm(false);
     setShowImportModal(false);
     setImporting(true);
+    setUploadProgress(0);
+    setUploadStatus('uploading');
+    
     try {
       const file = pendingFile;
       log.debug('Starting file import:', file.name);
+      
+      const apiBaseUrl = apiService.getApiBaseUrl() || apiClient.defaults.baseURL;
+      const uploadUrl = `${apiBaseUrl}/parts/import/csv`;
+      log.debug('Uploading to:', uploadUrl);
+      
+      // Use XMLHttpRequest for progress tracking
+      const xhr = new XMLHttpRequest();
       const formData = new FormData();
       formData.append('file', file);
 
-      const apiBaseUrl = apiService.getApiBaseUrl() || apiClient.defaults.baseURL;
-      log.debug('Uploading to:', `${apiBaseUrl}/parts/import/csv`);
-      
-      const response = await fetch(`${apiBaseUrl}/parts/import/csv`, {
-        method: 'POST',
-        headers: {
-          'Authorization': `Bearer ${apiKey}`,
-        },
-        body: formData,
+      const response = await new Promise((resolve, reject) => {
+        xhr.upload.addEventListener('progress', (e) => {
+          if (e.lengthComputable) {
+            const percentComplete = (e.loaded / e.total) * 100;
+            setUploadProgress(percentComplete);
+          }
+        });
+
+        xhr.addEventListener('load', () => {
+          if (xhr.status >= 200 && xhr.status < 300) {
+            try {
+              resolve(JSON.parse(xhr.responseText));
+            } catch (error) {
+              reject(new Error('Invalid response format'));
+            }
+          } else {
+            try {
+              const error = JSON.parse(xhr.responseText);
+              reject(new Error(error.error?.message || 'Upload failed'));
+            } catch {
+              reject(new Error(`Upload failed with status ${xhr.status}`));
+            }
+          }
+        });
+
+        xhr.addEventListener('error', () => {
+          reject(new Error('Network error during upload'));
+        });
+
+        xhr.open('POST', uploadUrl);
+        xhr.setRequestHeader('Authorization', `Bearer ${apiKey}`);
+        xhr.send(formData);
       });
 
-      log.debug('Import response status:', response.status);
-      const result = await response.json();
-      
-      if (!response.ok) {
-        throw new Error(result.error?.message || 'Import failed');
-      }
+      const result = response;
 
       if (!result.data) {
         throw new Error('Invalid response format from server');
@@ -204,6 +237,8 @@ function MaterialsPage({ apiKey }) {
       
       // Close modal first
       setShowImportModal(false);
+      setUploadStatus('success');
+      setUploadProgress(100);
       
       // Reload parts immediately and again after a short delay to ensure database is updated
       log.debug('Reloading parts after import...');
@@ -211,13 +246,19 @@ function MaterialsPage({ apiKey }) {
       setTimeout(() => {
         log.debug('Refreshing parts again to ensure all data is loaded...');
         loadParts();
-      }, 1000);
+        setUploadProgress(null);
+        setUploadStatus('uploading');
+      }, 2000);
     } catch (error) {
       log.error('Error importing file', error);
+      setUploadStatus('error');
       handleApiError(error, 'Importing file');
+      setTimeout(() => {
+        setUploadProgress(null);
+        setUploadStatus('uploading');
+      }, 3000);
     } finally {
       setImporting(false);
-      event.target.value = ''; // Reset input
     }
   };
 
@@ -405,6 +446,15 @@ function MaterialsPage({ apiKey }) {
         size="medium"
       >
         <div className="import-options">
+          {uploadProgress !== null && pendingFile && (
+            <FileUploadProgress
+              fileName={pendingFile.name}
+              progress={uploadProgress}
+              status={uploadStatus}
+              error={uploadStatus === 'error' ? 'Upload failed' : null}
+            />
+          )}
+          
           <div className="import-option">
             <h3>📄 Import from Spreadsheet</h3>
             <p>Upload a CSV or Excel file with material data</p>

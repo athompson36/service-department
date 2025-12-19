@@ -296,3 +296,126 @@
   color: #888;
 }
 
+/* Key Metrics Section */
+.key-metrics-section {
+  margin-bottom: 32px;
+}
+
+.key-metrics-section h2 {
+  font-size: 24px;
+  font-weight: 600;
+  color: #fff;
+  margin-bottom: 20px;
+}
+
+.metrics-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 16px;
+  margin-bottom: 24px;
+}
+
+.metric-card {
+  background: #1a1a1a;
+  border: 1px solid #2a2a2a;
+  border-radius: 12px;
+  padding: 20px;
+  transition: all 0.2s;
+}
+
+.metric-card:hover {
+  border-color: #3a3a3a;
+  transform: translateY(-2px);
+}
+
+.metric-label {
+  font-size: 12px;
+  color: #888;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  margin-bottom: 8px;
+}
+
+.metric-value {
+  font-size: 28px;
+  font-weight: 700;
+  color: #fff;
+  margin-bottom: 4px;
+}
+
+.metric-subvalue {
+  font-size: 12px;
+  color: #666;
+  margin-top: 4px;
+}
+
+.metric-change {
+  font-size: 12px;
+  font-weight: 600;
+  margin-top: 8px;
+}
+
+.metric-change.positive {
+  color: #34C759;
+}
+
+.metric-change.negative {
+  color: #FF3B30;
+}
+
+.metric-card.revenue {
+  border-left: 4px solid #34C759;
+}
+
+.metric-card.expenses {
+  border-left: 4px solid #FF3B30;
+}
+
+.metric-card.profit {
+  border-left: 4px solid #007AFF;
+}
+
+.metric-card.jobs {
+  border-left: 4px solid #FF9500;
+}
+
+.metric-card.customers {
+  border-left: 4px solid #AF52DE;
+}
+
+.metric-card.invoices {
+  border-left: 4px solid #FF2D55;
+}
+
+/* Trends Section */
+.trends-section {
+  margin-bottom: 32px;
+}
+
+.trends-section h2 {
+  font-size: 24px;
+  font-weight: 600;
+  color: #fff;
+  margin-bottom: 20px;
+}
+
+.trends-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(400px, 1fr));
+  gap: 20px;
+}
+
+.trend-card {
+  background: #1a1a1a;
+  border: 1px solid #2a2a2a;
+  border-radius: 12px;
+  padding: 20px;
+}
+
+.trend-card h3 {
+  font-size: 16px;
+  font-weight: 600;
+  color: #fff;
+  margin-bottom: 16px;
+}
+

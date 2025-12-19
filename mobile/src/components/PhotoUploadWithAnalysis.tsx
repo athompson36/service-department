@@ -17,6 +17,8 @@ import {
 } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { transcriptionService } from '../services/transcriptionService';
+import { takePhoto, pickPhotoFromLibrary } from '../utils/cameraUtils';
+import { optimizeImage } from '../utils/imageOptimization';
 
 export interface ImageAnalysisResult {
   materials: Array<{ partName: string; quantity?: number; notes?: string }>;
@@ -58,19 +60,16 @@ export default function PhotoUploadWithAnalysis({
   };
 
   const handleTakePhoto = async () => {
-    const hasPermission = await requestPermissions();
-    if (!hasPermission) return;
-
     try {
-      const result = await ImagePicker.launchCameraAsync({
-        mediaTypes: ImagePicker.MediaTypeOptions.Images,
+      const uri = await takePhoto({
         quality: 0.8,
         allowsEditing: true,
         aspect: [4, 3],
+        optimize: true,
       });
 
-      if (!result.canceled && result.assets[0]) {
-        addPhoto(result.assets[0].uri);
+      if (uri) {
+        addPhoto(uri);
       }
     } catch (error) {
       console.error('Error taking photo:', error);
@@ -79,20 +78,19 @@ export default function PhotoUploadWithAnalysis({
   };
 
   const handlePickFromLibrary = async () => {
-    const hasPermission = await requestPermissions();
-    if (!hasPermission) return;
-
     try {
-      const result = await ImagePicker.launchImageLibraryAsync({
-        mediaTypes: ImagePicker.MediaTypeOptions.Images,
-        allowsMultipleSelection: true,
-        quality: 0.8,
-      });
+      const uris = await pickPhotoFromLibrary(
+        {
+          quality: 0.8,
+          optimize: true,
+        },
+        true // allowMultiple
+      );
 
-      if (!result.canceled && result.assets) {
+      if (uris && Array.isArray(uris)) {
         const remainingSlots = maxPhotos - photos.length;
-        const photosToAdd = result.assets.slice(0, remainingSlots);
-        photosToAdd.forEach(asset => addPhoto(asset.uri));
+        const photosToAdd = uris.slice(0, remainingSlots);
+        photosToAdd.forEach(uri => addPhoto(uri));
       }
     } catch (error) {
       console.error('Error picking photos:', error);

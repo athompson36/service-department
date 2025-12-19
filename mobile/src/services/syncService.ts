@@ -151,5 +151,56 @@ export const syncService = {
       throw error;
     }
   },
+
+  /**
+   * Background sync - attempts to sync when app comes to foreground
+   */
+  async backgroundSync(): Promise<void> {
+    try {
+      // Check if online
+      const { isServerAvailable } = await import('./connectionService');
+      if (!(await isServerAvailable())) {
+        return;
+      }
+
+      // Sync pending changes first
+      await this.syncPendingChanges();
+
+      // Then sync from server
+      await this.syncFromServer();
+    } catch (error) {
+      console.warn('Background sync failed:', error);
+      // Don't throw - background sync failures shouldn't break the app
+    }
+  },
+
+  /**
+   * Start periodic background sync
+   */
+  startPeriodicSync(intervalMs: number = 5 * 60 * 1000): () => void {
+    let intervalId: NodeJS.Timeout | null = null;
+
+    const sync = async () => {
+      try {
+        await this.backgroundSync();
+      } catch (error) {
+        console.warn('Periodic sync failed:', error);
+      }
+    };
+
+    // Initial sync
+    sync();
+
+    // Set up interval
+    intervalId = setInterval(sync, intervalMs);
+
+    // Return cleanup function
+    return () => {
+      if (intervalId) {
+        clearInterval(intervalId);
+        intervalId = null;
+      }
+    };
+  },
 };
 

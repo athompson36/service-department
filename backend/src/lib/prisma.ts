@@ -1,6 +1,7 @@
 import { PrismaClient } from '@prisma/client';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { Pool } from 'pg';
+import { encryptedFieldMiddleware } from '../utils/encryptedField';
 
 const connectionString = process.env.DATABASE_URL!;
 
@@ -23,6 +24,12 @@ const prisma = new PrismaClient({
   adapter,
   log: process.env.NODE_ENV === 'development' ? ['query', 'error', 'warn'] : ['error'],
 });
+
+// Add encryption middleware for automatic field encryption/decryption
+// Only enable if ENCRYPTION_KEY is set
+if (process.env.ENCRYPTION_KEY) {
+  prisma.$use(encryptedFieldMiddleware());
+}
 
 // Export pool for health monitoring
 export { pool };

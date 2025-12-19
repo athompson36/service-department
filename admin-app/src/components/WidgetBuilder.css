@@ -71,6 +71,34 @@
   gap: 24px;
 }
 
+.widget-builder-tabs {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 20px;
+  border-bottom: 1px solid #2a2a2a;
+}
+
+.tab-button {
+  padding: 10px 16px;
+  border: none;
+  background: none;
+  color: #888;
+  font-size: 14px;
+  cursor: pointer;
+  border-bottom: 2px solid transparent;
+  transition: all 0.2s;
+}
+
+.tab-button:hover {
+  color: #007AFF;
+}
+
+.tab-button.active {
+  color: #007AFF;
+  border-bottom-color: #007AFF;
+  font-weight: 600;
+}
+
 .ai-assistant-section {
   margin-bottom: 32px;
   padding: 20px;

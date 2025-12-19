@@ -4,6 +4,8 @@
 
 import axios from 'axios';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { offlineErrorHandler } from '../services/offlineErrorHandler';
+import { offlineService } from '../services/offlineService';
 
 // Default base URL (fallback)
 const DEFAULT_BASE_URL = __DEV__ 
@@ -109,6 +111,7 @@ apiClient.interceptors.request.use(
 apiClient.interceptors.response.use(
   (response) => response,
   async (error) => {
+    // Handle 401 Unauthorized
     if (error.response?.status === 401) {
       // Unauthorized - clear stored API key from both AsyncStorage and Keychain
       await AsyncStorage.removeItem('apiKey');
@@ -120,6 +123,31 @@ apiClient.interceptors.response.use(
         // Keychain not available, continue
       }
     }
+
+    // Handle offline/network errors
+    const isOffline = offlineService.isOffline();
+    const isNetworkError =
+      error.code === 'ECONNABORTED' ||
+      error.code === 'ETIMEDOUT' ||
+      error.message === 'Network Error' ||
+      error.message === 'Request timeout' ||
+      !error.response;
+
+    if (isOffline || isNetworkError) {
+      // Queue error for retry when back online
+      const requestConfig = error.config || {};
+      const operation = `${requestConfig.method?.toUpperCase() || 'GET'} ${requestConfig.url || 'unknown'}`;
+      
+      await offlineErrorHandler.handleError(error, {
+        operation,
+        entity: requestConfig.entity,
+        entityId: requestConfig.entityId,
+      }, {
+        maxRetries: 3,
+        exponentialBackoff: true,
+      });
+    }
+
     return Promise.reject(error);
   }
 );

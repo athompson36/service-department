@@ -372,10 +372,41 @@ model Email {
   relatedInvoiceId String?   @map("related_invoice_id")
   relatedJobId     String?   @map("related_job_id")
   attachmentsJson  Json?     @map("attachments_json") // Array of attachment URLs/IDs
+  // Email tracking fields
+  openedAt         DateTime? @map("opened_at")
+  clickedAt        DateTime? @map("clicked_at")
+  clickedLinks     Json?     @map("clicked_links") // Array of clicked URLs
+  bouncedAt        DateTime? @map("bounced_at")
+  bounceReason     String?   @map("bounce_reason") @db.Text
+  receivedAt       DateTime? @map("received_at") // For inbound emails
   createdAt        DateTime  @default(now()) @map("created_at")
   updatedAt        DateTime  @updatedAt @map("updated_at")
 
   @@map("emails")
+}
+
+// ============================================
+// Email Templates
+// ============================================
+
+model EmailTemplate {
+  id          String   @id @default(cuid())
+  name        String
+  description String?  @db.Text
+  type        String   // "quote", "invoice", "general", "payment_reminder", "quote_followup"
+  subject     String
+  bodyHtml    String   @map("body_html") @db.Text
+  bodyText    String?  @map("body_text") @db.Text
+  variables   Json?    // Available template variables
+  isDefault   Boolean  @default(false) @map("is_default")
+  isActive    Boolean  @default(true) @map("is_active")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  @@unique([type, name])
+  @@index([type])
+  @@index([isActive])
+  @@map("email_templates")
 }
 
 // ============================================
@@ -409,11 +440,12 @@ model User {
   email        String    @unique
   name         String
   phone        String?
-  role         String    @default("staff") // "admin" or "staff"
-  passwordHash String?   @map("password_hash") // For future password auth
-  apiKeyId     String?   @unique @map("api_key_id") // Link to API key
-  isActive     Boolean   @default(true) @map("is_active")
-  lastLoginAt  DateTime? @map("last_login_at")
+  role                  String    @default("staff") // "admin" or "staff"
+  passwordHash          String?   @map("password_hash") // For future password auth
+  apiKeyId              String?   @unique @map("api_key_id") // Link to API key
+  isActive              Boolean   @default(true) @map("is_active")
+  lastLoginAt           DateTime? @map("last_login_at")
+  notificationPreferences Json?   @map("notification_preferences") // User notification preferences
 
   // Employee-specific fields
   employeeId            String?   @unique @map("employee_id") // Employee ID/number
@@ -441,8 +473,33 @@ model User {
   licenses       EmployeeLicense[]
   timeCards      TimeCard[]
   jobAssignments JobAssignment[]
+  notifications  Notification[]
 
   @@map("users")
+}
+
+// ============================================
+// Notifications
+// ============================================
+
+model Notification {
+  id        String    @id @default(cuid())
+  userId    String    @map("user_id")
+  type      String    // "job", "quote", "invoice", "payment", "compliance", "system", "message"
+  title     String
+  message   String    @db.Text
+  data      Json?     // Additional notification data
+  read      Boolean   @default(false)
+  readAt    DateTime? @map("read_at")
+  createdAt DateTime  @default(now()) @map("created_at")
+  updatedAt DateTime  @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([read])
+  @@index([createdAt])
+  @@map("notifications")
 }
 
 // ============================================

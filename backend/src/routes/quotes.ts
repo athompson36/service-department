@@ -11,6 +11,7 @@ import { asyncHandler, NotFoundError, ValidationError } from "../utils/errors";
 import { parsePaginationParams, createPaginatedResponse } from "../utils/pagination";
 import { parseSearchParams, buildSearchWhere, buildSortOrder } from "../utils/search";
 import { exportToCSV, exportToJSON, exportToExcel } from "../utils/export";
+import { handleQuoteApproved } from "../services/workflowService";
 
 export const quotesRouter = Router();
 const routeLogger = logger.withContext('QuotesRoute');

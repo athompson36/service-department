@@ -1,6 +1,6 @@
 /**
  * Master AI Chat Component
- * Translucent, draggable floating chat button with popup window
+ * Enhanced with conversation history, context persistence, and improved UI/UX
  */
 
 import React, { useState, useRef, useEffect } from 'react';
@@ -18,15 +18,20 @@ import {
   KeyboardAvoidingView,
   Platform,
   ActivityIndicator,
+  FlatList,
+  Alert,
 } from 'react-native';
+import { Audio } from 'expo-av';
 import apiClient from '../config/api';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { masterAIService, Conversation, ConversationDetail } from '../services/masterAIService';
+import { transcriptionService } from '../services/transcriptionService';
 
 const getScreenDimensions = () => {
   const { width, height } = Dimensions.get('window');
   return {
-    width: width || 375, // Default to iPhone width if undefined
-    height: height || 667, // Default to iPhone height if undefined
+    width: width || 375,
+    height: height || 667,
   };
 };
 
@@ -41,16 +46,21 @@ interface Message {
 
 export default function MasterAIChat() {
   const [visible, setVisible] = useState(false);
-  const [messages, setMessages] = useState<Message[]>([
-    {
-      id: '1',
-      role: 'assistant',
-      content: 'Hello! I\'m your Master AI Assistant. I can help you with tasks, answer questions, and coordinate with specialized agents. How can I help you today?',
-      timestamp: new Date(),
-    },
-  ]);
+  const [showConversations, setShowConversations] = useState(false);
+  const [conversations, setConversations] = useState<Conversation[]>([]);
+  const [currentConversation, setCurrentConversation] = useState<ConversationDetail | null>(null);
+  const [conversationId, setConversationId] = useState<string | null>(null);
+  const [sessionId, setSessionId] = useState<string | null>(null);
+  const [messages, setMessages] = useState<Message[]>([]);
   const [inputText, setInputText] = useState('');
   const [sending, setSending] = useState(false);
+  const [loadingConversations, setLoadingConversations] = useState(false);
+  const [isRecording, setIsRecording] = useState(false);
+  const [isTranscribing, setIsTranscribing] = useState(false);
+  const [recording, setRecording] = useState<Audio.Recording | null>(null);
+  const [recordingDuration, setRecordingDuration] = useState(0);
+  const [hasPermission, setHasPermission] = useState<boolean | null>(null);
+  const durationInterval = useRef<NodeJS.Timeout | null>(null);
   const [buttonPosition, setButtonPosition] = useState({ 
     x: Math.max(0, SCREEN_WIDTH - 80), 
     y: Math.max(0, SCREEN_HEIGHT - 200) 
@@ -68,6 +78,224 @@ export default function MasterAIChat() {
     y: Math.max(0, 100) 
   })).current;
   const scrollViewRef = useRef<ScrollView>(null);
+
+  // Generate or retrieve session ID
+  useEffect(() => {
+    const initSession = async () => {
+      let session = await AsyncStorage.getItem('master_ai_session_id');
+      if (!session) {
+        session = `session_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
+        await AsyncStorage.setItem('master_ai_session_id', session);
+      }
+      setSessionId(session);
+    };
+    initSession();
+  }, []);
+
+  // Load conversations when modal opens
+  useEffect(() => {
+    if (visible && sessionId) {
+      loadConversations();
+    }
+  }, [visible, sessionId]);
+
+  // Load current conversation messages when conversationId changes
+  useEffect(() => {
+    if (conversationId) {
+      loadConversation(conversationId);
+    } else {
+      // Reset to welcome message
+      setMessages([{
+        id: '1',
+        role: 'assistant',
+        content: 'Hello! I\'m your Master AI Assistant. I can help you with tasks, answer questions, and coordinate with specialized agents. How can I help you today?',
+        timestamp: new Date(),
+      }]);
+    }
+  }, [conversationId]);
+
+  // Request audio permissions on mount
+  useEffect(() => {
+    requestAudioPermissions();
+    return () => {
+      if (durationInterval.current) {
+        clearInterval(durationInterval.current);
+      }
+      stopVoiceRecording();
+    };
+  }, []);
+
+  const requestAudioPermissions = async () => {
+    try {
+      const { status } = await Audio.requestPermissionsAsync();
+      setHasPermission(status === 'granted');
+    } catch (error) {
+      console.error('Error requesting audio permissions:', error);
+      setHasPermission(false);
+    }
+  };
+
+  const startVoiceRecording = async () => {
+    if (!hasPermission) {
+      await requestAudioPermissions();
+      if (!hasPermission) {
+        Alert.alert('Permission Required', 'Please grant microphone permission to use voice input.');
+        return;
+      }
+    }
+
+    try {
+      await Audio.setAudioModeAsync({
+        allowsRecordingIOS: true,
+        playsInSilentModeIOS: true,
+      });
+
+      const { recording: newRecording } = await Audio.Recording.createAsync(
+        Audio.RecordingOptionsPresets.HIGH_QUALITY
+      );
+
+      setRecording(newRecording);
+      setIsRecording(true);
+      setRecordingDuration(0);
+
+      // Start duration timer
+      durationInterval.current = setInterval(() => {
+        setRecordingDuration(prev => prev + 1);
+      }, 1000);
+    } catch (error: any) {
+      console.error('Failed to start recording:', error);
+      Alert.alert('Error', 'Failed to start recording. Please try again.');
+    }
+  };
+
+  const stopVoiceRecording = async () => {
+    if (!recording) return;
+
+    try {
+      setIsRecording(false);
+      if (durationInterval.current) {
+        clearInterval(durationInterval.current);
+        durationInterval.current = null;
+      }
+
+      await recording.stopAndUnloadAsync();
+      const uri = recording.getURI();
+      
+      if (uri) {
+        setIsTranscribing(true);
+        try {
+          const result = await transcriptionService.transcribeAudio(uri, {
+            language: 'en-US',
+          });
+
+          if (result.text && result.text.trim().length > 0) {
+            setInputText(result.text.trim());
+            // Optionally auto-send after transcription
+            // sendMessage();
+          } else {
+            Alert.alert('Transcription Error', 'No text was transcribed. Please try again.');
+          }
+        } catch (error: any) {
+          console.error('Transcription error:', error);
+          Alert.alert('Transcription Error', error.message || 'Failed to transcribe audio. Please try again.');
+        } finally {
+          setIsTranscribing(false);
+        }
+      }
+
+      setRecording(null);
+      setRecordingDuration(0);
+    } catch (error: any) {
+      console.error('Failed to stop recording:', error);
+      Alert.alert('Error', 'Failed to stop recording.');
+    }
+  };
+
+  const loadConversations = async () => {
+    setLoadingConversations(true);
+    try {
+      const convos = await masterAIService.getConversations({ sessionId: sessionId || undefined });
+      setConversations(convos);
+    } catch (error) {
+      console.error('Error loading conversations:', error);
+    } finally {
+      setLoadingConversations(false);
+    }
+  };
+
+  const loadConversation = async (id: string) => {
+    try {
+      const conversation = await masterAIService.getConversation(id);
+      setCurrentConversation(conversation);
+      setMessages(conversation.messages.map(msg => ({
+        id: msg.id,
+        role: msg.role,
+        content: msg.content,
+        timestamp: new Date(msg.timestamp),
+      })));
+    } catch (error) {
+      console.error('Error loading conversation:', error);
+      Alert.alert('Error', 'Failed to load conversation');
+    }
+  };
+
+  const createNewConversation = async () => {
+    try {
+      const conversation = await masterAIService.createConversation({ sessionId: sessionId || undefined });
+      setConversationId(conversation.id);
+      setCurrentConversation(null);
+      setMessages([{
+        id: '1',
+        role: 'assistant',
+        content: 'Hello! I\'m your Master AI Assistant. How can I help you today?',
+        timestamp: new Date(),
+      }]);
+      setShowConversations(false);
+      await loadConversations();
+    } catch (error) {
+      console.error('Error creating conversation:', error);
+      Alert.alert('Error', 'Failed to create new conversation');
+    }
+  };
+
+  const selectConversation = async (conversation: Conversation) => {
+    setConversationId(conversation.id);
+    setShowConversations(false);
+    await loadConversation(conversation.id);
+  };
+
+  const deleteConversation = async (id: string) => {
+    Alert.alert(
+      'Delete Conversation',
+      'Are you sure you want to delete this conversation?',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Delete',
+          style: 'destructive',
+          onPress: async () => {
+            try {
+              await masterAIService.deleteConversation(id);
+              if (conversationId === id) {
+                setConversationId(null);
+                setCurrentConversation(null);
+                setMessages([{
+                  id: '1',
+                  role: 'assistant',
+                  content: 'Hello! I\'m your Master AI Assistant. How can I help you today?',
+                  timestamp: new Date(),
+                }]);
+              }
+              await loadConversations();
+            } catch (error) {
+              console.error('Error deleting conversation:', error);
+              Alert.alert('Error', 'Failed to delete conversation');
+            }
+          },
+        },
+      ]
+    );
+  };
 
   const saveButtonPosition = async () => {
     try {
@@ -106,12 +334,10 @@ export default function MasterAIChat() {
     }
   };
 
-  // Load saved positions
   useEffect(() => {
     loadPositions();
   }, []);
 
-  // Save positions when they change
   useEffect(() => {
     if (visible) {
       saveChatPosition();
@@ -120,7 +346,6 @@ export default function MasterAIChat() {
     }
   }, [visible, chatPosition, buttonPosition]);
 
-  // Pan responder for button
   const buttonPanResponder = useRef(
     PanResponder.create({
       onStartShouldSetPanResponder: () => true,
@@ -141,11 +366,9 @@ export default function MasterAIChat() {
     })
   ).current;
 
-  // Pan responder for chat window
   const chatPanResponder = useRef(
     PanResponder.create({
       onStartShouldSetPanResponder: (evt, gestureState) => {
-        // Only allow dragging from the header area
         return gestureState.y0 < 50;
       },
       onMoveShouldSetPanResponder: (evt, gestureState) => {
@@ -187,6 +410,15 @@ export default function MasterAIChat() {
         throw new Error('No API key found');
       }
 
+      // Create conversation if needed
+      let currentConvId = conversationId;
+      if (!currentConvId) {
+        const newConv = await masterAIService.createConversation({ sessionId: sessionId || undefined });
+        currentConvId = newConv.id;
+        setConversationId(currentConvId);
+        await loadConversations();
+      }
+
       // Create streaming assistant message
       const assistantMessageId = (Date.now() + 1).toString();
       const assistantMessage: Message = {
@@ -197,23 +429,22 @@ export default function MasterAIChat() {
       };
       setMessages(prev => [...prev, assistantMessage]);
 
-      // Use streaming endpoint
       const baseURL = await (async () => {
         const { getApiBaseUrl } = await import('../services/connectionService');
         return await getApiBaseUrl();
       })();
 
       const url = `${baseURL}/api/master-ai/chat/stream`;
-      console.log('[Master AI] Sending request to:', url);
       
       const requestBody = {
         messages: [
           ...messages.map(m => ({ role: m.role, content: m.content })),
           { role: 'user', content: userMessage.content },
         ],
+        conversationId: currentConvId,
+        sessionId: sessionId,
       };
       
-      // Use XMLHttpRequest for streaming in React Native (fetch doesn't support ReadableStream)
       const xhr = new XMLHttpRequest();
       xhr.open('POST', url, true);
       xhr.setRequestHeader('Content-Type', 'application/json');
@@ -224,16 +455,12 @@ export default function MasterAIChat() {
       let commands: any[] = [];
       let buffer = '';
 
-      // Handle streaming response
       await new Promise<void>((resolve, reject) => {
         xhr.onreadystatechange = () => {
           if (xhr.readyState === XMLHttpRequest.LOADING || xhr.readyState === XMLHttpRequest.DONE) {
-            // Get new data since last read
             const newData = xhr.responseText.substring(buffer.length);
             if (newData) {
               buffer += newData;
-              
-              // Parse SSE format (data: {...}\n\n)
               const lines = buffer.split('\n\n');
               buffer = lines.pop() || '';
 
@@ -244,21 +471,17 @@ export default function MasterAIChat() {
                     
                     if (data.type === 'chunk') {
                       fullResponse += data.content;
-                      // Update the assistant message with streaming content
                       setMessages(prev => prev.map(msg => 
                         msg.id === assistantMessageId 
                           ? { ...msg, content: fullResponse }
                           : msg
                       ));
-                      // Auto-scroll to bottom
                       setTimeout(() => {
                         scrollViewRef.current?.scrollToEnd({ animated: true });
                       }, 50);
                     } else if (data.type === 'complete') {
                       fullResponse = data.response || fullResponse;
                       commands = data.commands || [];
-                      
-                      // Final update
                       setMessages(prev => prev.map(msg => 
                         msg.id === assistantMessageId 
                           ? { ...msg, content: fullResponse }
@@ -277,7 +500,6 @@ export default function MasterAIChat() {
 
           if (xhr.readyState === XMLHttpRequest.DONE) {
             if (xhr.status >= 200 && xhr.status < 300) {
-              // Process any remaining buffer
               if (buffer) {
                 const lines = buffer.split('\n\n');
                 for (const line of lines) {
@@ -301,9 +523,7 @@ export default function MasterAIChat() {
               }
               resolve();
             } else {
-              const errorText = xhr.responseText || 'No error details';
-              console.error('[Master AI] Request failed:', xhr.status, errorText);
-              reject(new Error(`HTTP error! status: ${xhr.status} - ${errorText}`));
+              reject(new Error(`HTTP error! status: ${xhr.status}`));
             }
           }
         };
@@ -315,103 +535,14 @@ export default function MasterAIChat() {
         xhr.send(JSON.stringify(requestBody));
       });
 
-      // Execute agent commands if any (with streaming)
-      if (commands && commands.length > 0) {
-        for (const command of commands) {
-          try {
-            const commandMessageId = (Date.now() + Math.random()).toString();
-            const commandMessage: Message = {
-              id: commandMessageId,
-              role: 'assistant',
-              content: `[${command.agentId}]: `,
-              timestamp: new Date(),
-            };
-            setMessages(prev => [...prev, commandMessage]);
-
-            // Stream command execution using XMLHttpRequest
-            const commandXhr = new XMLHttpRequest();
-            commandXhr.open('POST', `${baseURL}/api/master-ai/execute-command/stream`, true);
-            commandXhr.setRequestHeader('Content-Type', 'application/json');
-            commandXhr.setRequestHeader('x-api-key', apiKey);
-            commandXhr.responseType = 'text';
-
-            let commandBuffer = '';
-            let commandResult = '';
-
-            await new Promise<void>((resolve, reject) => {
-              commandXhr.onreadystatechange = () => {
-                if (commandXhr.readyState === XMLHttpRequest.LOADING || commandXhr.readyState === XMLHttpRequest.DONE) {
-                  const newData = commandXhr.responseText.substring(commandBuffer.length);
-                  if (newData) {
-                    commandBuffer += newData;
-                    const commandLines = commandBuffer.split('\n\n');
-                    commandBuffer = commandLines.pop() || '';
-
-                    for (const commandLine of commandLines) {
-                      if (commandLine.startsWith('data: ')) {
-                        try {
-                          const commandData = JSON.parse(commandLine.slice(6));
-                          if (commandData.type === 'chunk') {
-                            commandResult += commandData.content;
-                            setMessages(prev => prev.map(msg => 
-                              msg.id === commandMessageId 
-                                ? { ...msg, content: `[${command.agentId}]: ${commandResult}` }
-                                : msg
-                            ));
-                            setTimeout(() => {
-                              scrollViewRef.current?.scrollToEnd({ animated: true });
-                            }, 50);
-                          } else if (commandData.type === 'complete') {
-                            commandResult = commandData.result || commandResult;
-                            setMessages(prev => prev.map(msg => 
-                              msg.id === commandMessageId 
-                                ? { ...msg, content: `[${command.agentId}]: ${commandResult}` }
-                                : msg
-                            ));
-                          }
-                        } catch (parseError) {
-                          console.error('Error parsing command SSE data:', parseError);
-                        }
-                      }
-                    }
-                  }
-                }
-
-                if (commandXhr.readyState === XMLHttpRequest.DONE) {
-                  if (commandXhr.status >= 200 && commandXhr.status < 300) {
-                    resolve();
-                  } else {
-                    reject(new Error(`Command failed: ${commandXhr.status}`));
-                  }
-                }
-              };
-
-              commandXhr.onerror = () => {
-                reject(new Error('Command network error'));
-              };
-
-              commandXhr.send(JSON.stringify({
-                agentId: command.agentId,
-                task: command.task,
-                context: command.context,
-              }));
-            });
-          } catch (error) {
-            console.error('Error executing agent command:', error);
-            setMessages(prev => prev.map(msg => 
-              msg.id === commandMessageId 
-                ? { ...msg, content: `[${command.agentId}]: Error - ${(error as any).message || 'Failed to execute'}` }
-                : msg
-            ));
-          }
-        }
-      }
+      // Reload conversations to update last message
+      await loadConversations();
     } catch (error: any) {
       console.error('Error sending message:', error);
       const errorMessage: Message = {
         id: (Date.now() + 1).toString(),
         role: 'assistant',
-        content: `Sorry, I encountered an error: ${error.response?.data?.error?.message || error.message || 'Unknown error'}`,
+        content: `Sorry, I encountered an error: ${error.message || 'Unknown error'}`,
         timestamp: new Date(),
       };
       setMessages(prev => [...prev, errorMessage]);
@@ -425,7 +556,6 @@ export default function MasterAIChat() {
 
   return (
     <>
-      {/* Floating Chat Button */}
       <Animated.View
         style={[
           styles.floatingButton,
@@ -444,7 +574,6 @@ export default function MasterAIChat() {
         </TouchableOpacity>
       </Animated.View>
 
-      {/* Chat Modal */}
       <Modal
         visible={visible}
         transparent
@@ -469,65 +598,159 @@ export default function MasterAIChat() {
             ]}
             {...chatPanResponder.panHandlers}
           >
-            {/* Chat Header */}
             <View style={styles.chatHeader}>
               <View style={styles.headerContent}>
                 <Text style={styles.headerIcon}>🤖</Text>
                 <Text style={styles.headerTitle}>Master AI</Text>
               </View>
-              <TouchableOpacity
-                onPress={() => setVisible(false)}
-                style={styles.closeButton}
-              >
-                <Text style={styles.closeButtonText}>✕</Text>
-              </TouchableOpacity>
-            </View>
-
-            {/* Messages */}
-            <ScrollView
-              ref={scrollViewRef}
-              style={styles.messagesContainer}
-              contentContainerStyle={styles.messagesContent}
-            >
-              {messages.map((message) => (
-                <View
-                  key={message.id}
-                  style={[
-                    styles.message,
-                    message.role === 'user' ? styles.userMessage : styles.assistantMessage,
-                  ]}
+              <View style={styles.headerActions}>
+                <TouchableOpacity
+                  onPress={() => setShowConversations(!showConversations)}
+                  style={styles.headerButton}
                 >
-                  <Text style={styles.messageText}>{message.content}</Text>
-                </View>
-              ))}
-              {sending && (
-                <View style={[styles.message, styles.assistantMessage]}>
-                  <ActivityIndicator size="small" color="#007AFF" />
-                </View>
-              )}
-            </ScrollView>
-
-            {/* Input */}
-            <View style={styles.inputContainer}>
-              <TextInput
-                style={styles.input}
-                value={inputText}
-                onChangeText={setInputText}
-                placeholder="Ask me anything..."
-                placeholderTextColor="#888"
-                multiline
-                onSubmitEditing={sendMessage}
-                returnKeyType="send"
-                editable={!sending}
-              />
-              <TouchableOpacity
-                style={[styles.sendButton, (!inputText.trim() || sending) && styles.sendButtonDisabled]}
-                onPress={sendMessage}
-                disabled={!inputText.trim() || sending}
-              >
-                <Text style={styles.sendButtonText}>Send</Text>
-              </TouchableOpacity>
+                  <Text style={styles.headerButtonText}>📋</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  onPress={() => setVisible(false)}
+                  style={styles.closeButton}
+                >
+                  <Text style={styles.closeButtonText}>✕</Text>
+                </TouchableOpacity>
+              </View>
             </View>
+
+            {showConversations ? (
+              <View style={styles.conversationsContainer}>
+                <View style={styles.conversationsHeader}>
+                  <Text style={styles.conversationsTitle}>Conversations</Text>
+                  <TouchableOpacity
+                    onPress={createNewConversation}
+                    style={styles.newConversationButton}
+                  >
+                    <Text style={styles.newConversationButtonText}>+ New</Text>
+                  </TouchableOpacity>
+                </View>
+                {loadingConversations ? (
+                  <View style={styles.loadingContainer}>
+                    <ActivityIndicator size="small" color="#007AFF" />
+                  </View>
+                ) : (
+                  <FlatList
+                    data={conversations}
+                    keyExtractor={(item) => item.id}
+                    renderItem={({ item }) => (
+                      <TouchableOpacity
+                        style={[
+                          styles.conversationItem,
+                          conversationId === item.id && styles.conversationItemActive,
+                        ]}
+                        onPress={() => selectConversation(item)}
+                        onLongPress={() => deleteConversation(item.id)}
+                      >
+                        <View style={styles.conversationItemContent}>
+                          <Text style={styles.conversationItemTitle} numberOfLines={1}>
+                            {item.title || 'Untitled Conversation'}
+                          </Text>
+                          {item.summary && (
+                            <Text style={styles.conversationItemSummary} numberOfLines={2}>
+                              {item.summary}
+                            </Text>
+                          )}
+                          <Text style={styles.conversationItemMeta}>
+                            {item.messageCount} messages • {new Date(item.updatedAt).toLocaleDateString()}
+                          </Text>
+                        </View>
+                      </TouchableOpacity>
+                    )}
+                    ListEmptyComponent={
+                      <View style={styles.emptyContainer}>
+                        <Text style={styles.emptyText}>No conversations yet</Text>
+                        <TouchableOpacity
+                          onPress={createNewConversation}
+                          style={styles.emptyButton}
+                        >
+                          <Text style={styles.emptyButtonText}>Start New Conversation</Text>
+                        </TouchableOpacity>
+                      </View>
+                    }
+                  />
+                )}
+              </View>
+            ) : (
+              <>
+                <ScrollView
+                  ref={scrollViewRef}
+                  style={styles.messagesContainer}
+                  contentContainerStyle={styles.messagesContent}
+                >
+                  {messages.map((message) => (
+                    <View
+                      key={message.id}
+                      style={[
+                        styles.message,
+                        message.role === 'user' ? styles.userMessage : styles.assistantMessage,
+                      ]}
+                    >
+                      <Text style={styles.messageText}>{message.content}</Text>
+                    </View>
+                  ))}
+                  {sending && (
+                    <View style={[styles.message, styles.assistantMessage]}>
+                      <ActivityIndicator size="small" color="#007AFF" />
+                    </View>
+                  )}
+                </ScrollView>
+
+                <View style={styles.inputContainer}>
+                  {isRecording && (
+                    <View style={styles.recordingIndicator}>
+                      <View style={styles.recordingDot} />
+                      <Text style={styles.recordingText}>
+                        {Math.floor(recordingDuration / 60)}:{(recordingDuration % 60).toString().padStart(2, '0')}
+                      </Text>
+                    </View>
+                  )}
+                  <View style={styles.inputRow}>
+                    <TextInput
+                      style={styles.input}
+                      value={inputText}
+                      onChangeText={setInputText}
+                      placeholder={isTranscribing ? "Transcribing..." : "Ask me anything..."}
+                      placeholderTextColor="#888"
+                      multiline
+                      onSubmitEditing={sendMessage}
+                      returnKeyType="send"
+                      editable={!sending && !isTranscribing}
+                    />
+                    {!isRecording ? (
+                      <>
+                        <TouchableOpacity
+                          style={styles.voiceButton}
+                          onPress={startVoiceRecording}
+                          disabled={sending || isTranscribing}
+                        >
+                          <Text style={styles.voiceButtonText}>🎤</Text>
+                        </TouchableOpacity>
+                        <TouchableOpacity
+                          style={[styles.sendButton, (!inputText.trim() || sending || isTranscribing) && styles.sendButtonDisabled]}
+                          onPress={sendMessage}
+                          disabled={!inputText.trim() || sending || isTranscribing}
+                        >
+                          <Text style={styles.sendButtonText}>Send</Text>
+                        </TouchableOpacity>
+                      </>
+                    ) : (
+                      <TouchableOpacity
+                        style={styles.stopRecordingButton}
+                        onPress={stopVoiceRecording}
+                      >
+                        <Text style={styles.stopRecordingButtonText}>⏹</Text>
+                      </TouchableOpacity>
+                    )}
+                  </View>
+                </View>
+              </>
+            )}
           </Animated.View>
         </KeyboardAvoidingView>
       </Modal>
@@ -592,6 +815,7 @@ const styles = StyleSheet.create({
   headerContent: {
     flexDirection: 'row',
     alignItems: 'center',
+    flex: 1,
   },
   headerIcon: {
     fontSize: 20,
@@ -601,6 +825,22 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: '600',
     color: '#fff',
+  },
+  headerActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  headerButton: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    backgroundColor: 'rgba(255, 255, 255, 0.1)',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  headerButtonText: {
+    fontSize: 14,
   },
   closeButton: {
     width: 28,
@@ -613,6 +853,87 @@ const styles = StyleSheet.create({
   closeButtonText: {
     color: '#fff',
     fontSize: 16,
+    fontWeight: '600',
+  },
+  conversationsContainer: {
+    flex: 1,
+  },
+  conversationsHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    padding: 16,
+    borderBottomWidth: 1,
+    borderBottomColor: 'rgba(255, 255, 255, 0.1)',
+  },
+  conversationsTitle: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#fff',
+  },
+  newConversationButton: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    backgroundColor: '#007AFF',
+    borderRadius: 12,
+  },
+  newConversationButtonText: {
+    color: '#fff',
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  loadingContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 20,
+  },
+  conversationItem: {
+    padding: 16,
+    borderBottomWidth: 1,
+    borderBottomColor: 'rgba(255, 255, 255, 0.05)',
+  },
+  conversationItemActive: {
+    backgroundColor: 'rgba(0, 122, 255, 0.2)',
+  },
+  conversationItemContent: {
+    flex: 1,
+  },
+  conversationItemTitle: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#fff',
+    marginBottom: 4,
+  },
+  conversationItemSummary: {
+    fontSize: 12,
+    color: '#888',
+    marginBottom: 4,
+  },
+  conversationItemMeta: {
+    fontSize: 10,
+    color: '#666',
+  },
+  emptyContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 40,
+  },
+  emptyText: {
+    fontSize: 14,
+    color: '#888',
+    marginBottom: 16,
+  },
+  emptyButton: {
+    paddingHorizontal: 20,
+    paddingVertical: 10,
+    backgroundColor: '#007AFF',
+    borderRadius: 12,
+  },
+  emptyButtonText: {
+    color: '#fff',
+    fontSize: 14,
     fontWeight: '600',
   },
   messagesContainer: {
@@ -641,11 +962,31 @@ const styles = StyleSheet.create({
     lineHeight: 20,
   },
   inputContainer: {
-    flexDirection: 'row',
     padding: 12,
     borderTopWidth: 1,
     borderTopColor: 'rgba(255, 255, 255, 0.1)',
     backgroundColor: 'rgba(0, 0, 0, 0.3)',
+  },
+  recordingIndicator: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    backgroundColor: 'rgba(255, 59, 48, 0.2)',
+    borderRadius: 12,
+  },
+  recordingDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    backgroundColor: '#FF3B30',
+    marginRight: 8,
+  },
+  recordingText: {
+    color: '#FF3B30',
+    fontSize: 12,
+    fontWeight: '600',
   },
   input: {
     flex: 1,
@@ -656,6 +997,23 @@ const styles = StyleSheet.create({
     color: '#fff',
     fontSize: 14,
     maxHeight: 100,
+    minHeight: 40,
+  },
+  inputRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  voiceButton: {
+    marginLeft: 8,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: 'rgba(255, 255, 255, 0.1)',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  voiceButtonText: {
+    fontSize: 20,
   },
   sendButton: {
     marginLeft: 8,
@@ -673,5 +1031,16 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: '600',
   },
+  stopRecordingButton: {
+    marginLeft: 8,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: '#FF3B30',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  stopRecordingButtonText: {
+    fontSize: 18,
+  },
 });
-

@@ -3,8 +3,13 @@ import prisma from "../lib/prisma";
 import { generateJobNumber } from "../services/jobService";
 import { generateIntakeToken, generateIntakeLink, generateIntakeSMS } from "../services/intakeService";
 import { sendSMS, isSMSServiceConfigured } from "../services/smsService";
+import { validateIntakeForm, processIntakeForm, autoFillIntakeForm } from "../services/intakeFormService";
+import { asyncHandler, ValidationError } from "../utils/errors";
+import { validateId } from "../utils/validation";
+import { logger } from "../utils/logger";
 
 export const intakeRouter = Router();
+const routeLogger = logger.withContext('IntakeRoute');
 
 /**
  * POST /api/intake/job
@@ -370,4 +375,54 @@ intakeRouter.post("/send-sms", async (req: Request, res: Response) => {
     });
   }
 });
+
+/**
+ * POST /api/intake/validate
+ * Validate intake form data
+ */
+intakeRouter.post("/validate", asyncHandler(async (req: Request, res: Response) => {
+  const formData = req.body;
+  
+  routeLogger.debug('Validating intake form');
+
+  const validation = await validateIntakeForm(formData);
+
+  res.json({ data: validation });
+}));
+
+/**
+ * POST /api/intake/process
+ * Process intake form with enhanced features
+ */
+intakeRouter.post("/process", asyncHandler(async (req: Request, res: Response) => {
+  const formData = req.body;
+  const { createJob, skipDuplicateCheck } = req.body.options || {};
+  
+  routeLogger.debug('Processing intake form with enhanced service');
+
+  const result = await processIntakeForm(formData, {
+    createJob,
+    skipDuplicateCheck,
+  });
+
+  res.status(result.isNewCustomer ? 201 : 200).json({ data: result });
+}));
+
+/**
+ * GET /api/intake/auto-fill/:customerId
+ * Auto-fill intake form from existing customer
+ */
+intakeRouter.get("/auto-fill/:customerId", asyncHandler(async (req: Request, res: Response) => {
+  const { customerId } = req.params;
+  
+  routeLogger.debug(`Auto-filling intake form for customer: ${customerId}`);
+
+  if (!validateId(customerId)) {
+    throw new ValidationError('Invalid customer ID format');
+  }
+
+  const autoFillData = await autoFillIntakeForm(customerId);
+
+  res.json({ data: autoFillData });
+}));
 

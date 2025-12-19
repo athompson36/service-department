@@ -6,6 +6,7 @@
 import { Router, Request, Response } from 'express';
 import { authenticateApiKey, AuthenticatedRequest } from '../middleware/auth';
 import { masterAIService, MasterAIMessage, AgentCommand } from '../services/masterAIService';
+import { conversationHistoryService } from '../services/conversationHistoryService';
 import { executeAgentTaskStream, getAllAgentStatuses } from '../services/aiAgentService';
 import { getAgentConfig } from '../config/aiAgents';
 import { databaseQueryService } from '../services/databaseQueryService';
@@ -38,9 +39,9 @@ masterAIRouter.get('/health', (req: Request, res: Response) => {
  * Send a chat message to the master AI (non-streaming)
  */
 masterAIRouter.post('/chat', authenticateApiKey, asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
-  const { messages, availableAgents } = req.body;
+  const { messages, availableAgents, conversationId, sessionId } = req.body;
   
-  routeLogger.debug('Processing master AI chat', { messageCount: messages?.length });
+  routeLogger.debug('Processing master AI chat', { messageCount: messages?.length, conversationId, sessionId });
 
   if (!messages || !Array.isArray(messages) || messages.length === 0) {
     throw new ValidationError('Messages array is required and must not be empty');
@@ -71,12 +72,16 @@ masterAIRouter.post('/chat', authenticateApiKey, asyncHandler(async (req: Authen
       .map(id => sanitizeString(id, 100));
   }
 
+  const userId = (req as any).user?.id || (req as any).apiKey?.userId;
   const result = await masterAIService.processChatMessage(
     messages as MasterAIMessage[],
-    sanitizedAgents
+    sanitizedAgents,
+    conversationId,
+    userId,
+    sessionId
   );
 
-  routeLogger.info('Master AI chat processed successfully');
+  routeLogger.info('Master AI chat processed successfully', { conversationId: result.conversationId });
   res.json({
     success: true,
     data: result,
@@ -397,6 +402,137 @@ masterAIRouter.post('/query', authenticateApiKey, asyncHandler(async (req: Authe
     data: result.data,
     count: result.count,
     error: result.error,
+  });
+}));
+
+/**
+ * Conversation Management Routes
+ */
+
+/**
+ * POST /api/master-ai/conversations
+ * Create a new conversation
+ */
+masterAIRouter.post('/conversations', authenticateApiKey, asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
+  const { title, sessionId } = req.body;
+  const userId = (req as any).user?.id || (req as any).apiKey?.userId;
+
+  const conversation = await conversationHistoryService.createConversation(userId, sessionId, title);
+
+  routeLogger.info('Created conversation', { conversationId: conversation.id, userId });
+  res.json({
+    success: true,
+    data: conversation,
+  });
+}));
+
+/**
+ * GET /api/master-ai/conversations
+ * Get conversations for user or session
+ */
+masterAIRouter.get('/conversations', authenticateApiKey, asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
+  const { sessionId, limit } = req.query;
+  const userId = (req as any).user?.id || (req as any).apiKey?.userId;
+
+  const conversations = await conversationHistoryService.getConversations(
+    userId,
+    sessionId as string,
+    limit ? parseInt(limit as string) : 20
+  );
+
+  routeLogger.debug('Retrieved conversations', { count: conversations.length, userId, sessionId });
+  res.json({
+    success: true,
+    data: conversations,
+  });
+}));
+
+/**
+ * GET /api/master-ai/conversations/:conversationId
+ * Get a specific conversation
+ */
+masterAIRouter.get('/conversations/:conversationId', authenticateApiKey, asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
+  const { conversationId } = req.params;
+
+  if (!validateId(conversationId)) {
+    throw new ValidationError('Invalid conversationId format');
+  }
+
+  const conversation = await conversationHistoryService.getConversation(conversationId);
+
+  if (!conversation) {
+    throw new ValidationError('Conversation not found');
+  }
+
+  routeLogger.debug('Retrieved conversation', { conversationId });
+  res.json({
+    success: true,
+    data: conversation,
+  });
+}));
+
+/**
+ * PATCH /api/master-ai/conversations/:conversationId
+ * Update conversation title
+ */
+masterAIRouter.patch('/conversations/:conversationId', authenticateApiKey, asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
+  const { conversationId } = req.params;
+  const { title } = req.body;
+
+  if (!validateId(conversationId)) {
+    throw new ValidationError('Invalid conversationId format');
+  }
+
+  if (!title || typeof title !== 'string') {
+    throw new ValidationError('Title is required and must be a string');
+  }
+
+  await conversationHistoryService.updateConversationTitle(conversationId, sanitizeString(title, 200));
+
+  routeLogger.info('Updated conversation title', { conversationId, title });
+  res.json({
+    success: true,
+    message: 'Conversation title updated',
+  });
+}));
+
+/**
+ * DELETE /api/master-ai/conversations/:conversationId
+ * Delete a conversation
+ */
+masterAIRouter.delete('/conversations/:conversationId', authenticateApiKey, asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
+  const { conversationId } = req.params;
+
+  if (!validateId(conversationId)) {
+    throw new ValidationError('Invalid conversationId format');
+  }
+
+  await conversationHistoryService.deleteConversation(conversationId);
+
+  routeLogger.info('Deleted conversation', { conversationId });
+  res.json({
+    success: true,
+    message: 'Conversation deleted',
+  });
+}));
+
+/**
+ * GET /api/master-ai/conversations/:conversationId/summary
+ * Get conversation summary
+ */
+masterAIRouter.get('/conversations/:conversationId/summary', authenticateApiKey, asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
+  const { conversationId } = req.params;
+
+  if (!validateId(conversationId)) {
+    throw new ValidationError('Invalid conversationId format');
+  }
+
+  const summary = await conversationHistoryService.getConversationSummary(conversationId);
+
+  routeLogger.debug('Retrieved conversation summary', { conversationId });
+  res.json({
+    success: true,
+    data: summary,
   });
 }));
 

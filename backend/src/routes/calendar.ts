@@ -13,9 +13,16 @@ import {
   getAvailableTimeSlots,
   getCalendarStats,
 } from '../services/calendarService';
+import {
+  syncCalendarTwoWay,
+  resolveSyncConflicts,
+  syncWithTimezone,
+} from '../services/calendarSyncService';
 import { sanitizeString } from '../utils/validation';
 import { logger } from '../utils/logger';
 import { asyncHandler, ValidationError } from '../utils/errors';
+import { requireAdmin } from '../middleware/authorization';
+import { AuthenticatedRequest } from '../middleware/auth';
 
 export const calendarRouter = Router();
 const routeLogger = logger.withContext('CalendarRoute');

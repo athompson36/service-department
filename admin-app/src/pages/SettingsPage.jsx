@@ -14,6 +14,7 @@ function SettingsPage({ apiKey }) {
   const [theme, setTheme] = useState(themeService.getTheme());
   const [saved, setSaved] = useState(false);
   const [exporting, setExporting] = useState(false);
+  const [showShortcutsHelp, setShowShortcutsHelp] = useState(false);
 
   useEffect(() => {
     const savedUrl = localStorage.getItem('admin_api_base_url');

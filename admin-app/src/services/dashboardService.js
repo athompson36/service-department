@@ -18,6 +18,10 @@ export const widgetTypes = {
   CHART_BAR: 'chart_bar',
   CHART_PIE: 'chart_pie',
   TABLE: 'table',
+  LIST: 'list',
+  PROGRESS: 'progress',
+  GAUGE: 'gauge',
+  SPARKLINE: 'sparkline',
   CUSTOM: 'custom',
   BACKEND_SERVICE: 'backend_service',
 };

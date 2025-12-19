@@ -7,9 +7,16 @@
 import OpenAI from 'openai';
 import { AgentId, getAgentConfig, loadAgentContext, AI_AGENTS } from '../config/aiAgents';
 import { env } from '../config/env';
+import { aiAgentMonitoring } from './aiAgentMonitoring';
+import { aiAgentCache } from './aiAgentCache';
+import { aiCostTracking } from './aiCostTracking';
+import { getLLMProvider } from './llmProviderFactory';
+import { LLMMessage } from './llmProvider';
+import { logger } from '../utils/logger';
 
-// Store for OpenAI clients (one per API key)
+// Store for OpenAI clients (one per API key) - kept for backward compatibility
 const clients = new Map<string, OpenAI>();
+const routeLogger = logger.withContext('AIAgentService');
 
 /**
  * Get OpenAI client for a specific API key
@@ -68,6 +75,7 @@ export interface AgentTaskOptions {
   customMaxTokens?: number;
   responseFormat?: 'json_object' | 'text';
   apiKey?: string;
+  forceProvider?: 'openai' | 'local';
 }
 
 export async function executeAgentTask(options: AgentTaskOptions): Promise<string> {
@@ -78,22 +86,27 @@ export async function executeAgentTask(options: AgentTaskOptions): Promise<strin
   }
 
   const apiKey = options.apiKey || getAgentApiKey(options.agentId);
-  const client = getOpenAIClient(apiKey || undefined);
   
-  if (!client) {
-    throw new Error(`OpenAI API key not configured for agent ${config.name}`);
+  // Get LLM provider (OpenAI or Local LLM)
+  const provider = getLLMProvider(options.agentId, apiKey, options.forceProvider);
+  
+  if (!provider.isAvailable()) {
+    throw new Error(`LLM provider not available for agent ${config.name}`);
   }
 
   // Load agent context
   const context = loadAgentContext(options.agentId);
   
   // Build messages with context
-  const systemMessage = {
-    role: 'system' as const,
+  const systemMessage: LLMMessage = {
+    role: 'system',
     content: context,
   };
 
-  const messages = [systemMessage, ...options.messages];
+  const messages: LLMMessage[] = [systemMessage, ...options.messages.map(msg => ({
+    role: msg.role,
+    content: msg.content,
+  }))];
 
   // Get model and parameters
   const model = options.customModel || config.defaultModel;
@@ -105,25 +118,118 @@ export async function executeAgentTask(options: AgentTaskOptions): Promise<strin
     throw new Error('whisper-1 is an audio transcription model. Use the voice transcription service directly with audio files, not through the chat completions endpoint.');
   }
 
+  const startTime = Date.now();
+  let responseTime = 0;
+  let tokensUsed = 0;
+  let cost = 0;
+  let success = false;
+  let errorMessage: string | undefined;
+
   try {
-    const response = await client.chat.completions.create({
+    // Check cache first
+    const cachedResponse = aiAgentCache.get(options.agentId, messages, model);
+    if (cachedResponse) {
+      routeLogger.debug('Cache hit for agent', { agentId: options.agentId, model, provider: provider.getProviderType() });
+      responseTime = Date.now() - startTime;
+      await aiAgentMonitoring.recordPerformance({
+        agentId: options.agentId,
+        model,
+        success: true,
+        responseTime,
+        tokensUsed: 0, // Cached, no tokens used
+        cost: 0, // Cached, no cost
+      });
+      return cachedResponse;
+    }
+
+    // Execute request using provider
+    const result = await provider.complete({
       model,
-      messages: messages as any, // Type assertion needed for complex content types (image_url, etc.)
+      messages,
       temperature,
-      max_tokens: maxTokens,
-      response_format: options.responseFormat ? { type: options.responseFormat } : undefined,
-      stream: false, // Non-streaming for regular execution
+      maxTokens,
+      responseFormat: options.responseFormat,
+      stream: false,
     });
 
-    const content = response.choices[0]?.message?.content;
+    responseTime = Date.now() - startTime;
+
+    const content = result.content;
     if (!content) {
       throw new Error('No response from AI agent');
     }
 
+    // Calculate tokens and cost
+    const inputTokens = result.inputTokens || 0;
+    const outputTokens = result.outputTokens || 0;
+    tokensUsed = inputTokens + outputTokens;
+    
+    // Only track cost for OpenAI (local LLM has no cost)
+    if (provider.getProviderType() === 'openai') {
+      cost = aiCostTracking.recordCost(options.agentId, model, inputTokens, outputTokens);
+    } else {
+      cost = 0; // Local LLM has no cost
+    }
+
+    // Cache the response
+    aiAgentCache.set(options.agentId, messages, model, content, tokensUsed, cost);
+
+    success = true;
+
+    routeLogger.debug('Agent task completed', {
+      agentId: options.agentId,
+      model,
+      provider: provider.getProviderType(),
+      responseTime,
+      tokensUsed,
+      cost: cost.toFixed(4),
+    });
+
     return content;
   } catch (error: any) {
-    console.error(`Error executing agent ${options.agentId}:`, error.message);
+    responseTime = Date.now() - startTime;
+    errorMessage = error.message || 'Unknown error';
+    success = false;
+
+    routeLogger.error('Error executing agent', {
+      agentId: options.agentId,
+      model,
+      error: errorMessage,
+      responseTime,
+    });
+
+    // Record failure
+    await aiAgentMonitoring.recordPerformance({
+      agentId: options.agentId,
+      model,
+      success: false,
+      responseTime,
+      errorMessage,
+    });
+
+    // Enhanced error handling
+    if (error.status === 429) {
+      throw new Error(`Rate limit exceeded for agent ${config.name}. Please try again later.`);
+    } else if (error.status === 401) {
+      throw new Error(`Invalid API key for agent ${config.name}`);
+    } else if (error.status === 500) {
+      throw new Error(`OpenAI service error. Please try again later.`);
+    } else if (error.code === 'ECONNREFUSED' || error.code === 'ETIMEDOUT') {
+      throw new Error(`Network error connecting to OpenAI. Please check your connection.`);
+    }
+
     throw error;
+  } finally {
+    // Record performance metrics
+    await aiAgentMonitoring.recordPerformance({
+      agentId: options.agentId,
+      model,
+      success,
+      responseTime,
+      tokensUsed: success ? tokensUsed : undefined,
+      cost: success ? cost : undefined,
+      errorMessage,
+    });
   }
 }
 
@@ -139,22 +245,27 @@ export async function* executeAgentTaskStream(options: AgentTaskOptions): AsyncG
   }
 
   const apiKey = options.apiKey || getAgentApiKey(options.agentId);
-  const client = getOpenAIClient(apiKey || undefined);
   
-  if (!client) {
-    throw new Error(`OpenAI API key not configured for agent ${config.name}`);
+  // Get LLM provider (OpenAI or Local LLM)
+  const provider = getLLMProvider(options.agentId, apiKey, options.forceProvider);
+  
+  if (!provider.isAvailable()) {
+    throw new Error(`LLM provider not available for agent ${config.name}`);
   }
 
   // Load agent context
   const context = loadAgentContext(options.agentId);
   
   // Build messages with context
-  const systemMessage = {
-    role: 'system' as const,
+  const systemMessage: LLMMessage = {
+    role: 'system',
     content: context,
   };
 
-  const messages = [systemMessage, ...options.messages];
+  const messages: LLMMessage[] = [systemMessage, ...options.messages.map(msg => ({
+    role: msg.role,
+    content: msg.content,
+  }))];
 
   // Get model and parameters
   const model = options.customModel || config.defaultModel;
@@ -167,23 +278,25 @@ export async function* executeAgentTaskStream(options: AgentTaskOptions): AsyncG
   }
 
   try {
-    const stream = await client.chat.completions.create({
+    const stream = provider.stream({
       model,
-      messages: messages as any,
+      messages,
       temperature,
-      max_tokens: maxTokens,
-      response_format: options.responseFormat ? { type: options.responseFormat } : undefined,
-      stream: true, // Enable streaming
+      maxTokens,
+      responseFormat: options.responseFormat,
+      stream: true,
     });
 
     for await (const chunk of stream) {
-      const content = chunk.choices[0]?.delta?.content;
-      if (content) {
-        yield content;
+      if (chunk.content) {
+        yield chunk.content;
+      }
+      if (chunk.done) {
+        return;
       }
     }
   } catch (error: any) {
-    console.error(`Error streaming agent ${options.agentId}:`, error.message);
+    routeLogger.error(`Error streaming agent ${options.agentId}`, { error: error.message });
     throw error;
   }
 }

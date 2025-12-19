@@ -49,6 +49,19 @@ export async function matchPaymentToInvoice(
         status: 'paid',
       },
     });
+
+    // Publish webhook event
+    try {
+      await publishWebhookEvent('invoice.paid', {
+        invoiceId: invoice.id,
+        invoiceNumber: invoice.invoiceNumber,
+        jobId: invoice.jobId,
+        total: Number(invoice.total),
+        paidAmount: Number(invoice.total),
+      }, 'payment.invoice_paid');
+    } catch (error) {
+      logger.error('Error publishing invoice.paid webhook', error);
+    }
   }
 
   return {

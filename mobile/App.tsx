@@ -8,6 +8,9 @@ import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { AuthProvider, useAuth } from './src/context/AuthContext';
 import { useComplianceNotifications } from './src/hooks/useComplianceNotifications';
+import { usePushNotifications } from './src/hooks/usePushNotifications';
+import { offlineErrorHandler } from './src/services/offlineErrorHandler';
+import { offlineService } from './src/services/offlineService';
 import LoginScreen from './src/screens/LoginScreen';
 import HomeScreen from './src/screens/HomeScreen';
 import JobsScreen from './src/screens/JobsScreen';
@@ -56,7 +59,10 @@ import ReceiptsScreen from './src/screens/ReceiptsScreen';
 import UploadReceiptScreen from './src/screens/UploadReceiptScreen';
 import ReceiptDetailScreen from './src/screens/ReceiptDetailScreen';
 import MasterAIChat from './src/components/MasterAIChat';
+import { OfflineIndicator } from './src/components/OfflineIndicator';
+import { QueuedErrorsIndicator } from './src/components/QueuedErrorsIndicator';
 import { ActivityIndicator, View, StyleSheet } from 'react-native';
+import React from 'react';
 
 const Stack = createNativeStackNavigator();
 const Tab = createBottomTabNavigator();
@@ -66,6 +72,20 @@ const Tab = createBottomTabNavigator();
 function MainTabsWithNotifications() {
   // Set up compliance reminder notifications (must be inside NavigationContainer)
   useComplianceNotifications();
+  
+  // Set up push notifications
+  usePushNotifications();
+  
+  // Initialize offline services
+  React.useEffect(() => {
+    offlineService.init();
+    offlineErrorHandler.init();
+    
+    return () => {
+      offlineService.cleanup();
+      offlineErrorHandler.cleanup();
+    };
+  }, []);
   
   return <MainTabs />;
 }
@@ -106,6 +126,8 @@ function AppNavigator() {
   return (
     <NavigationContainer>
       {Boolean(isAuthenticated) && <MasterAIChat />}
+      <OfflineIndicator />
+      <QueuedErrorsIndicator />
       <Stack.Navigator screenOptions={{ headerShown: Boolean(true) }}>
         {Boolean(isAuthenticated) ? (
           <>

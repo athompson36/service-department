@@ -16,6 +16,12 @@ import {
 } from "../services/chartOfAccountsService";
 import { getChartOfAccounts } from "../services/quickbooksService";
 import {
+  syncPaymentsFromQuickBooks,
+  syncCustomersToQuickBooks,
+  getChartOfAccountsMapping,
+  updateChartOfAccountsMapping,
+} from "../services/quickbooksSyncService";
+import {
   generateReconciliationReport,
   getInvoicesNeedingReconciliation,
   getSupplierInvoicesNeedingReconciliation,

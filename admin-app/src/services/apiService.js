@@ -1105,6 +1105,161 @@ export const apiService = {
   getApiBaseUrl() {
     return configService.getApiBaseUrl();
   },
+
+  // Reporting endpoints
+  async getRevenueReport(filters = {}) {
+    const params = new URLSearchParams();
+    if (filters.startDate) params.append('startDate', filters.startDate);
+    if (filters.endDate) params.append('endDate', filters.endDate);
+    if (filters.customerId) params.append('customerId', filters.customerId);
+
+    const response = await apiClient.get(`/reports/revenue?${params.toString()}`);
+    return response.data.data;
+  },
+
+  async getExpenseReport(filters = {}) {
+    const params = new URLSearchParams();
+    if (filters.startDate) params.append('startDate', filters.startDate);
+    if (filters.endDate) params.append('endDate', filters.endDate);
+    if (filters.category) params.append('category', filters.category);
+
+    const response = await apiClient.get(`/reports/expenses?${params.toString()}`);
+    return response.data.data;
+  },
+
+  async getProfitLossReport(filters = {}) {
+    const params = new URLSearchParams();
+    if (filters.startDate) params.append('startDate', filters.startDate);
+    if (filters.endDate) params.append('endDate', filters.endDate);
+
+    const response = await apiClient.get(`/reports/profit-loss?${params.toString()}`);
+    return response.data.data;
+  },
+
+  async getJobCompletionReport(filters = {}) {
+    const params = new URLSearchParams();
+    if (filters.startDate) params.append('startDate', filters.startDate);
+    if (filters.endDate) params.append('endDate', filters.endDate);
+    if (filters.employeeId) params.append('employeeId', filters.employeeId);
+
+    const response = await apiClient.get(`/reports/jobs?${params.toString()}`);
+    return response.data.data;
+  },
+
+  async getEmployeePerformanceReport(employeeId, filters = {}) {
+    const params = new URLSearchParams();
+    if (filters.startDate) params.append('startDate', filters.startDate);
+    if (filters.endDate) params.append('endDate', filters.endDate);
+
+    const response = await apiClient.get(`/reports/employees/${employeeId}?${params.toString()}`);
+    return response.data.data;
+  },
+
+  async getMaterialUsageReport(filters = {}) {
+    const params = new URLSearchParams();
+    if (filters.startDate) params.append('startDate', filters.startDate);
+    if (filters.endDate) params.append('endDate', filters.endDate);
+    if (filters.jobId) params.append('jobId', filters.jobId);
+
+    const response = await apiClient.get(`/reports/materials?${params.toString()}`);
+    return response.data.data;
+  },
+
+  getCashFlowReport: async (filters = {}) => {
+    const params = new URLSearchParams();
+    if (filters.startDate) params.append('startDate', filters.startDate);
+    if (filters.endDate) params.append('endDate', filters.endDate);
+    const response = await apiClient.get(`/reports/cash-flow?${params.toString()}`);
+    return response.data.data;
+  },
+
+  getTaxReport: async (filters = {}) => {
+    const params = new URLSearchParams();
+    if (filters.startDate) params.append('startDate', filters.startDate);
+    if (filters.endDate) params.append('endDate', filters.endDate);
+    const response = await apiClient.get(`/reports/tax?${params.toString()}`);
+    return response.data.data;
+  },
+
+  getCustomerReport: async (filters = {}) => {
+    const params = new URLSearchParams();
+    if (filters.startDate) params.append('startDate', filters.startDate);
+    if (filters.endDate) params.append('endDate', filters.endDate);
+    const response = await apiClient.get(`/reports/customers?${params.toString()}`);
+    return response.data.data;
+  },
+
+  getScheduleReport: async (filters = {}) => {
+    const params = new URLSearchParams();
+    if (filters.startDate) params.append('startDate', filters.startDate);
+    if (filters.endDate) params.append('endDate', filters.endDate);
+    if (filters.employeeId) params.append('employeeId', filters.employeeId);
+    const response = await apiClient.get(`/reports/schedule?${params.toString()}`);
+    return response.data.data;
+  },
+
+  // Custom Report Builder
+  getCustomReportFields: async (dataSource) => {
+    const params = dataSource ? `?dataSource=${dataSource}` : '';
+    const response = await apiClient.get(`/reports/custom/fields${params}`);
+    return response.data.data;
+  },
+
+  getCustomReportDataSources: async () => {
+    const response = await apiClient.get('/reports/custom/data-sources');
+    return response.data.data;
+  },
+
+  executeCustomReport: async (reportDefinition) => {
+    const response = await apiClient.post('/reports/custom/execute', reportDefinition);
+    return response.data;
+  },
+
+  validateCustomReport: async (reportDefinition) => {
+    const response = await apiClient.post('/reports/custom/validate', reportDefinition);
+    return response.data;
+  },
+
+  // Advanced Analytics
+  generateForecast: async (metric, startDate, endDate, periods = 30, method = 'linear') => {
+    const response = await apiClient.post('/reports/analytics/forecast', {
+      metric,
+      startDate,
+      endDate,
+      periods,
+      method,
+    });
+    return response.data.data;
+  },
+
+  detectAnomalies: async (metric, startDate, endDate, sensitivity = 'medium') => {
+    const response = await apiClient.post('/reports/analytics/anomalies', {
+      metric,
+      startDate,
+      endDate,
+      sensitivity,
+    });
+    return response.data.data;
+  },
+
+  analyzeTrend: async (metric, startDate, endDate) => {
+    const response = await apiClient.post('/reports/analytics/trend', {
+      metric,
+      startDate,
+      endDate,
+    });
+    return response.data.data;
+  },
+
+  findCorrelation: async (metric1, metric2, startDate, endDate) => {
+    const response = await apiClient.post('/reports/analytics/correlation', {
+      metric1,
+      metric2,
+      startDate,
+      endDate,
+    });
+    return response.data.data;
+  },
 };
 
 export { apiClient };
