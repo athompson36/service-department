@@ -41,6 +41,33 @@
   overflow-y: auto;
 }
 
+/* Payroll Summary Styles */
+.payroll-summary-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 1.5rem;
+  margin-top: 1rem;
+}
+
+.payroll-metric {
+  padding: 1rem;
+  background: rgba(255, 255, 255, 0.05);
+  border-radius: 8px;
+}
+
+.payroll-metric label {
+  display: block;
+  font-size: 0.875rem;
+  color: rgba(255, 255, 255, 0.7);
+  margin-bottom: 0.5rem;
+}
+
+.payroll-value {
+  font-size: 1.5rem;
+  font-weight: 600;
+  color: #fff;
+}
+
 
 
 

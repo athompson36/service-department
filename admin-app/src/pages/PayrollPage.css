@@ -1,0 +1,124 @@
+.payroll-page {
+  padding: 2rem;
+  max-width: 1400px;
+  margin: 0 auto;
+}
+
+.payroll-actions {
+  margin-bottom: 2rem;
+  display: flex;
+  gap: 1rem;
+  justify-content: flex-end;
+}
+
+.payroll-runs-list {
+  margin-top: 2rem;
+}
+
+.payroll-form {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+}
+
+.form-actions {
+  display: flex;
+  gap: 1rem;
+  justify-content: flex-end;
+  margin-top: 1rem;
+}
+
+.preview-data {
+  margin-top: 1.5rem;
+  padding: 1rem;
+  background: rgba(255, 255, 255, 0.05);
+  border-radius: 8px;
+}
+
+.preview-data h3 {
+  margin-top: 0;
+  margin-bottom: 1rem;
+}
+
+.preview-data p {
+  margin: 0.5rem 0;
+}
+
+.payroll-run-details {
+  display: flex;
+  flex-direction: column;
+  gap: 2rem;
+}
+
+.details-section {
+  padding: 1rem;
+  background: rgba(255, 255, 255, 0.05);
+  border-radius: 8px;
+}
+
+.details-section h3 {
+  margin-top: 0;
+  margin-bottom: 1rem;
+}
+
+.details-section p {
+  margin: 0.5rem 0;
+}
+
+.status-badge {
+  display: inline-block;
+  padding: 0.25rem 0.75rem;
+  border-radius: 12px;
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+
+.badge-draft {
+  background: rgba(156, 163, 175, 0.3);
+  color: #d1d5db;
+}
+
+.badge-calculated {
+  background: rgba(59, 130, 246, 0.3);
+  color: #93c5fd;
+}
+
+.badge-approved {
+  background: rgba(34, 197, 94, 0.3);
+  color: #86efac;
+}
+
+.badge-processing {
+  background: rgba(251, 191, 36, 0.3);
+  color: #fde047;
+}
+
+.badge-paid {
+  background: rgba(34, 197, 94, 0.3);
+  color: #86efac;
+}
+
+.badge-failed {
+  background: rgba(239, 68, 68, 0.3);
+  color: #fca5a5;
+}
+
+.action-buttons {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.glass-button-small {
+  padding: 0.375rem 0.75rem;
+  font-size: 0.875rem;
+}
+
+.glass-button-success {
+  background: rgba(34, 197, 94, 0.2);
+  border-color: rgba(34, 197, 94, 0.4);
+}
+
+.glass-button-success:hover {
+  background: rgba(34, 197, 94, 0.3);
+}
+

@@ -1260,6 +1260,89 @@ export const apiService = {
     });
     return response.data.data;
   },
+
+  // Payroll Management
+  getPayrollRuns: async (params = {}) => {
+    const queryParams = new URLSearchParams(params).toString();
+    const response = await apiClient.get(`/api/v1/payroll/runs${queryParams ? `?${queryParams}` : ''}`);
+    return response.data.data || response.data;
+  },
+
+  getPayrollRun: async (id) => {
+    const response = await apiClient.get(`/api/v1/payroll/runs/${id}`);
+    return response.data.data || response.data;
+  },
+
+  createPayrollRun: async (data) => {
+    const response = await apiClient.post('/api/v1/payroll/runs', data);
+    return response.data.data || response.data;
+  },
+
+  approvePayrollRun: async (id) => {
+    const response = await apiClient.post(`/api/v1/payroll/runs/${id}/approve`);
+    return response.data.data || response.data;
+  },
+
+  processPayrollRun: async (id) => {
+    const response = await apiClient.post(`/api/v1/payroll/runs/${id}/process`);
+    return response.data.data || response.data;
+  },
+
+  getPayrollEntry: async (id) => {
+    const response = await apiClient.get(`/api/v1/payroll/entries/${id}`);
+    return response.data.data || response.data;
+  },
+
+  getEmployeePayrollHistory: async (userId, params = {}) => {
+    const queryParams = new URLSearchParams(params).toString();
+    const response = await apiClient.get(`/api/v1/payroll/employees/${userId}/history${queryParams ? `?${queryParams}` : ''}`);
+    return response.data.data || response.data;
+  },
+
+  calculatePayroll: async (data) => {
+    const response = await apiClient.post('/api/v1/payroll/calculate', data);
+    return response.data.data || response.data;
+  },
+
+  // Employee Bank Accounts
+  getEmployeeBankAccounts: async (params = {}) => {
+    const queryParams = new URLSearchParams(params).toString();
+    const response = await apiClient.get(`/api/v1/employee-bank-accounts${queryParams ? `?${queryParams}` : ''}`);
+    return response.data.data || response.data;
+  },
+
+  getEmployeeBankAccount: async (id) => {
+    const response = await apiClient.get(`/api/v1/employee-bank-accounts/${id}`);
+    return response.data.data || response.data;
+  },
+
+  createEmployeeBankAccount: async (data) => {
+    const response = await apiClient.post('/api/v1/employee-bank-accounts', data);
+    return response.data.data || response.data;
+  },
+
+  updateEmployeeBankAccount: async (id, data) => {
+    const response = await apiClient.put(`/api/v1/employee-bank-accounts/${id}`, data);
+    return response.data.data || response.data;
+  },
+
+  deleteEmployeeBankAccount: async (id) => {
+    const response = await apiClient.delete(`/api/v1/employee-bank-accounts/${id}`);
+    return response.data;
+  },
+
+  // Payroll Summary Endpoints
+  getPayrollSummary: async (startDate, endDate) => {
+    const params = new URLSearchParams({ startDate, endDate }).toString();
+    const response = await apiClient.get(`/api/v1/bookkeeping/payroll-summary?${params}`);
+    return response.data.data || response.data;
+  },
+
+  getPayrollTaxSummary: async (startDate, endDate) => {
+    const params = new URLSearchParams({ startDate, endDate }).toString();
+    const response = await apiClient.get(`/api/v1/tax/payroll-tax-summary?${params}`);
+    return response.data.data || response.data;
+  },
 };
 
 export { apiClient };

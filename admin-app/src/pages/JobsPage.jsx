@@ -118,11 +118,16 @@ function JobsPage({ apiKey }) {
   const handleSave = async (formData) => {
     setSaving(true);
     try {
+      const submitData = {
+        ...formData,
+        laborRate: formData.laborRate ? parseFloat(formData.laborRate) : null,
+        laborRateOverride: formData.laborRateOverride ? parseFloat(formData.laborRateOverride) : null,
+      };
       if (editingJob) {
-        await apiService.updateJob(editingJob.id, formData);
+        await apiService.updateJob(editingJob.id, submitData);
         notificationService.showNotification('Job updated successfully', 'success');
       } else {
-        await apiService.createJob(formData);
+        await apiService.createJob(submitData);
         notificationService.showNotification('Job created successfully', 'success');
       }
       setShowModal(false);
@@ -493,6 +498,8 @@ function JobForm({ job, customers, onSave, onCancel, loading }) {
     postalCode: '',
     country: 'USA',
     notes: '',
+    laborRate: '',
+    laborRateOverride: '',
   });
 
   const [errors, setErrors] = useState({});
@@ -511,6 +518,8 @@ function JobForm({ job, customers, onSave, onCancel, loading }) {
         postalCode: job.postalCode || '',
         country: job.country || 'USA',
         notes: job.notes || '',
+        laborRate: job.laborRate ? parseFloat(job.laborRate).toFixed(2) : '',
+        laborRateOverride: job.laborRateOverride ? parseFloat(job.laborRateOverride).toFixed(2) : '',
       });
     }
   }, [job]);
@@ -671,6 +680,35 @@ function JobForm({ job, customers, onSave, onCancel, loading }) {
             value={formData.country}
             onChange={handleChange}
           />
+        </div>
+      </div>
+
+      <div className="form-row">
+        <div className="form-group">
+          <label>Labor Rate (per hour)</label>
+          <input
+            type="number"
+            name="laborRate"
+            value={formData.laborRate}
+            onChange={handleChange}
+            step="0.01"
+            min="0"
+            placeholder="Default labor rate for this job"
+          />
+          <small className="form-hint">Override default hourly rate for payroll calculations</small>
+        </div>
+        <div className="form-group">
+          <label>Labor Rate Override (per hour)</label>
+          <input
+            type="number"
+            name="laborRateOverride"
+            value={formData.laborRateOverride}
+            onChange={handleChange}
+            step="0.01"
+            min="0"
+            placeholder="Special rate override"
+          />
+          <small className="form-hint">Temporary rate override (takes precedence over labor rate)</small>
         </div>
       </div>
 

@@ -41,6 +41,8 @@ const InvoicesPage = lazy(() => import('./pages/InvoicesPage'));
 const PaymentsPage = lazy(() => import('./pages/PaymentsPage'));
 const SystemUtilitiesPage = lazy(() => import('./pages/SystemUtilitiesPage'));
 const ReportsPage = lazy(() => import('./pages/ReportsPage'));
+const PayrollPage = lazy(() => import('./pages/PayrollPage'));
+const EmployeeBankAccountsPage = lazy(() => import('./pages/EmployeeBankAccountsPage'));
 
 // Loading component for lazy-loaded routes
 const PageLoader = () => (
@@ -180,6 +182,8 @@ function App() {
                   <Route path="/payments" element={<PaymentsPage apiKey={apiKey} />} />
                   <Route path="/system-utilities" element={<SystemUtilitiesPage apiKey={apiKey} />} />
                   <Route path="/reports" element={<ReportsPage apiKey={apiKey} />} />
+                  <Route path="/payroll" element={<PayrollPage apiKey={apiKey} />} />
+                  <Route path="/employee-bank-accounts" element={<EmployeeBankAccountsPage apiKey={apiKey} />} />
                   <Route path="*" element={<Navigate to="/" replace />} />
                 </Routes>
               </Suspense>

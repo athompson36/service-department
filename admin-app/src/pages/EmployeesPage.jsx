@@ -90,6 +90,21 @@ function EmployeesPage({ apiKey }) {
     }
   };
 
+  const handleViewPayroll = async (employee) => {
+    try {
+      setSelectedEmployeeForPayroll(employee);
+      setLoadingPayroll(true);
+      const history = await apiService.getEmployeePayrollHistory(employee.id);
+      setPayrollHistory(Array.isArray(history) ? history : []);
+      setShowPayrollModal(true);
+    } catch (error) {
+      log.error('Error loading payroll history', error);
+      handleApiError(error, 'Loading payroll history');
+    } finally {
+      setLoadingPayroll(false);
+    }
+  };
+
   const handleSave = async (formData) => {
     setSaving(true);
     try {
@@ -220,6 +235,9 @@ function EmployeesPage({ apiKey }) {
             <div className="employee-card-header">
               <h3>{employee.name}</h3>
               <div className="employee-actions">
+                <button onClick={() => handleViewPayroll(employee)} className="icon-button" title="View Payroll History">
+                  💰
+                </button>
                 <button onClick={() => handleEdit(employee)} className="icon-button" title="Edit">
                   ✏️
                 </button>
@@ -290,6 +308,68 @@ function EmployeesPage({ apiKey }) {
           onCopy={handleCopyApiKey}
           onClose={handleCloseCredentialsModal}
         />
+      </Modal>
+
+      <Modal
+        isOpen={showPayrollModal}
+        onClose={() => {
+          setShowPayrollModal(false);
+          setSelectedEmployeeForPayroll(null);
+          setPayrollHistory([]);
+        }}
+        title={`Payroll History - ${selectedEmployeeForPayroll?.name || ''}`}
+        size="large"
+      >
+        {loadingPayroll ? (
+          <div className="page-loading">Loading payroll history...</div>
+        ) : payrollHistory.length === 0 ? (
+          <div className="empty-state">
+            <p>No payroll history found for this employee.</p>
+          </div>
+        ) : (
+          <div className="payroll-history">
+            <table className="glass-table">
+              <thead>
+                <tr>
+                  <th>Pay Period</th>
+                  <th>Pay Date</th>
+                  <th>Hours</th>
+                  <th>Gross Pay</th>
+                  <th>Taxes</th>
+                  <th>Deductions</th>
+                  <th>Net Pay</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                {payrollHistory.map((entry) => (
+                  <tr key={entry.id}>
+                    <td>
+                      {entry.payrollRun?.runNumber || 'N/A'}
+                    </td>
+                    <td>
+                      {entry.payrollRun?.payDate 
+                        ? new Date(entry.payrollRun.payDate).toLocaleDateString()
+                        : 'N/A'}
+                    </td>
+                    <td>
+                      {parseFloat(entry.regularHours || 0).toFixed(2)} / {parseFloat(entry.overtimeHours || 0).toFixed(2)} OT
+                    </td>
+                    <td>${parseFloat(entry.grossPay || 0).toFixed(2)}</td>
+                    <td>${parseFloat(entry.totalTaxes || 0).toFixed(2)}</td>
+                    <td>${parseFloat(entry.totalDeductions || 0).toFixed(2)}</td>
+                    <td>${parseFloat(entry.netPay || 0).toFixed(2)}</td>
+                    <td>
+                      <span className={`status-badge badge-${entry.paymentStatus || 'pending'}`}>
+                        {entry.paymentStatus || 'Pending'}
+                      </span>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </Modal>
     </div>
   );

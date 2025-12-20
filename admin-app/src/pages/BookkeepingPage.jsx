@@ -15,6 +15,7 @@ function BookkeepingPage({ apiKey }) {
   const [loading, setLoading] = useState(false);
   const [report, setReport] = useState(null);
   const [trends, setTrends] = useState(null);
+  const [payrollSummary, setPayrollSummary] = useState(null);
   const [reportType, setReportType] = useState('profit-loss');
   const [startDate, setStartDate] = useState(new Date(new Date().getFullYear(), 0, 1).toISOString().split('T')[0]);
   const [endDate, setEndDate] = useState(new Date().toISOString().split('T')[0]);
@@ -29,8 +30,12 @@ function BookkeepingPage({ apiKey }) {
   const loadTrends = async () => {
     try {
       setLoading(true);
-      const data = await apiService.getFinancialTrends(12);
-      setTrends(data);
+      const [trendsData, payrollData] = await Promise.all([
+        apiService.getFinancialTrends(12).catch(() => null),
+        apiService.getPayrollSummary(startDate, endDate).catch(() => null),
+      ]);
+      setTrends(trendsData);
+      setPayrollSummary(payrollData);
     } catch (error) {
       log.error('Error loading trends', error);
       handleApiError(error, 'Loading financial trends');
@@ -118,6 +123,39 @@ function BookkeepingPage({ apiKey }) {
           <div className="glass-card">
             <h2 className="text-heading">Financial Trends (Last 12 Months)</h2>
             <pre className="report-content">{JSON.stringify(trends, null, 2)}</pre>
+          </div>
+        )}
+
+        {/* Payroll Summary */}
+        {payrollSummary && (
+          <div className="glass-card">
+            <h2 className="text-heading">Payroll Summary</h2>
+            <div className="payroll-summary-grid">
+              <div className="payroll-metric">
+                <label>Total Gross Pay</label>
+                <div className="payroll-value">${parseFloat(payrollSummary.totalGross || 0).toFixed(2)}</div>
+              </div>
+              <div className="payroll-metric">
+                <label>Total Taxes</label>
+                <div className="payroll-value">${parseFloat(payrollSummary.totalTaxes || 0).toFixed(2)}</div>
+              </div>
+              <div className="payroll-metric">
+                <label>Total Deductions</label>
+                <div className="payroll-value">${parseFloat(payrollSummary.totalDeductions || 0).toFixed(2)}</div>
+              </div>
+              <div className="payroll-metric">
+                <label>Total Net Pay</label>
+                <div className="payroll-value">${parseFloat(payrollSummary.totalNet || 0).toFixed(2)}</div>
+              </div>
+              <div className="payroll-metric">
+                <label>Employee Count</label>
+                <div className="payroll-value">{payrollSummary.employeeCount || 0}</div>
+              </div>
+              <div className="payroll-metric">
+                <label>Payroll Runs</label>
+                <div className="payroll-value">{payrollSummary.payrollRuns || 0}</div>
+              </div>
+            </div>
           </div>
         )}
       </div>

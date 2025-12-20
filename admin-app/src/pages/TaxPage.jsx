@@ -3,7 +3,7 @@
  * AI-powered tax calculations and management
  */
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import apiService from '../services/apiService';
 import { handleApiError } from '../services/errorHandler';
 import logger from '../services/logger';
@@ -14,8 +14,16 @@ const log = logger.withContext('TaxPage');
 function TaxPage({ apiKey }) {
   const [loading, setLoading] = useState(false);
   const [taxSummary, setTaxSummary] = useState(null);
+  const [payrollTaxSummary, setPayrollTaxSummary] = useState(null);
   const [startDate, setStartDate] = useState(new Date(new Date().getFullYear(), 0, 1).toISOString().split('T')[0]);
   const [endDate, setEndDate] = useState(new Date().toISOString().split('T')[0]);
+
+  useEffect(() => {
+    if (apiKey) {
+      apiService.setApiKey(apiKey);
+      loadPayrollTaxSummary();
+    }
+  }, [apiKey, startDate, endDate]);
 
   const generateTaxSummary = async () => {
     try {
@@ -27,6 +35,16 @@ function TaxPage({ apiKey }) {
       handleApiError(error, 'Generating tax summary');
     } finally {
       setLoading(false);
+    }
+  };
+
+  const loadPayrollTaxSummary = async () => {
+    try {
+      const data = await apiService.getPayrollTaxSummary(startDate, endDate);
+      setPayrollTaxSummary(data);
+    } catch (error) {
+      log.error('Error loading payroll tax summary', error);
+      // Don't show error, just log it
     }
   };
 

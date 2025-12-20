@@ -25,6 +25,8 @@ function Sidebar({ onLogout }) {
     { path: '/materials', icon: '📦', label: 'Materials' },
     { path: '/quotes', icon: '💰', label: 'Quotes' },
     { path: '/time-cards', icon: '⏰', label: 'Time Cards' },
+    { path: '/payroll', icon: '💰', label: 'Payroll' },
+    { path: '/employee-bank-accounts', icon: '🏦', label: 'Bank Accounts' },
     { path: '/emails', icon: '📧', label: 'Emails' },
     { path: '/scheduling', icon: '📅', label: 'Schedule' },
     { path: '/invoices', icon: '🧾', label: 'Invoices' },
