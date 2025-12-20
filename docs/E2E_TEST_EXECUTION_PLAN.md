@@ -139,8 +139,8 @@ npm run test:integration
 - `tax.test.ts`
 - `transcription.test.ts`
 - `users.test.ts`
-- **NEW:** `payroll.test.ts` (to be created)
-- **NEW:** `employee-bank-accounts.test.ts` (to be created)
+- ✅ `payroll.test.ts` - Payroll workflow tests (created)
+- ✅ `employee-bank-accounts.test.ts` - Bank account management tests (created)
 
 **Expected Duration:** 15-20 minutes
 
