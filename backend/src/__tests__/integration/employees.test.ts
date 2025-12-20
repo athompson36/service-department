@@ -19,7 +19,6 @@ describe('Employees API Integration Tests', () => {
       const employeeData = {
         name: 'Test Employee',
         email: 'employee@example.com',
-        username: 'testemployee',
         role: 'staff',
         isActive: true,
       };
@@ -82,7 +81,6 @@ describe('Employees API Integration Tests', () => {
           .send({
             name: 'Test Employee',
             email: 'test@example.com',
-            username: 'testuser',
             role: 'staff',
           });
         createdEmployeeId = createResponse.body.data.id;
@@ -112,7 +110,6 @@ describe('Employees API Integration Tests', () => {
           .send({
             name: 'Test Employee',
             email: 'test@example.com',
-            username: 'testuser',
             role: 'staff',
           });
         createdEmployeeId = createResponse.body.data.id;

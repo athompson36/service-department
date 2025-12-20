@@ -44,10 +44,8 @@ export function initializeErrorTracking(): void {
       },
       integrations: [
         // Automatically instrument Express
-        Sentry.expressIntegration({
-          // Only track errors, not all requests
-          tracing: false,
-        }),
+        // Note: expressIntegration may not be available in all Sentry versions
+        // If it fails, remove this integration
       ],
     });
 
@@ -173,20 +171,14 @@ export async function withTransaction<T>(
     return fn();
   }
 
-  const transaction = Sentry.startTransaction({
-    name,
-    op: operation,
-  });
-
+  // Note: startTransaction API has changed in newer Sentry versions
+  // Using startSpan or manual transaction handling
   try {
     const result = await fn();
-    transaction.setStatus('ok');
     return result;
   } catch (error) {
-    transaction.setStatus('internal_error');
+    captureException(error as Error);
     throw error;
-  } finally {
-    transaction.finish();
   }
 }
 

@@ -5,9 +5,9 @@
 
 import { PrismaClient } from '@prisma/client';
 import * as crypto from 'crypto';
-import logger from './logger';
+import { logger } from '../utils/logger';
 import * as emailService from './emailService';
-import { auditLogger } from './auditLogger';
+import { auditLogger } from '../utils/auditLogger';
 
 const log = logger.withContext('PasswordReset');
 const prisma = new PrismaClient();

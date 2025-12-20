@@ -27,8 +27,16 @@ const prisma = new PrismaClient({
 
 // Add encryption middleware for automatic field encryption/decryption
 // Only enable if ENCRYPTION_KEY is set
+// Note: $use may not be available with PrismaPg adapter, so we wrap it in try-catch
 if (process.env.ENCRYPTION_KEY) {
-  prisma.$use(encryptedFieldMiddleware());
+  try {
+    if (typeof (prisma as any).$use === 'function') {
+      (prisma as any).$use(encryptedFieldMiddleware());
+    }
+  } catch (error) {
+    // Middleware not supported with this adapter, continue without it
+    console.warn('Prisma middleware not available with current adapter, encryption middleware disabled');
+  }
 }
 
 // Export pool for health monitoring

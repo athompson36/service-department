@@ -23,7 +23,6 @@ describe('Employee Bank Accounts API Integration Tests', () => {
       data: {
         name: 'Test Bank User',
         email: `test-bank-${Date.now()}@example.com`,
-        username: `test-bank-${Date.now()}`,
         role: 'staff',
         isActive: true,
       },

@@ -5,7 +5,7 @@
  */
 
 import * as crypto from 'crypto';
-import logger from './logger';
+import { logger } from '../utils/logger';
 
 const log = logger.withContext('Encryption');
 
@@ -51,9 +51,11 @@ export class EncryptionService {
       throw new Error('ENCRYPTION_KEY must be at least 32 characters long');
     }
 
+    // Set config before using it in deriveKey
+    this.config = config;
+    
     // Derive encryption key from master key
     this.encryptionKey = this.deriveKey(key);
-    this.config = config;
 
     log.info('Encryption service initialized', {
       algorithm: config.algorithm,

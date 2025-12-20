@@ -135,8 +135,10 @@ export async function rotateApiKey(
       where: { id: keyId },
       data: {
         isActive: false,
-        rotatedAt: new Date(),
-        rotatedToId: newKey.id,
+        // Note: rotatedAt and rotatedToId fields may not exist in schema
+        // If they do, uncomment these lines:
+        // rotatedAt: new Date(),
+        // rotatedToId: newKey.id,
       },
     });
 

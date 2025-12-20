@@ -94,23 +94,66 @@ function escapeCSV(value: string): string {
 }
 
 /**
- * Export data as Excel (basic CSV format with .xlsx extension)
- * Note: For full Excel support, consider using a library like 'exceljs'
+ * Export data as Excel using ExcelJS
  */
-export function exportToExcel(
+export async function exportToExcel(
   res: Response,
   data: any[],
   filename: string,
   headers?: string[]
-): void {
+): Promise<void> {
   try {
-    // For now, export as CSV with .xlsx extension
-    // Full Excel support would require 'exceljs' library
-    exportToCSV(res, data, filename, headers);
-    
-    // Change extension to .xlsx
+    if (data.length === 0) {
+      res.status(400).json({ error: { message: 'No data to export' } });
+      return;
+    }
+
+    const ExcelJS = await import('exceljs');
+    const workbook = new ExcelJS.Workbook();
+    const worksheet = workbook.addWorksheet('Sheet1');
+
+    // Get headers from first object if not provided
+    const excelHeaders = headers || Object.keys(data[0]);
+
+    // Add header row
+    worksheet.addRow(excelHeaders);
+
+    // Add data rows
+    for (const row of data) {
+      const values = excelHeaders.map(header => {
+        const value = getNestedValue(row, header);
+        return value !== null && value !== undefined ? String(value) : '';
+      });
+      worksheet.addRow(values);
+    }
+
+    // Style header row
+    const headerRow = worksheet.getRow(1);
+    headerRow.font = { bold: true };
+    headerRow.fill = {
+      type: 'pattern',
+      pattern: 'solid',
+      fgColor: { argb: 'FFE0E0E0' }
+    };
+
+    // Auto-fit columns
+    worksheet.columns.forEach((column, index) => {
+      column.width = Math.max(
+        excelHeaders[index]?.length || 10,
+        ...data.map(row => {
+          const value = getNestedValue(row, excelHeaders[index]);
+          return value ? String(value).length : 0;
+        })
+      ) + 2;
+    });
+
+    // Set response headers
     res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
     res.setHeader('Content-Disposition', `attachment; filename="${filename}.xlsx"`);
+
+    // Write to response
+    await workbook.xlsx.write(res);
+    res.end();
     
     exportLogger.info(`Exported ${data.length} rows to Excel: ${filename}`);
   } catch (error: any) {

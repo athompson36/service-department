@@ -7,7 +7,7 @@ import { validatePart, validateId, sanitizeString } from "../utils/validation";
 import { extractMaterialListFromImages } from "../services/openaiService";
 import { extractTextFromImage } from "../services/ocrService";
 import { authenticateApiKey } from "../middleware/auth";
-import * as XLSX from "xlsx";
+import ExcelJS from "exceljs";
 import { analyzeCSVStructure, mapCSVRowToPart } from "../services/csvAnalysisService";
 import { analyzeAndNormalizePartsBatch } from "../services/partsDatabaseMaintenanceService";
 import { logger } from "../utils/logger";
@@ -539,31 +539,33 @@ partsRouter.post(
             console.log(`[PARTS IMPORT] Parsed material: ${material.name} (${material.partNumber || 'no part number'})`);
           }
         } else if (fileExt === ".xlsx" || fileExt === ".xls") {
-          // Parse Excel
-          if (!XLSX) {
-            throw new Error("Excel parsing not available. Please install 'xlsx' package.");
+          // Parse Excel using ExcelJS
+          const workbook = new ExcelJS.Workbook();
+          await workbook.xlsx.readFile(filePath);
+          
+          const worksheet = workbook.worksheets[0];
+          if (!worksheet) {
+            throw new Error("Excel file is empty or has no worksheets");
           }
-          const workbook = XLSX.readFile(filePath);
-          const sheetName = workbook.SheetNames[0];
-          const worksheet = workbook.Sheets[sheetName];
-          const jsonData = XLSX.utils.sheet_to_json(worksheet, { header: 1 });
 
-          if (jsonData.length === 0) {
+          // Get headers from first row
+          const headerRow = worksheet.getRow(1);
+          const headers: string[] = [];
+          headerRow.eachCell({ includeEmpty: true }, (cell, colNumber) => {
+            headers[colNumber] = cell.value?.toString()?.trim() || `Column${colNumber}`;
+          });
+
+          if (headers.length === 0) {
             throw new Error("Excel file is empty");
           }
-
-          const headers = (jsonData[0] as any[]).map((h: any) => 
-            String(h || "").trim()
-          );
           
           // Parse first few rows to create sample data for AI analysis
           const sampleRows: Array<Record<string, string>> = [];
-          for (let i = 1; i < Math.min(6, jsonData.length); i++) {
-            const row = jsonData[i] as any[];
-            if (!row) continue;
+          for (let i = 2; i <= Math.min(7, worksheet.rowCount); i++) {
+            const row = worksheet.getRow(i);
             const rowObj: Record<string, string> = {};
-            headers.forEach((header, index) => {
-              rowObj[header] = String(row[index] || '').trim();
+            row.eachCell({ includeEmpty: true }, (cell, colNumber) => {
+              rowObj[headers[colNumber]] = cell.value?.toString()?.trim() || '';
             });
             sampleRows.push(rowObj);
           }
@@ -586,14 +588,14 @@ partsRouter.post(
           }
 
           // Parse all rows using AI-detected mappings
-          for (let i = 1; i < jsonData.length; i++) {
-            const row = jsonData[i] as any[];
-            if (!row) continue;
+          for (let i = 2; i <= worksheet.rowCount; i++) {
+            const row = worksheet.getRow(i);
+            if (!row || row.cellCount === 0) continue;
 
-            // Convert row array to object
+            // Convert row to object
             const rowObj: Record<string, string> = {};
-            headers.forEach((header, index) => {
-              rowObj[header] = String(row[index] || '').trim();
+            row.eachCell({ includeEmpty: true }, (cell, colNumber) => {
+              rowObj[headers[colNumber]] = cell.value?.toString()?.trim() || '';
             });
 
             // Map row to part using AI-detected column mappings

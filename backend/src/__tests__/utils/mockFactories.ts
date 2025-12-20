@@ -98,7 +98,7 @@ export function createMockUser(overrides: Partial<User> = {}): User {
   return {
     id: `user-${Date.now()}`,
     email: 'test@example.com',
-    username: 'testuser',
+    name: 'Test User',
     role: 'staff',
     isActive: true,
     createdAt: new Date(),

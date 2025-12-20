@@ -4,7 +4,7 @@
  */
 
 import prisma from '../lib/prisma';
-import { logger } from './logger';
+import { logger } from '../utils/logger';
 
 const templateLogger = logger.withContext('EmailTemplateManagement');
 

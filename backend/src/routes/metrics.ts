@@ -4,7 +4,7 @@
  */
 
 import { Router } from 'express';
-import { asyncHandler } from '../utils/asyncHandler';
+import { asyncHandler } from '../utils/errors';
 import { performanceMonitor } from '../utils/performanceMonitor';
 import { logger } from '../utils/logger';
 import { authenticateApiKey } from '../middleware/auth';

@@ -4,7 +4,7 @@
  */
 
 import { logger } from './logger';
-import { prisma } from './prisma';
+import prisma from '../lib/prisma';
 
 interface PerformanceMetrics {
   requestCount: number;

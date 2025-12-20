@@ -718,7 +718,7 @@ quotesRouter.get("/export", asyncHandler(async (req: Request, res: Response) => 
       break;
     case 'excel':
     case 'xlsx':
-      exportToExcel(res, exportData, filename, Object.keys(exportData[0] || {}));
+      await exportToExcel(res, exportData, filename, Object.keys(exportData[0] || {}));
       break;
     default:
       throw new ValidationError(`Unsupported export format: ${format}. Supported: csv, json, excel`);

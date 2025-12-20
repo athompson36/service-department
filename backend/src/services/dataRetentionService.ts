@@ -4,7 +4,7 @@
  */
 
 import { PrismaClient } from '@prisma/client';
-import logger from './logger';
+import { logger } from '../utils/logger';
 
 const log = logger.withContext('DataRetention');
 

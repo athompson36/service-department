@@ -3,9 +3,8 @@
  * Prisma middleware and helpers for automatically encrypting/decrypting fields
  */
 
-import { Prisma } from '@prisma/client';
 import { encryptionService } from '../services/encryptionService';
-import logger from '../services/logger';
+import { logger } from './logger';
 
 const log = logger.withContext('EncryptedField');
 
@@ -20,8 +19,9 @@ export const ENCRYPTED_FIELDS: Record<string, string[]> = {
 
 /**
  * Prisma middleware for automatic encryption/decryption
+ * Note: Type definition for middleware function
  */
-export function encryptedFieldMiddleware(): Prisma.Middleware {
+export function encryptedFieldMiddleware(): (params: any, next: any) => Promise<any> {
   return async (params: any, next: any) => {
     const model = params.model;
     if (!model || !ENCRYPTED_FIELDS[model]) {
@@ -41,7 +41,7 @@ export function encryptedFieldMiddleware(): Prisma.Middleware {
                 params.args.data[field] = encryptionService.encrypt(params.args.data[field]);
                 log.debug(`Encrypted field ${field} in ${model}`);
               } catch (error) {
-                log.error(`Failed to encrypt field ${field} in ${model}`, error);
+                log.error(`Failed to encrypt field ${field} in ${model}`, error instanceof Error ? error : new Error(String(error)));
               }
             }
           }
@@ -58,7 +58,7 @@ export function encryptedFieldMiddleware(): Prisma.Middleware {
                   try {
                     params.args.data[key][field] = encryptionService.encrypt(params.args.data[key][field]);
                   } catch (error) {
-                    log.error(`Failed to encrypt nested field ${field} in ${model}`, error);
+                    log.error(`Failed to encrypt nested field ${field} in ${model}`, error instanceof Error ? error : new Error(String(error)));
                   }
                 }
               }
@@ -127,7 +127,7 @@ export function encryptField(model: string, field: string, value: string): strin
   try {
     return encryptionService.encrypt(value);
   } catch (error) {
-    log.error(`Failed to encrypt ${field} in ${model}`, error);
+    log.error(`Failed to encrypt ${field} in ${model}`, error instanceof Error ? error : new Error(String(error)));
     throw error;
   }
 }

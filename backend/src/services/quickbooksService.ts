@@ -2,6 +2,10 @@
  * QuickBooks Service
  * 
  * Handles QuickBooks Online API integration for financial data sync
+ * 
+ * ⚠️ MIGRATION NOTE: This service currently uses 'node-quickbooks' which has security vulnerabilities.
+ * A migration guide is available in scripts/QUICKBOOKS_MIGRATION.md
+ * The new package '@apigrate/quickbooks' uses OAuth 2.0 and requires authentication flow changes.
  */
 
 import QuickBooks from 'node-quickbooks';

@@ -3,7 +3,7 @@
  * Generic service for importing data from CSV/Excel files
  */
 
-import * as XLSX from 'xlsx';
+import ExcelJS from 'exceljs';
 import * as fs from 'fs';
 import * as path from 'path';
 import { logger } from '../utils/logger';
@@ -86,16 +86,29 @@ export function parseCSV(filePath: string, options: ImportOptions = {}): any[] {
 /**
  * Parse Excel file
  */
-export function parseExcel(filePath: string, options: ImportOptions = {}): any[] {
+export async function parseExcel(filePath: string, options: ImportOptions = {}): Promise<any[]> {
   try {
-    const workbook = XLSX.readFile(filePath);
-    const sheetName = workbook.SheetNames[0];
-    const worksheet = workbook.Sheets[sheetName];
-    const data = XLSX.utils.sheet_to_json(worksheet, { raw: false });
-
-    if (options.skipHeader && data.length > 0) {
-      data.shift();
+    const workbook = new ExcelJS.Workbook();
+    await workbook.xlsx.readFile(filePath);
+    
+    const worksheet = workbook.worksheets[0];
+    if (!worksheet) {
+      throw new Error('No worksheets found in Excel file');
     }
+
+    const data: any[] = [];
+    const startRow = options.skipHeader ? 2 : 1;
+    
+    worksheet.eachRow((row, rowNumber) => {
+      if (rowNumber < startRow) return;
+      
+      const rowData: any = {};
+      row.eachCell({ includeEmpty: true }, (cell, colNumber) => {
+        const header = worksheet.getRow(1).getCell(colNumber).value?.toString() || `Column${colNumber}`;
+        rowData[header] = cell.value?.toString() || '';
+      });
+      data.push(rowData);
+    });
 
     return data;
   } catch (error) {
@@ -130,7 +143,7 @@ export async function importData<T>(
     if (fileExt === '.csv') {
       rows = parseCSV(filePath, options);
     } else if (fileExt === '.xlsx' || fileExt === '.xls') {
-      rows = parseExcel(filePath, options);
+      rows = await parseExcel(filePath, options);
     } else {
       throw new Error(`Unsupported file type: ${fileExt}`);
     }

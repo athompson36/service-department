@@ -6,7 +6,7 @@
 import prisma from '../lib/prisma';
 import { logger } from '../utils/logger';
 import { parse as csvParse } from 'csv-parse/sync';
-import * as XLSX from 'xlsx';
+import ExcelJS from 'exceljs';
 
 const importLogger = logger.withContext('PartsImportService');
 
@@ -139,16 +139,34 @@ export async function importPartsFromExcel(
   };
 
   try {
-    const workbook = XLSX.read(excelBuffer, { type: 'buffer' });
-    const sheet = sheetName
-      ? workbook.Sheets[sheetName]
-      : workbook.Sheets[workbook.SheetNames[0]];
+    const workbook = new ExcelJS.Workbook();
+    await workbook.xlsx.load(excelBuffer);
+    
+    const worksheet = sheetName
+      ? workbook.getWorksheet(sheetName)
+      : workbook.worksheets[0];
 
-    if (!sheet) {
+    if (!worksheet) {
       throw new Error('Sheet not found');
     }
 
-    const records = XLSX.utils.sheet_to_json(sheet);
+    const records: any[] = [];
+    const headerRow = worksheet.getRow(1);
+    const headers: string[] = [];
+    
+    headerRow.eachCell({ includeEmpty: true }, (cell, colNumber) => {
+      headers[colNumber] = cell.value?.toString() || `Column${colNumber}`;
+    });
+
+    worksheet.eachRow((row, rowNumber) => {
+      if (rowNumber === 1) return; // Skip header row
+      
+      const record: any = {};
+      row.eachCell({ includeEmpty: true }, (cell, colNumber) => {
+        record[headers[colNumber]] = cell.value?.toString() || '';
+      });
+      records.push(record);
+    });
 
     for (let i = 0; i < records.length; i++) {
       const row = records[i] as any;

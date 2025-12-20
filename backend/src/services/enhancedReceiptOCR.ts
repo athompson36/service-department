@@ -3,9 +3,9 @@
  * Improved receipt processing with better error handling, retry logic, and confidence scoring
  */
 
-import { logger } from './logger';
+import { logger } from '../utils/logger';
 import { extractReceiptData, categorizeReceipt } from './receiptService';
-import { retryWithBackoff } from './retry';
+import { retryWithBackoff } from '../utils/retry';
 import * as fs from 'fs';
 
 const ocrLogger = logger.withContext('EnhancedReceiptOCR');

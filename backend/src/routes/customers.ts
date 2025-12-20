@@ -392,7 +392,7 @@ customersRouter.get("/export", asyncHandler(async (req: Request, res: Response) 
       break;
     case 'excel':
     case 'xlsx':
-      exportToExcel(res, exportData, filename, ['id', 'name', 'phone', 'email', 'notes', 'jobCount', 'createdAt', 'updatedAt']);
+      await exportToExcel(res, exportData, filename, ['id', 'name', 'phone', 'email', 'notes', 'jobCount', 'createdAt', 'updatedAt']);
       break;
     default:
       throw new ValidationError(`Unsupported export format: ${format}. Supported: csv, json, excel`);

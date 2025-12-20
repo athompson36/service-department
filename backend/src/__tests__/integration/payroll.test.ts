@@ -23,7 +23,6 @@ describe('Payroll API Integration Tests', () => {
       data: {
         name: 'Test Payroll User',
         email: `test-payroll-${Date.now()}@example.com`,
-        username: `test-payroll-${Date.now()}`,
         role: 'staff',
         isActive: true,
       },
