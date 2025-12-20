@@ -4,25 +4,42 @@
  */
 
 import request from 'supertest';
-import { Express } from 'express';
+import express from 'express';
+import employeeBankAccountsRouter from '../../routes/employee-bank-accounts';
 import prisma from '../../lib/prisma';
-import { createTestApp } from '../setup';
-import { createTestUser, createTestApiKey } from '../utils/testHelpers';
+
+const app = express();
+app.use(express.json());
+app.use('/api/v1/employee-bank-accounts', employeeBankAccountsRouter);
 
 describe('Employee Bank Accounts API Integration Tests', () => {
-  let app: Express;
-  let apiKey: string;
   let testUserId: string;
   let testBankAccountId: string;
+  let testApiKey: string;
 
   beforeAll(async () => {
-    app = createTestApp();
-    
-    // Create test user and API key
-    const user = await createTestUser();
-    testUserId = user.id;
-    const key = await createTestApiKey(user.id);
-    apiKey = key.key;
+    // Create a test user for bank account tests
+    const testUser = await prisma.user.create({
+      data: {
+        name: 'Test Bank User',
+        email: `test-bank-${Date.now()}@example.com`,
+        username: `test-bank-${Date.now()}`,
+        role: 'staff',
+        isActive: true,
+      },
+    });
+    testUserId = testUser.id;
+
+    // Create a test API key
+    const apiKey = await prisma.apiKey.create({
+      data: {
+        userId: testUser.id,
+        key: `test-key-${Date.now()}`,
+        name: 'Test Bank Key',
+        isActive: true,
+      },
+    });
+    testApiKey = apiKey.key;
   });
 
   afterAll(async () => {
@@ -32,17 +49,21 @@ describe('Employee Bank Accounts API Integration Tests', () => {
         where: { id: testBankAccountId },
       });
     }
-    await prisma.user.deleteMany({
-      where: { email: { contains: 'test-bank' } },
-    });
-    await prisma.$disconnect();
+    if (testUserId) {
+      await prisma.apiKey.deleteMany({
+        where: { userId: testUserId },
+      });
+      await prisma.user.delete({
+        where: { id: testUserId },
+      });
+    }
   });
 
   describe('POST /api/v1/employee-bank-accounts', () => {
     it('should create a new bank account', async () => {
       const response = await request(app)
         .post('/api/v1/employee-bank-accounts')
-        .set('Authorization', `Bearer ${apiKey}`)
+        .set('Authorization', `Bearer ${testApiKey}`)
         .send({
           userId: testUserId,
           accountType: 'checking',
@@ -68,7 +89,7 @@ describe('Employee Bank Accounts API Integration Tests', () => {
     it('should reject invalid account type', async () => {
       const response = await request(app)
         .post('/api/v1/employee-bank-accounts')
-        .set('Authorization', `Bearer ${apiKey}`)
+        .set('Authorization', `Bearer ${testApiKey}`)
         .send({
           userId: testUserId,
           accountType: 'invalid',
@@ -99,7 +120,7 @@ describe('Employee Bank Accounts API Integration Tests', () => {
     it('should list bank accounts', async () => {
       const response = await request(app)
         .get('/api/v1/employee-bank-accounts')
-        .set('Authorization', `Bearer ${apiKey}`)
+        .set('Authorization', `Bearer ${testApiKey}`)
         .expect(200);
 
       expect(Array.isArray(response.body)).toBe(true);
@@ -108,7 +129,7 @@ describe('Employee Bank Accounts API Integration Tests', () => {
     it('should filter by user ID', async () => {
       const response = await request(app)
         .get(`/api/v1/employee-bank-accounts?userId=${testUserId}`)
-        .set('Authorization', `Bearer ${apiKey}`)
+        .set('Authorization', `Bearer ${testApiKey}`)
         .expect(200);
 
       expect(response.body.every((account: any) => account.userId === testUserId)).toBe(true);
@@ -120,7 +141,7 @@ describe('Employee Bank Accounts API Integration Tests', () => {
       if (!testBankAccountId) {
         const createResponse = await request(app)
           .post('/api/v1/employee-bank-accounts')
-          .set('Authorization', `Bearer ${apiKey}`)
+          .set('Authorization', `Bearer ${testApiKey}`)
           .send({
             userId: testUserId,
             accountType: 'checking',
@@ -133,7 +154,7 @@ describe('Employee Bank Accounts API Integration Tests', () => {
 
       const response = await request(app)
         .get(`/api/v1/employee-bank-accounts/${testBankAccountId}`)
-        .set('Authorization', `Bearer ${apiKey}`)
+        .set('Authorization', `Bearer ${testApiKey}`)
         .expect(200);
 
       expect(response.body).toHaveProperty('id', testBankAccountId);
@@ -145,7 +166,7 @@ describe('Employee Bank Accounts API Integration Tests', () => {
     it('should return 404 for non-existent bank account', async () => {
       await request(app)
         .get('/api/v1/employee-bank-accounts/non-existent-id')
-        .set('Authorization', `Bearer ${apiKey}`)
+        .set('Authorization', `Bearer ${testApiKey}`)
         .expect(404);
     });
   });
@@ -155,7 +176,7 @@ describe('Employee Bank Accounts API Integration Tests', () => {
       if (!testBankAccountId) {
         const createResponse = await request(app)
           .post('/api/v1/employee-bank-accounts')
-          .set('Authorization', `Bearer ${apiKey}`)
+          .set('Authorization', `Bearer ${testApiKey}`)
           .send({
             userId: testUserId,
             accountType: 'checking',
@@ -168,7 +189,7 @@ describe('Employee Bank Accounts API Integration Tests', () => {
 
       const response = await request(app)
         .put(`/api/v1/employee-bank-accounts/${testBankAccountId}`)
-        .set('Authorization', `Bearer ${apiKey}`)
+        .set('Authorization', `Bearer ${testApiKey}`)
         .send({
           bankName: 'Updated Bank Name',
           isPrimary: false,
@@ -185,7 +206,7 @@ describe('Employee Bank Accounts API Integration Tests', () => {
       // Create a bank account to delete
       const createResponse = await request(app)
         .post('/api/v1/employee-bank-accounts')
-        .set('Authorization', `Bearer ${apiKey}`)
+        .set('Authorization', `Bearer ${testApiKey}`)
         .send({
           userId: testUserId,
           accountType: 'savings',
@@ -198,13 +219,13 @@ describe('Employee Bank Accounts API Integration Tests', () => {
 
       await request(app)
         .delete(`/api/v1/employee-bank-accounts/${deleteId}`)
-        .set('Authorization', `Bearer ${apiKey}`)
+        .set('Authorization', `Bearer ${testApiKey}`)
         .expect(200);
 
       // Verify it's deleted
       await request(app)
         .get(`/api/v1/employee-bank-accounts/${deleteId}`)
-        .set('Authorization', `Bearer ${apiKey}`)
+        .set('Authorization', `Bearer ${testApiKey}`)
         .expect(404);
     });
   });
@@ -213,7 +234,7 @@ describe('Employee Bank Accounts API Integration Tests', () => {
     it('should get employee bank accounts', async () => {
       const response = await request(app)
         .get(`/api/v1/employees/${testUserId}/bank-accounts`)
-        .set('Authorization', `Bearer ${apiKey}`)
+        .set('Authorization', `Bearer ${testApiKey}`)
         .expect(200);
 
       expect(Array.isArray(response.body)).toBe(true);

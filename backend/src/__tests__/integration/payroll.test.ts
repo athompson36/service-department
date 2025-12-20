@@ -4,25 +4,42 @@
  */
 
 import request from 'supertest';
-import { Express } from 'express';
+import express from 'express';
+import payrollRouter from '../../routes/payroll';
 import prisma from '../../lib/prisma';
-import { createTestApp } from '../setup';
-import { createTestUser, createTestApiKey } from '../utils/testHelpers';
+
+const app = express();
+app.use(express.json());
+app.use('/api/v1/payroll', payrollRouter);
 
 describe('Payroll API Integration Tests', () => {
-  let app: Express;
-  let apiKey: string;
-  let testUserId: string;
   let testPayrollRunId: string;
+  let testUserId: string;
+  let testApiKey: string;
 
   beforeAll(async () => {
-    app = createTestApp();
-    
-    // Create test user and API key
-    const user = await createTestUser();
-    testUserId = user.id;
-    const key = await createTestApiKey(user.id);
-    apiKey = key.key;
+    // Create a test user for payroll tests
+    const testUser = await prisma.user.create({
+      data: {
+        name: 'Test Payroll User',
+        email: `test-payroll-${Date.now()}@example.com`,
+        username: `test-payroll-${Date.now()}`,
+        role: 'staff',
+        isActive: true,
+      },
+    });
+    testUserId = testUser.id;
+
+    // Create a test API key
+    const apiKey = await prisma.apiKey.create({
+      data: {
+        userId: testUser.id,
+        key: `test-key-${Date.now()}`,
+        name: 'Test Payroll Key',
+        isActive: true,
+      },
+    });
+    testApiKey = apiKey.key;
   });
 
   afterAll(async () => {
@@ -35,10 +52,14 @@ describe('Payroll API Integration Tests', () => {
         where: { id: testPayrollRunId },
       });
     }
-    await prisma.user.deleteMany({
-      where: { email: { contains: 'test-payroll' } },
-    });
-    await prisma.$disconnect();
+    if (testUserId) {
+      await prisma.apiKey.deleteMany({
+        where: { userId: testUserId },
+      });
+      await prisma.user.delete({
+        where: { id: testUserId },
+      });
+    }
   });
 
   describe('POST /api/v1/payroll/runs', () => {
@@ -49,7 +70,7 @@ describe('Payroll API Integration Tests', () => {
 
       const response = await request(app)
         .post('/api/v1/payroll/runs')
-        .set('Authorization', `Bearer ${apiKey}`)
+        .set('Authorization', `Bearer ${testApiKey}`)
         .send({
           periodStart: periodStart.toISOString(),
           periodEnd: periodEnd.toISOString(),
@@ -69,7 +90,7 @@ describe('Payroll API Integration Tests', () => {
     it('should reject invalid date ranges', async () => {
       const response = await request(app)
         .post('/api/v1/payroll/runs')
-        .set('Authorization', `Bearer ${apiKey}`)
+        .set('Authorization', `Bearer ${testApiKey}`)
         .send({
           periodStart: new Date('2024-01-15').toISOString(),
           periodEnd: new Date('2024-01-01').toISOString(), // End before start
@@ -96,7 +117,7 @@ describe('Payroll API Integration Tests', () => {
     it('should list payroll runs', async () => {
       const response = await request(app)
         .get('/api/v1/payroll/runs')
-        .set('Authorization', `Bearer ${apiKey}`)
+        .set('Authorization', `Bearer ${testApiKey}`)
         .expect(200);
 
       expect(response.body).toHaveProperty('data');
@@ -107,7 +128,7 @@ describe('Payroll API Integration Tests', () => {
     it('should filter payroll runs by status', async () => {
       const response = await request(app)
         .get('/api/v1/payroll/runs?status=draft')
-        .set('Authorization', `Bearer ${apiKey}`)
+        .set('Authorization', `Bearer ${testApiKey}`)
         .expect(200);
 
       expect(response.body.data.every((run: any) => run.status === 'draft')).toBe(true);
@@ -116,7 +137,7 @@ describe('Payroll API Integration Tests', () => {
     it('should paginate payroll runs', async () => {
       const response = await request(app)
         .get('/api/v1/payroll/runs?limit=10&offset=0')
-        .set('Authorization', `Bearer ${apiKey}`)
+        .set('Authorization', `Bearer ${testApiKey}`)
         .expect(200);
 
       expect(response.body.pagination).toHaveProperty('limit', 10);
@@ -130,7 +151,7 @@ describe('Payroll API Integration Tests', () => {
         // Create a test payroll run first
         const createResponse = await request(app)
           .post('/api/v1/payroll/runs')
-          .set('Authorization', `Bearer ${apiKey}`)
+          .set('Authorization', `Bearer ${testApiKey}`)
           .send({
             periodStart: new Date('2024-01-01').toISOString(),
             periodEnd: new Date('2024-01-15').toISOString(),
@@ -141,7 +162,7 @@ describe('Payroll API Integration Tests', () => {
 
       const response = await request(app)
         .get(`/api/v1/payroll/runs/${testPayrollRunId}`)
-        .set('Authorization', `Bearer ${apiKey}`)
+        .set('Authorization', `Bearer ${testApiKey}`)
         .expect(200);
 
       expect(response.body).toHaveProperty('id', testPayrollRunId);
@@ -152,7 +173,7 @@ describe('Payroll API Integration Tests', () => {
     it('should return 404 for non-existent payroll run', async () => {
       await request(app)
         .get('/api/v1/payroll/runs/non-existent-id')
-        .set('Authorization', `Bearer ${apiKey}`)
+        .set('Authorization', `Bearer ${testApiKey}`)
         .expect(404);
     });
   });
@@ -162,7 +183,7 @@ describe('Payroll API Integration Tests', () => {
       if (!testPayrollRunId) {
         const createResponse = await request(app)
           .post('/api/v1/payroll/runs')
-          .set('Authorization', `Bearer ${apiKey}`)
+          .set('Authorization', `Bearer ${testApiKey}`)
           .send({
             periodStart: new Date('2024-01-01').toISOString(),
             periodEnd: new Date('2024-01-15').toISOString(),
@@ -173,7 +194,7 @@ describe('Payroll API Integration Tests', () => {
 
       const response = await request(app)
         .post(`/api/v1/payroll/runs/${testPayrollRunId}/approve`)
-        .set('Authorization', `Bearer ${apiKey}`)
+        .set('Authorization', `Bearer ${testApiKey}`)
         .expect(200);
 
       expect(response.body.status).toBe('approved');
@@ -186,7 +207,7 @@ describe('Payroll API Integration Tests', () => {
     it('should calculate payroll preview', async () => {
       const response = await request(app)
         .post('/api/v1/payroll/calculate')
-        .set('Authorization', `Bearer ${apiKey}`)
+        .set('Authorization', `Bearer ${testApiKey}`)
         .send({
           periodStart: new Date('2024-01-01').toISOString(),
           periodEnd: new Date('2024-01-15').toISOString(),
@@ -206,7 +227,7 @@ describe('Payroll API Integration Tests', () => {
     it('should get employee payroll history', async () => {
       const response = await request(app)
         .get(`/api/v1/payroll/employees/${testUserId}/history`)
-        .set('Authorization', `Bearer ${apiKey}`)
+        .set('Authorization', `Bearer ${testApiKey}`)
         .expect(200);
 
       expect(Array.isArray(response.body)).toBe(true);
