@@ -441,6 +441,12 @@ async function runE2ETests() {
   if (customerId) {
     console.log(`  DELETE ${API_URL}/api/v1/customers/${customerId}`);
   }
+  if (bankAccountId) {
+    console.log(`  DELETE ${API_URL}/api/v1/employee-bank-accounts/${bankAccountId}`);
+  }
+  if (payrollRunId) {
+    console.log(`  Note: Payroll run ${payrollRunId} may require manual cleanup`);
+  }
   if (apiKey) {
     console.log(`  DELETE ${API_URL}/api/api-keys/<key-id>`);
   }
