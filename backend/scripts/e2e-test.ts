@@ -55,6 +55,8 @@ let billingProfileId: string;
 let jobId: string;
 let quoteId: string;
 let invoiceId: string;
+let payrollRunId: string;
+let bankAccountId: string;
 let apiKey: string | undefined;
 
 async function runE2ETests() {

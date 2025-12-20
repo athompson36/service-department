@@ -186,7 +186,7 @@ npx playwright test --debug
 - `customer-workflow.spec.js` - Customer management workflow
 - `job-workflow.spec.js` - Job management workflow
 - `invoice-workflow.spec.js` - Invoice generation and payment workflow
-- **NEW:** `payroll-workflow.spec.js` (to be created)
+- ✅ `payroll-workflow.spec.js` - Payroll management workflow (created)
 
 **Test Coverage:**
 1. **Authentication Workflow**
@@ -216,13 +216,16 @@ npx playwright test --debug
    - Record payment
    - View payment history
 
-5. **Payroll Workflow (NEW)**
-   - View payroll runs
-   - Create payroll run
-   - Approve payroll
-   - Process payments
-   - View employee payroll history
-   - Manage bank accounts
+5. **Payroll Workflow** ✅ **COMPLETE!**
+   - ✅ View payroll runs
+   - ✅ Create payroll run
+   - ✅ Approve payroll
+   - ✅ Process payments
+   - ✅ View employee payroll history
+   - ✅ Manage bank accounts
+   - ✅ Update labor rates on jobs
+   - ✅ View payroll summary in bookkeeping
+   - ✅ View payroll tax summary in tax page
 
 **Expected Duration:** 10-15 minutes
 
