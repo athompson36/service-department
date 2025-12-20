@@ -4,7 +4,7 @@
  */
 
 import { Router, Request, Response } from 'express';
-import { smsService } from '../services/smsService';
+import { sendSMS } from '../services/smsService';
 import {
   createSMSTemplate,
   getSMSTemplate,
@@ -14,7 +14,8 @@ import {
   handleSMSOptOut,
   isOptedOut,
 } from '../services/smsTemplateService';
-import { authenticateApiKey, AuthenticatedRequest, requireAdmin } from '../middleware/auth';
+import { authenticateApiKey, AuthenticatedRequest } from '../middleware/auth';
+import { requireAdmin } from '../middleware/authorization';
 import { validateId, sanitizeString, validatePhone } from '../utils/validation';
 import { logger } from '../utils/logger';
 import { asyncHandler, NotFoundError, ValidationError } from '../utils/errors';
@@ -30,7 +31,7 @@ smsRouter.use(authenticateApiKey);
  * Send SMS
  */
 smsRouter.post('/send', requireAdmin, asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
-  const { to, message } = req.body;
+  const { to, message } = (req as any).body;
 
   if (!to || !message) {
     throw new ValidationError('to and message are required');
@@ -48,13 +49,13 @@ smsRouter.post('/send', requireAdmin, asyncHandler(async (req: AuthenticatedRequ
 
   const sanitizedMessage = sanitizeString(message, 1600); // SMS max length
 
-  const result = await smsService.sendSMS(to, sanitizedMessage);
+  const result = await sendSMS(to, sanitizedMessage);
 
-  routeLogger.info(`SMS sent: ${result.messageId}`);
+  routeLogger.info(`SMS sent: ${result.messageSid}`);
   res.json({
     success: true,
     data: {
-      messageId: result.messageId,
+      messageId: result.messageSid,
       status: 'sent',
     },
   });
@@ -65,7 +66,7 @@ smsRouter.post('/send', requireAdmin, asyncHandler(async (req: AuthenticatedRequ
  * Create SMS template
  */
 smsRouter.post('/templates', requireAdmin, asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
-  const { name, type, message, variables, isActive } = req.body;
+  const { name, type, message, variables, isActive } = (req as any).body;
 
   if (!name || !type || !message) {
     throw new ValidationError('name, type, and message are required');
@@ -90,7 +91,7 @@ smsRouter.post('/templates', requireAdmin, asyncHandler(async (req: Authenticate
  * Get SMS template
  */
 smsRouter.get('/templates/:id', requireAdmin, asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
-  const { id } = req.params;
+  const { id } = (req as any).params;
 
   if (!validateId(id)) {
     throw new ValidationError('Invalid template ID');
@@ -113,7 +114,7 @@ smsRouter.get('/templates/:id', requireAdmin, asyncHandler(async (req: Authentic
  * Send SMS using template
  */
 smsRouter.post('/send-template', requireAdmin, asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
-  const { templateId, to, variables } = req.body;
+  const { templateId, to, variables } = (req as any).body;
 
   if (!templateId || !to) {
     throw new ValidationError('templateId and to are required');
@@ -149,7 +150,7 @@ smsRouter.post('/send-template', requireAdmin, asyncHandler(async (req: Authenti
  * Get SMS delivery status
  */
 smsRouter.get('/delivery/:messageId', requireAdmin, asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
-  const { messageId } = req.params;
+  const { messageId } = (req as any).params;
 
   const status = await getSMSDeliveryStatus(messageId);
 
@@ -168,7 +169,7 @@ smsRouter.get('/delivery/:messageId', requireAdmin, asyncHandler(async (req: Aut
  * Handle SMS opt-out
  */
 smsRouter.post('/opt-out', asyncHandler(async (req: Request, res: Response) => {
-  const { phoneNumber, reason } = req.body;
+  const { phoneNumber, reason } = (req as any).body;
 
   if (!phoneNumber) {
     throw new ValidationError('phoneNumber is required');
@@ -191,7 +192,7 @@ smsRouter.post('/opt-out', asyncHandler(async (req: Request, res: Response) => {
  * Webhook for SMS delivery status updates
  */
 smsRouter.post('/webhook/delivery', asyncHandler(async (req: Request, res: Response) => {
-  const { messageId, status, deliveredAt, failedAt, failureReason, cost } = req.body;
+  const { messageId, status, deliveredAt, failedAt, failureReason, cost } = (req as any).body;
 
   if (!messageId || !status) {
     throw new ValidationError('messageId and status are required');

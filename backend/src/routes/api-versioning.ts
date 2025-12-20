@@ -4,8 +4,7 @@
  */
 
 import { Router, Response } from 'express';
-import { AuthenticatedRequest, optionalAuth } from '../middleware/auth';
-import { validateRequest } from '../middleware/validation';
+import { AuthenticatedRequest, optionalAuthenticateApiKey } from '../middleware/auth';
 import { param, query } from 'express-validator';
 import { handleRequest } from '../utils/requestHandler';
 import { logger } from '../utils/logger';
@@ -24,7 +23,7 @@ const versioningRouter = Router();
 const routeLogger = logger.withContext('APIVersioningRoutes');
 
 // Apply optional authentication
-versioningRouter.use(optionalAuth);
+versioningRouter.use(optionalAuthenticateApiKey);
 
 /**
  * GET /api/versions
@@ -32,7 +31,6 @@ versioningRouter.use(optionalAuth);
  */
 versioningRouter.get(
   '/versions',
-  validateRequest,
   handleRequest(async (req: AuthenticatedRequest, res: Response) => {
     const versions = getAllAPIVersions();
 
@@ -52,7 +50,6 @@ versioningRouter.get(
  */
 versioningRouter.get(
   '/versions/current',
-  validateRequest,
   handleRequest(async (req: AuthenticatedRequest, res: Response) => {
     const current = getCurrentAPIVersion();
 
@@ -78,9 +75,8 @@ versioningRouter.get(
 versioningRouter.get(
   '/versions/:version',
   [param('version').isString().matches(/^v\d+$/)],
-  validateRequest,
   handleRequest(async (req: AuthenticatedRequest, res: Response) => {
-    const { version } = req.params;
+    const { version } = (req as any).params;
 
     const apiVersion = getAPIVersion(version);
 
@@ -115,9 +111,16 @@ versioningRouter.get(
     param('fromVersion').isString().matches(/^v\d+$/),
     param('toVersion').isString().matches(/^v\d+$/),
   ],
-  validateRequest,
   handleRequest(async (req: AuthenticatedRequest, res: Response) => {
-    const { fromVersion, toVersion } = req.params;
+    const { fromVersion, toVersion } = (req as any).params;
+    if (!fromVersion || !toVersion) {
+      return res.status(400).json({
+        error: {
+          code: 'VALIDATION_ERROR',
+          message: 'fromVersion and toVersion are required',
+        },
+      });
+    }
 
     const guide = getMigrationGuide(fromVersion, toVersion);
 
@@ -146,7 +149,6 @@ versioningRouter.get(
  */
 versioningRouter.get(
   '/versions/supported',
-  validateRequest,
   handleRequest(async (req: AuthenticatedRequest, res: Response) => {
     const versions = getSupportedVersions();
     const current = getCurrentAPIVersion();
@@ -167,17 +169,23 @@ versioningRouter.get(
  */
 versioningRouter.get(
   '/version-info',
-  validateRequest,
   handleRequest(async (req: AuthenticatedRequest, res: Response) => {
     const version = extractAPIVersion(req);
+    if (!version) {
+      return res.status(400).json({
+        error: {
+          code: 'INVALID_API_VERSION',
+          message: 'API version is required',
+        },
+      });
+    }
     const versionInfo = getVersioningInfo(version);
 
     // Check for deprecation warning for current endpoint
-    const warning = getDeprecationWarning(version, req.path, req.method);
+    const warning = getDeprecationWarning(version, (req as any).path, (req as any).method);
 
     return res.json({
       data: {
-        version,
         ...versionInfo,
         deprecationWarning: warning || null,
       },
@@ -195,9 +203,9 @@ versioningRouter.get(
     query('version').optional().isString().matches(/^v\d+$/),
     query('endpoint').optional().isString(),
   ],
-  validateRequest,
   handleRequest(async (req: AuthenticatedRequest, res: Response) => {
-    const { version, endpoint } = req.query;
+    const { version, endpoint } = (req as any).query;
+    const path = (req as any).path;
 
     // Note: This would query from database in full implementation
     // For now, return empty array as placeholder

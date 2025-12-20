@@ -258,7 +258,7 @@ export async function getEmployeeDashboard(
       earnings: monthEarnings > 0 ? monthEarnings : undefined,
     },
     upcoming: {
-      jobs: upcomingJobs.map(assignment => ({
+      jobs: upcomingJobs.map((assignment: any) => ({
         id: assignment.job.id,
         jobNumber: assignment.job.jobNumber || undefined,
         customerName: assignment.job.customer.name,
@@ -273,7 +273,7 @@ export async function getEmployeeDashboard(
       onTimeRate: performance?.jobs.onTimeCompletionRate || 0,
       efficiency: performance?.efficiency.revenuePerHour || 0,
     },
-    notifications: notifications.map(n => ({
+    notifications: notifications.map((n: any) => ({
       id: n.id,
       type: n.type,
       title: n.title,
@@ -386,7 +386,7 @@ export async function getEmployeeJobs(
     take: options?.limit || 50,
   });
 
-  return assignments.map(a => ({
+  return assignments.map((a: any) => ({
     id: a.job.id,
     jobNumber: a.job.jobNumber || undefined,
     customerName: a.job.customer.name,

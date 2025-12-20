@@ -9,8 +9,12 @@ import {
 } from "../services/complianceService";
 import { Prisma } from "@prisma/client";
 import { authenticateApiKey } from "../middleware/auth";
+import { asyncHandler, ValidationError } from "../utils/errors";
+import { logger } from "../utils/logger";
+import { sanitizeString } from "../utils/validation";
 
 export const complianceRouter = Router();
+const routeLogger = logger.withContext('ComplianceRoute');
 
 // Apply authentication to all compliance routes (sensitive compliance data)
 complianceRouter.use(authenticateApiKey);
@@ -148,7 +152,7 @@ complianceRouter.get("/types", async (req: Request, res: Response) => {
     });
 
     res.json({
-      data: types.map(t => t.type),
+      data: types.map((t: any) => t.type),
     });
   } catch (error: any) {
     console.error("Error fetching compliance types:", error);

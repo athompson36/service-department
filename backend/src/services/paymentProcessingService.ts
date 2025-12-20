@@ -211,10 +211,7 @@ export async function processPaymentWebhook(
         amount: paymentData.amount,
       };
     } catch (error: any) {
-      paymentLogger.error('Error matching payment to invoice', {
-        invoiceId: paymentData.invoiceId,
-        error: error.message,
-      });
+      paymentLogger.error('Error matching payment to invoice', error instanceof Error ? error : new Error(String(error)));
       return { processed: false };
     }
   }

@@ -4,8 +4,7 @@
  */
 
 import { Router, Response } from 'express';
-import { AuthenticatedRequest, requireAuth } from '../middleware/auth';
-import { validateRequest } from '../middleware/validation';
+import { AuthenticatedRequest, authenticateApiKey } from '../middleware/auth';
 import { param, query, body } from 'express-validator';
 import { handleRequest } from '../utils/requestHandler';
 import { logger } from '../utils/logger';
@@ -22,7 +21,7 @@ const jobPhotosRouter = Router();
 const routeLogger = logger.withContext('JobPhotosRoutes');
 
 // Apply authentication to all routes
-jobPhotosRouter.use(requireAuth);
+jobPhotosRouter.use(authenticateApiKey);
 
 /**
  * GET /api/job-photos/:jobId
@@ -36,10 +35,9 @@ jobPhotosRouter.get(
     query('uploadedBy').optional().isString(),
     query('limit').optional().isInt({ min: 1, max: 500 }),
   ],
-  validateRequest,
   handleRequest(async (req: AuthenticatedRequest, res: Response) => {
-    const { jobId } = req.params;
-    const { category, uploadedBy, limit } = req.query;
+    const { jobId } = (req as any).params;
+    const { category, uploadedBy, limit } = (req as any).query;
 
     const photos = await getJobPhotos(jobId, {
       category: category as any,
@@ -69,9 +67,8 @@ jobPhotosRouter.get(
 jobPhotosRouter.get(
   '/:jobId/summary',
   [param('jobId').isString().notEmpty()],
-  validateRequest,
   handleRequest(async (req: AuthenticatedRequest, res: Response) => {
-    const { jobId } = req.params;
+    const { jobId } = (req as any).params;
 
     const summary = await getJobPhotoSummary(jobId);
 
@@ -91,9 +88,8 @@ jobPhotosRouter.get(
     param('jobId').isString().notEmpty(),
     param('category').isIn(['before', 'during', 'after', 'material', 'issue', 'completion']),
   ],
-  validateRequest,
   handleRequest(async (req: AuthenticatedRequest, res: Response) => {
-    const { jobId, category } = req.params;
+    const { jobId, category } = (req as any).params;
 
     const photos = await getJobPhotosByCategory(jobId, category as any);
 
@@ -119,10 +115,9 @@ jobPhotosRouter.patch(
     body('tags').optional().isArray(),
     body('tags.*').optional().isString(),
   ],
-  validateRequest,
   handleRequest(async (req: AuthenticatedRequest, res: Response) => {
-    const { photoId } = req.params;
-    const { category, tags } = req.body;
+    const { photoId } = (req as any).params;
+    const { category, tags } = (req as any).body;
 
     const photo = await categorizePhoto(photoId, category, tags);
 
@@ -145,9 +140,8 @@ jobPhotosRouter.patch(
 jobPhotosRouter.delete(
   '/:photoId',
   [param('photoId').isString().notEmpty()],
-  validateRequest,
   handleRequest(async (req: AuthenticatedRequest, res: Response) => {
-    const { photoId } = req.params;
+    const { photoId } = (req as any).params;
 
     await deleteJobPhoto(photoId);
 
@@ -172,9 +166,8 @@ jobPhotosRouter.get(
     query('startDate').optional().isISO8601().toDate(),
     query('endDate').optional().isISO8601().toDate(),
   ],
-  validateRequest,
   handleRequest(async (req: AuthenticatedRequest, res: Response) => {
-    const { startDate, endDate } = req.query;
+    const { startDate, endDate } = (req as any).query;
 
     const statistics = await getPhotoStatistics({
       startDate: startDate as Date | undefined,

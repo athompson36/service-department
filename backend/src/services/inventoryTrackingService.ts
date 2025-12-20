@@ -105,7 +105,7 @@ export async function getPartInventory(partId: string): Promise<InventoryRecord 
 
   // Calculate reserved quantity (materials for active jobs)
   const reservedQuantity = part.jobMaterials.reduce(
-    (sum, m) => sum + Number(m.quantity),
+    (sum: any, m: any) => sum + Number(m.quantity),
     0
   );
 

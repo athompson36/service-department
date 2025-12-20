@@ -74,7 +74,7 @@ export async function checkKeyRotation(
       daysUntilExpiration,
     };
   } catch (error: any) {
-    log.error('Failed to check key rotation', { error: error.message, keyId });
+    log.error('Failed to check key rotation', error instanceof Error ? error : new Error(String(error)));
     return { needsRotation: false };
   }
 }
@@ -170,7 +170,7 @@ export async function rotateApiKey(
       newKey: newKeyValue, // Return new key (user should save this)
     };
   } catch (error: any) {
-    log.error('Failed to rotate API key', { error: error.message, keyId });
+    log.error('Failed to rotate API key', error instanceof Error ? error : new Error(String(error)));
 
     await logAuditEvent({
       userId,
@@ -252,7 +252,7 @@ export async function getKeysNeedingRotation(
 
     return keysNeedingRotation;
   } catch (error: any) {
-    log.error('Failed to get keys needing rotation', { error: error.message });
+    log.error('Failed to get keys needing rotation', error instanceof Error ? error : new Error(String(error)));
     return [];
   }
 }

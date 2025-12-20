@@ -85,7 +85,7 @@ supplierInvoicesRouter.get("/", asyncHandler(async (req: Request, res: Response)
   });
 
   // Convert Decimal amounts to numbers for JSON serialization
-  const serializedInvoices = supplierInvoices.map(inv => ({
+  const serializedInvoices = supplierInvoices.map((inv: any) => ({
     ...inv,
     amount: parseFloat(inv.amount.toString()),
   }));

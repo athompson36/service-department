@@ -60,7 +60,10 @@ transcriptionRouter.post("/audio", upload.single("audio"), asyncHandler(async (r
   // Sanitize inputs
   const sanitizedLanguage = language ? sanitizeString(language, 10) : undefined;
   const sanitizedPrompt = prompt ? sanitizeString(prompt, 500) : undefined;
-  const sanitizedResponseFormat = responseFormat ? sanitizeString(responseFormat, 50) : "verbose_json";
+  const validFormats = ['json', 'text', 'srt', 'verbose_json', 'vtt'];
+  const sanitizedResponseFormat = responseFormat && validFormats.includes(responseFormat) 
+    ? responseFormat as 'json' | 'text' | 'srt' | 'verbose_json' | 'vtt'
+    : "verbose_json" as const;
 
   const result = await transcribeAudio(req.file.buffer, {
     language: sanitizedLanguage,
@@ -139,18 +142,9 @@ transcriptionRouter.post("/audio/base64", asyncHandler(async (req: Request, res:
   routeLogger.info('Audio transcribed from base64 successfully');
   res.json({
     data: result,
-      message: "Audio transcribed successfully",
-    });
-  } catch (error: any) {
-    console.error("Error transcribing audio from base64:", error);
-    res.status(500).json({
-      error: {
-        code: "INTERNAL_ERROR",
-        message: error.message || "Failed to transcribe audio",
-      },
-    });
-  }
-});
+    message: "Audio transcribed successfully",
+  });
+}));
 
 /**
  * POST /api/transcription/ocr

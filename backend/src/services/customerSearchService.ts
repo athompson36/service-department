@@ -118,8 +118,8 @@ export async function searchCustomers(
   for (const customer of customers) {
     const jobCount = customer.jobs.length;
     const lastJob = customer.jobs[0];
-    const totalRevenue = customer.jobs.reduce((sum, job) =>
-      sum + job.invoices.reduce((s, inv) => s + Number(inv.total), 0), 0
+    const totalRevenue = customer.jobs.reduce((sum: any, job: any) =>
+      sum + job.invoices.reduce((s: any, inv: any) => s + Number(inv.total), 0), 0
     );
 
     // Apply filters
@@ -149,7 +149,7 @@ export async function searchCustomers(
 
     // Check city/state from billing profiles
     if (options.city || options.state) {
-      const hasMatchingLocation = customer.billingProfiles.some(profile =>
+      const hasMatchingLocation = customer.billingProfiles.some((profile: any) =>
         (!options.city || profile.city?.toLowerCase() === options.city.toLowerCase()) &&
         (!options.state || profile.state?.toLowerCase() === options.state.toLowerCase())
       );
@@ -242,7 +242,7 @@ export async function getCustomerSuggestions(
     },
   });
 
-  return customers.map(customer => ({
+  return customers.map((customer: any) => ({
     id: customer.id,
     name: customer.name,
     phone: customer.phone || undefined,
@@ -303,7 +303,7 @@ export async function findPotentialDuplicates(
     take: 20,
   });
 
-  return customers.map(customer => ({
+  return customers.map((customer: any) => ({
     id: customer.id,
     name: customer.name,
     phone: customer.phone || undefined,
@@ -352,7 +352,7 @@ export async function getRecentCustomers(
     },
   });
 
-  return customers.map(customer => ({
+  return customers.map((customer: any) => ({
     id: customer.id,
     name: customer.name,
     phone: customer.phone || undefined,

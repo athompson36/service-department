@@ -55,7 +55,7 @@ export async function getUserNotificationPreferences(userId: string): Promise<No
       inApp: true,
     };
   } catch (error) {
-    notificationLogger.error('Error getting notification preferences', error);
+    notificationLogger.error('Error getting notification preferences', error instanceof Error ? error : new Error(String(error)));
     // Return default preferences on error
     return {
       email: true,
@@ -109,7 +109,7 @@ export async function sendNotification(notification: NotificationData): Promise<
         await sendEmail(email.id, { skipApproval: true });
         results.emailSent = true;
       } catch (error) {
-        notificationLogger.error('Error sending notification email', error);
+        notificationLogger.error('Error sending notification email', error instanceof Error ? error : new Error(String(error)));
         results.emailSent = false;
       }
     }
@@ -120,7 +120,7 @@ export async function sendNotification(notification: NotificationData): Promise<
         await sendSMS(notification.recipientPhone, notification.message);
         results.smsSent = true;
       } catch (error) {
-        notificationLogger.error('Error sending notification SMS', error);
+        notificationLogger.error('Error sending notification SMS', error instanceof Error ? error : new Error(String(error)));
         results.smsSent = false;
       }
     }
@@ -137,7 +137,7 @@ export async function sendNotification(notification: NotificationData): Promise<
         });
         results.pushSent = true;
       } catch (error) {
-        notificationLogger.error('Error sending push notification', error);
+        notificationLogger.error('Error sending push notification', error instanceof Error ? error : new Error(String(error)));
         results.pushSent = false;
       }
     }
@@ -157,14 +157,14 @@ export async function sendNotification(notification: NotificationData): Promise<
         });
         results.inAppCreated = true;
       } catch (error) {
-        notificationLogger.error('Error creating in-app notification', error);
+        notificationLogger.error('Error creating in-app notification', error instanceof Error ? error : new Error(String(error)));
         results.inAppCreated = false;
       }
     }
 
     return results;
   } catch (error) {
-    notificationLogger.error('Error sending unified notification', error);
+    notificationLogger.error('Error sending unified notification', error instanceof Error ? error : new Error(String(error)));
     throw error;
   }
 }

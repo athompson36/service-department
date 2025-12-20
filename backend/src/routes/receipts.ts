@@ -35,10 +35,10 @@ if (!fs.existsSync(receiptsDir)) {
 
 // Configure multer for receipt image uploads
 const storage = multer.diskStorage({
-  destination: (req, file, cb) => {
+  destination: (req: any, file: any, cb: any) => {
     cb(null, receiptsDir);
   },
-  filename: (req, file, cb) => {
+  filename: (req: any, file: any, cb: any) => {
     const uniqueSuffix = `${Date.now()}-${Math.round(Math.random() * 1e9)}`;
     const ext = path.extname(file.originalname);
     const baseName = path.basename(file.originalname, ext);
@@ -47,7 +47,7 @@ const storage = multer.diskStorage({
   },
 });
 
-const fileFilter = (req: Request, file: Express.Multer.File, cb: multer.FileFilterCallback) => {
+const fileFilter = (req: Request, file: any, cb: multer.FileFilterCallback) => {
   const allowedMimes = [
     'image/jpeg',
     'image/jpg',
@@ -76,11 +76,11 @@ const upload = multer({
  * Upload a receipt image and process it
  */
 receiptsRouter.post('/upload', upload.single('receipt'), asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
-  if (!req.file) {
+  if (!(req as any).file) {
     throw new ValidationError('Receipt image is required');
   }
 
-  const { notes, jobId, category } = req.body;
+  const { notes, jobId, category } = (req as any).body;
   const userId = req.user?.id;
   
   routeLogger.debug('Uploading receipt', { jobId, category });
@@ -109,7 +109,7 @@ receiptsRouter.post('/upload', upload.single('receipt'), asyncHandler(async (req
     let confidence = 0;
 
     try {
-      const enhancedResult = await processReceiptEnhanced(req.file.path, {
+      const enhancedResult = await processReceiptEnhanced((req as any).file.path, {
         maxRetries: 3,
         minConfidence: 60,
         enableCategorization: !category, // Only categorize if category not provided
@@ -143,12 +143,12 @@ receiptsRouter.post('/upload', upload.single('receipt'), asyncHandler(async (req
     // Create receipt record
     const receipt = await prisma.receipt.create({
       data: {
-        imageUrl: `/api/receipts/${req.file.filename}/view`,
-        fileName: req.file.filename,
-        originalName: req.file.originalname,
-        mimeType: req.file.mimetype,
-        fileSize: req.file.size,
-        filePath: req.file.path,
+        imageUrl: `/api/receipts/${(req as any).file.filename}/view`,
+        fileName: (req as any).file.filename,
+        originalName: (req as any).file.originalname,
+        mimeType: (req as any).file.mimetype,
+        fileSize: (req as any).file.size,
+        filePath: (req as any).file.path,
         ocrText: ocrText || null,
         extractedDataJson: extractedData ? (extractedData as any) : null,
         category: finalCategory,
@@ -181,7 +181,7 @@ receiptsRouter.post('/upload', upload.single('receipt'), asyncHandler(async (req
  */
 receiptsRouter.get('/', async (req: AuthenticatedRequest, res: Response) => {
   try {
-    const { status, category, assigned, limit, offset } = req.query;
+    const { status, category, assigned, limit, offset } = (req as any).query;
 
     const where: any = {};
     if (status) where.status = status;
@@ -248,7 +248,7 @@ receiptsRouter.get('/', async (req: AuthenticatedRequest, res: Response) => {
  */
 receiptsRouter.get('/:id', async (req: AuthenticatedRequest, res: Response) => {
   try {
-    const { id } = req.params;
+    const { id } = (req as any).params;
 
     const receipt = await prisma.receipt.findUnique({
       where: { id },
@@ -285,7 +285,7 @@ receiptsRouter.get('/:id', async (req: AuthenticatedRequest, res: Response) => {
  */
 receiptsRouter.post('/:id/process', requireAdmin, async (req: AuthenticatedRequest, res: Response) => {
   try {
-    const { id } = req.params;
+    const { id } = (req as any).params;
 
     const receipt = await prisma.receipt.findUnique({
       where: { id },
@@ -345,7 +345,7 @@ receiptsRouter.post('/:id/process', requireAdmin, async (req: AuthenticatedReque
  */
 receiptsRouter.get('/:id/assignments', async (req: AuthenticatedRequest, res: Response) => {
   try {
-    const { id } = req.params;
+    const { id } = (req as any).params;
 
     const assignments = await findReceiptAssignments(id);
 
@@ -368,8 +368,8 @@ receiptsRouter.get('/:id/assignments', async (req: AuthenticatedRequest, res: Re
  */
 receiptsRouter.post('/:id/assign', async (req: AuthenticatedRequest, res: Response) => {
   try {
-    const { id } = req.params;
-    const { type, assignmentId } = req.body;
+    const { id } = (req as any).params;
+    const { type, assignmentId } = (req as any).body;
 
     if (!type || !assignmentId) {
       return res.status(400).json({
@@ -410,7 +410,7 @@ receiptsRouter.post('/:id/assign', async (req: AuthenticatedRequest, res: Respon
  */
 receiptsRouter.get('/:id/image', async (req: AuthenticatedRequest, res: Response) => {
   try {
-    const { id } = req.params;
+    const { id } = (req as any).params;
 
     const receipt = await prisma.receipt.findUnique({
       where: { id },
@@ -450,7 +450,7 @@ receiptsRouter.get('/:id/image', async (req: AuthenticatedRequest, res: Response
  */
 receiptsRouter.delete('/:id', requireAdmin, async (req: AuthenticatedRequest, res: Response) => {
   try {
-    const { id } = req.params;
+    const { id } = (req as any).params;
 
     const receipt = await prisma.receipt.findUnique({
       where: { id },

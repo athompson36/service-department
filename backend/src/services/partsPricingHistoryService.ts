@@ -217,7 +217,7 @@ export async function getMultiplePartsPricingHistory(
         results.set(partId, history);
       }
     } catch (error) {
-      pricingLogger.error('Error getting pricing history for part', { partId, error });
+      pricingLogger.error('Error getting pricing history for part', error instanceof Error ? error : new Error(String(error)));
     }
   }
 

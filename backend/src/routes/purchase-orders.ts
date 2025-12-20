@@ -86,7 +86,7 @@ purchaseOrdersRouter.get("/", asyncHandler(async (req: Request, res: Response) =
  * Get a single purchase order by ID
  */
 purchaseOrdersRouter.get("/:id", asyncHandler(async (req: Request, res: Response) => {
-  const { id } = req.params;
+  const { id } = (req as any).params;
   
   routeLogger.debug(`Fetching purchase order: ${id}`);
 
@@ -210,7 +210,7 @@ purchaseOrdersRouter.post("/", asyncHandler(async (req: Request, res: Response) 
  * Requires admin role
  */
 purchaseOrdersRouter.post("/:id/approve", authenticateApiKey, requireAdmin, asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
-  const { id } = req.params;
+  const { id } = (req as any).params;
   
   routeLogger.debug(`Approving purchase order: ${id}`);
 
@@ -260,7 +260,7 @@ purchaseOrdersRouter.post("/:id/approve", authenticateApiKey, requireAdmin, asyn
  * Requires approval first
  */
 purchaseOrdersRouter.post("/:id/issue", asyncHandler(async (req: Request, res: Response) => {
-  const { id } = req.params;
+  const { id } = (req as any).params;
   
   routeLogger.debug(`Issuing purchase order: ${id}`);
 
@@ -310,7 +310,7 @@ purchaseOrdersRouter.post("/:id/issue", asyncHandler(async (req: Request, res: R
  * Mark purchase order as received
  */
 purchaseOrdersRouter.post("/:id/receive", asyncHandler(async (req: Request, res: Response) => {
-  const { id } = req.params;
+  const { id } = (req as any).params;
   
   routeLogger.debug(`Receiving purchase order: ${id}`);
 
@@ -350,7 +350,7 @@ purchaseOrdersRouter.post("/:id/receive", asyncHandler(async (req: Request, res:
  * Cancel a purchase order
  */
 purchaseOrdersRouter.post("/:id/cancel", asyncHandler(async (req: Request, res: Response) => {
-  const { id } = req.params;
+  const { id } = (req as any).params;
   
   routeLogger.debug(`Cancelling purchase order: ${id}`);
 
@@ -389,7 +389,7 @@ purchaseOrdersRouter.post("/:id/cancel", asyncHandler(async (req: Request, res: 
  * Update a purchase order
  */
 purchaseOrdersRouter.put("/:id", asyncHandler(async (req: Request, res: Response) => {
-  const { id } = req.params;
+  const { id } = (req as any).params;
   const updateData = req.body;
   
   routeLogger.debug(`Updating purchase order: ${id}`);
@@ -452,7 +452,7 @@ purchaseOrdersRouter.put("/:id", asyncHandler(async (req: Request, res: Response
  * Delete a purchase order (only if draft)
  */
 purchaseOrdersRouter.delete("/:id", asyncHandler(async (req: Request, res: Response) => {
-  const { id } = req.params;
+  const { id } = (req as any).params;
   
   routeLogger.debug(`Deleting purchase order: ${id}`);
 
@@ -487,7 +487,7 @@ purchaseOrdersRouter.delete("/:id", asyncHandler(async (req: Request, res: Respo
  */
 purchaseOrdersRouter.get("/:id/materials", async (req: Request, res: Response) => {
   try {
-    const { id } = req.params;
+    const { id } = (req as any).params;
 
     const purchaseOrder = await prisma.purchaseOrder.findUnique({
       where: { id },

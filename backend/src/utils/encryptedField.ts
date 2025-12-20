@@ -22,7 +22,7 @@ export const ENCRYPTED_FIELDS: Record<string, string[]> = {
  * Prisma middleware for automatic encryption/decryption
  */
 export function encryptedFieldMiddleware(): Prisma.Middleware {
-  return async (params, next) => {
+  return async (params: any, next: any) => {
     const model = params.model;
     if (!model || !ENCRYPTED_FIELDS[model]) {
       return next(params);

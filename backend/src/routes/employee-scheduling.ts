@@ -4,8 +4,7 @@
  */
 
 import { Router, Response } from 'express';
-import { AuthenticatedRequest, requireAuth } from '../middleware/auth';
-import { validateRequest } from '../middleware/validation';
+import { AuthenticatedRequest, authenticateApiKey } from '../middleware/auth';
 import { param, query, body } from 'express-validator';
 import { handleRequest } from '../utils/requestHandler';
 import { logger } from '../utils/logger';
@@ -21,7 +20,7 @@ const schedulingRouter = Router();
 const routeLogger = logger.withContext('EmployeeSchedulingRoutes');
 
 // Apply authentication to all routes
-schedulingRouter.use(requireAuth);
+schedulingRouter.use(authenticateApiKey);
 
 /**
  * GET /api/employee-scheduling/:employeeId
@@ -34,10 +33,9 @@ schedulingRouter.get(
     query('startDate').isISO8601().toDate(),
     query('endDate').isISO8601().toDate(),
   ],
-  validateRequest,
   handleRequest(async (req: AuthenticatedRequest, res: Response) => {
-    const { employeeId } = req.params;
-    const { startDate, endDate } = req.query;
+    const { employeeId } = (req as any).params;
+    const { startDate, endDate } = (req as any).query;
 
     // Check if user has permission (admin or own employee ID)
     if (req.user?.role !== 'admin' && req.user?.id !== employeeId) {
@@ -77,9 +75,8 @@ schedulingRouter.get(
     query('employeeIds.*').optional().isString(),
     query('includeAvailable').optional().isBoolean(),
   ],
-  validateRequest,
   handleRequest(async (req: AuthenticatedRequest, res: Response) => {
-    const { startDate, endDate, employeeIds, includeAvailable } = req.query;
+    const { startDate, endDate, employeeIds, includeAvailable } = (req as any).query;
 
     const schedules = await getAllEmployeesSchedules(
       startDate as Date,
@@ -113,9 +110,8 @@ schedulingRouter.get(
     query('requiredSkills').optional().isArray(),
     query('requiredSkills.*').optional().isString(),
   ],
-  validateRequest,
   handleRequest(async (req: AuthenticatedRequest, res: Response) => {
-    const { startTime, duration, excludeEmployeeIds, requiredSkills } = req.query;
+    const { startTime, duration, excludeEmployeeIds, requiredSkills } = (req as any).query;
 
     const available = await getAvailableEmployees(
       startTime as Date,
@@ -149,10 +145,9 @@ schedulingRouter.post(
     body('type').isIn(['vacation', 'sick', 'personal', 'holiday', 'other']),
     body('notes').optional().isString(),
   ],
-  validateRequest,
   handleRequest(async (req: AuthenticatedRequest, res: Response) => {
-    const { employeeId } = req.params;
-    const { startDate, endDate, type, notes } = req.body;
+    const { employeeId } = (req as any).params;
+    const { startDate, endDate, type, notes } = (req as any).body;
 
     // Check if user has permission (admin or own employee ID)
     if (req.user?.role !== 'admin' && req.user?.id !== employeeId) {
@@ -190,9 +185,8 @@ schedulingRouter.get(
     query('startDate').optional().isISO8601().toDate(),
     query('endDate').optional().isISO8601().toDate(),
   ],
-  validateRequest,
   handleRequest(async (req: AuthenticatedRequest, res: Response) => {
-    const { employeeId, status, startDate, endDate } = req.query;
+    const { employeeId, status, startDate, endDate } = (req as any).query;
 
     const requests = await getTimeOffRequests({
       employeeId: employeeId as string | undefined,

@@ -14,7 +14,7 @@ import {
   AgentId,
   AI_AGENTS,
 } from '../config/aiAgents';
-import { executeAgentTask, isAgentEnabled, getAgentStatus, getAllAgentStatuses } from '../services/aiAgentService';
+import { executeAgentTask, executeAgentTaskStream, isAgentEnabled, getAgentStatus, getAllAgentStatuses } from '../services/aiAgentService';
 import { validateId, sanitizeString } from '../utils/validation';
 import { logger } from '../utils/logger';
 import { asyncHandler, NotFoundError, ValidationError, ForbiddenError } from '../utils/errors';
@@ -70,7 +70,7 @@ aiAgentsRouter.get('/', asyncHandler(async (req: AuthenticatedRequest, res: Resp
  * Get specific agent configuration and status
  */
 aiAgentsRouter.get('/:id', asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
-  const { id } = req.params;
+  const { id } = (req as Request).params;
   
   routeLogger.debug(`Fetching AI agent: ${id}`);
 
@@ -101,8 +101,8 @@ aiAgentsRouter.get('/:id', asyncHandler(async (req: AuthenticatedRequest, res: R
  * Update agent context (admin only)
  */
 aiAgentsRouter.put('/:id/context', requireAdmin, asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
-  const { id } = req.params;
-  const { context } = req.body;
+  const { id } = (req as Request).params;
+  const { context } = (req as Request).body;
   
   routeLogger.debug(`Updating context for AI agent: ${id}`);
 
@@ -138,7 +138,7 @@ aiAgentsRouter.put('/:id/context', requireAdmin, asyncHandler(async (req: Authen
  * Get agent status
  */
 aiAgentsRouter.get('/:id/status', asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
-  const { id } = req.params;
+  const { id } = (req as Request).params;
   
   routeLogger.debug(`Fetching status for AI agent: ${id}`);
 
@@ -162,8 +162,8 @@ aiAgentsRouter.get('/:id/status', asyncHandler(async (req: AuthenticatedRequest,
  */
 aiAgentsRouter.post('/:id/test', requireAdmin, async (req: AuthenticatedRequest, res: Response) => {
   try {
-    const { id } = req.params;
-    const { messages, model, temperature, maxTokens } = req.body;
+    const { id } = (req as Request).params;
+    const { messages, model, temperature, maxTokens } = (req as Request).body;
 
     if (!Object.values(AI_AGENTS).some((agent: { id: string }) => agent.id === id)) {
       return res.status(404).json({
@@ -236,8 +236,8 @@ aiAgentsRouter.post('/:id/test', requireAdmin, async (req: AuthenticatedRequest,
  */
 aiAgentsRouter.post('/:id/test/stream', requireAdmin, async (req: AuthenticatedRequest, res: Response) => {
   try {
-    const { id } = req.params;
-    const { messages, model, temperature, maxTokens } = req.body;
+    const { id } = (req as Request).params;
+    const { messages, model, temperature, maxTokens } = (req as Request).body;
 
     if (!Object.values(AI_AGENTS).some((agent: { id: string }) => agent.id === id)) {
       return res.status(404).json({

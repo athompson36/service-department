@@ -1,5 +1,11 @@
 import { Router, Request, Response } from "express";
 import prisma from "../lib/prisma";
+import { asyncHandler } from "../utils/errors";
+import { ValidationError, NotFoundError } from "../utils/errors";
+import { logger } from "../utils/logger";
+import { sanitizeString, validateId } from "../utils/validation";
+
+const routeLogger = logger.withContext('SupplierPartsRoute');
 
 export const supplierPartsRouter = Router();
 
@@ -155,14 +161,15 @@ supplierPartsRouter.post("/", async (req: Request, res: Response) => {
       });
     }
 
-  // Sanitize inputs
-  const sanitizedDescription = supplierDescription ? sanitizeString(supplierDescription, 1000) : null;
+    // Sanitize inputs
+    const sanitizedSku = sanitizeString(supplierSku, 100);
+    const sanitizedDescription = supplierDescription ? sanitizeString(supplierDescription, 1000) : null;
 
-  const supplierPart = await prisma.supplierPart.create({
-    data: {
-      partId,
-      supplierId,
-      supplierSku: sanitizedSku,
+    const supplierPart = await prisma.supplierPart.create({
+      data: {
+        partId,
+        supplierId,
+        supplierSku: sanitizedSku,
       supplierDescription: sanitizedDescription,
       lastCost: lastCost ? parseFloat(lastCost.toString()) : null,
       pricingJson: pricingJson || null,
@@ -187,7 +194,24 @@ supplierPartsRouter.post("/", async (req: Request, res: Response) => {
 
   routeLogger.info(`Created supplier part: ${supplierPart.id}`);
   res.status(201).json({ data: supplierPart });
-}));
+  } catch (error: any) {
+    if (error.code === 'P2002') {
+      return res.status(409).json({
+        error: {
+          code: "DUPLICATE",
+          message: "Supplier part with this SKU already exists for this supplier",
+        },
+      });
+    }
+    console.error("Error creating supplier part:", error);
+    res.status(500).json({
+      error: {
+        code: "INTERNAL_ERROR",
+        message: "Failed to create supplier part",
+      },
+    });
+  }
+});
 
 /**
  * PUT /api/supplier-parts/:id
@@ -267,7 +291,16 @@ supplierPartsRouter.delete("/:id", async (req: Request, res: Response) => {
 
   routeLogger.info(`Deleted supplier part: ${id}`);
   res.status(204).send();
-}));
+  } catch (error: any) {
+    console.error("Error deleting supplier part:", error);
+    res.status(500).json({
+      error: {
+        code: "INTERNAL_ERROR",
+        message: "Failed to delete supplier part",
+      },
+    });
+  }
+});
 
 
 

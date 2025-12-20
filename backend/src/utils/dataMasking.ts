@@ -121,17 +121,17 @@ export function maskPII<T extends Record<string, any>>(obj: T): T {
   ];
 
   for (const field of piiFields) {
-    if (masked[field]) {
+    if ((masked as any)[field]) {
       if (field.includes('email')) {
-        masked[field] = maskEmail(masked[field]);
+        (masked as any)[field] = maskEmail((masked as any)[field]);
       } else if (field.includes('phone') || field.includes('mobile')) {
-        masked[field] = maskPhone(masked[field]);
+        (masked as any)[field] = maskPhone((masked as any)[field]);
       } else if (field.includes('card') || field.includes('credit')) {
-        masked[field] = maskCreditCard(masked[field]);
+        (masked as any)[field] = maskCreditCard((masked as any)[field]);
       } else if (field.includes('ssn') || field.includes('social')) {
-        masked[field] = maskSSN(masked[field]);
+        (masked as any)[field] = maskSSN((masked as any)[field]);
       } else if (field.includes('address')) {
-        masked[field] = maskAddress(masked[field]);
+        (masked as any)[field] = maskAddress((masked as any)[field]);
       }
     }
   }

@@ -118,7 +118,7 @@ export async function getTimeEntries(
     take: options?.limit,
   });
 
-  return timeCards.map(card => {
+  return timeCards.map((card: any) => {
     const totalMinutes = card.totalMinutes || 
       (card.clockOutAt
         ? Math.round((card.clockOutAt.getTime() - card.clockInAt.getTime()) / (1000 * 60)) - (card.breakMinutes || 0)
@@ -414,7 +414,7 @@ export async function getAllEmployeesTimeSummaries(
         summaries.push(summary);
       }
     } catch (error) {
-      timeLogger.error('Error getting time summary', { employeeId: employee.id, error });
+      timeLogger.error('Error getting time summary', error instanceof Error ? error : new Error(String(error)));
     }
   }
 

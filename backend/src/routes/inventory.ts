@@ -4,8 +4,7 @@
  */
 
 import { Router, Response } from 'express';
-import { AuthenticatedRequest, requireAuth } from '../middleware/auth';
-import { validateRequest } from '../middleware/validation';
+import { AuthenticatedRequest, authenticateApiKey } from '../middleware/auth';
 import { param, query, body } from 'express-validator';
 import { handleRequest } from '../utils/requestHandler';
 import { logger } from '../utils/logger';
@@ -23,7 +22,7 @@ const inventoryRouter = Router();
 const routeLogger = logger.withContext('InventoryRoutes');
 
 // Apply authentication to all routes
-inventoryRouter.use(requireAuth);
+inventoryRouter.use(authenticateApiKey);
 
 /**
  * GET /api/inventory/:partId
@@ -32,9 +31,8 @@ inventoryRouter.use(requireAuth);
 inventoryRouter.get(
   '/:partId',
   [param('partId').isString().notEmpty()],
-  validateRequest,
   handleRequest(async (req: AuthenticatedRequest, res: Response) => {
-    const { partId } = req.params;
+    const { partId } = (req as any).params;
 
     const inventory = await getPartInventory(partId);
 
@@ -64,9 +62,8 @@ inventoryRouter.get(
     query('lowStockOnly').optional().isBoolean(),
     query('location').optional().isString(),
   ],
-  validateRequest,
   handleRequest(async (req: AuthenticatedRequest, res: Response) => {
-    const { category, lowStockOnly, location } = req.query;
+    const { category, lowStockOnly, location } = (req as any).query;
 
     const inventory = await getAllInventory({
       category: category as string | undefined,
@@ -117,10 +114,9 @@ inventoryRouter.patch(
     body('newQuantity').isFloat({ min: 0 }),
     body('notes').optional().isString(),
   ],
-  validateRequest,
   handleRequest(async (req: AuthenticatedRequest, res: Response) => {
-    const { partId } = req.params;
-    const { newQuantity, notes } = req.body;
+    const { partId } = (req as any).params;
+    const { newQuantity, notes } = (req as any).body;
 
     const inventory = await adjustInventory(
       partId,
@@ -153,10 +149,9 @@ inventoryRouter.post(
     body('quantity').isFloat({ min: 0.01 }),
     body('jobId').isString().notEmpty(),
   ],
-  validateRequest,
   handleRequest(async (req: AuthenticatedRequest, res: Response) => {
-    const { partId } = req.params;
-    const { quantity, jobId } = req.body;
+    const { partId } = (req as any).params;
+    const { quantity, jobId } = (req as any).body;
 
     const inventory = await reserveInventory(partId, quantity, jobId);
 
@@ -185,10 +180,9 @@ inventoryRouter.post(
     body('quantity').isFloat({ min: 0.01 }),
     body('jobId').isString().notEmpty(),
   ],
-  validateRequest,
   handleRequest(async (req: AuthenticatedRequest, res: Response) => {
-    const { partId } = req.params;
-    const { quantity, jobId } = req.body;
+    const { partId } = (req as any).params;
+    const { quantity, jobId } = (req as any).body;
 
     const inventory = await releaseInventory(partId, quantity, jobId);
 
@@ -219,10 +213,9 @@ inventoryRouter.get(
     query('type').optional().isIn(['purchase', 'usage', 'adjustment', 'transfer', 'return']),
     query('limit').optional().isInt({ min: 1, max: 500 }),
   ],
-  validateRequest,
   handleRequest(async (req: AuthenticatedRequest, res: Response) => {
-    const { partId } = req.params;
-    const { startDate, endDate, type, limit } = req.query;
+    const { partId } = (req as any).params;
+    const { startDate, endDate, type, limit } = (req as any).query;
 
     const transactions = await getInventoryTransactions(partId, {
       startDate: startDate as Date | undefined,

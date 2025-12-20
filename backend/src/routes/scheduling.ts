@@ -7,6 +7,12 @@ import {
   deleteJobFromGoogleCalendar,
   getUpcomingScheduledJobs,
 } from "../services/schedulingService";
+import { asyncHandler } from "../utils/errors";
+import { ValidationError, NotFoundError } from "../utils/errors";
+import { logger } from "../utils/logger";
+import { validateId, sanitizeString } from "../utils/validation";
+
+const routeLogger = logger.withContext('SchedulingRoute');
 
 export const schedulingRouter = Router();
 
@@ -60,8 +66,7 @@ schedulingRouter.post("/jobs/:id/schedule", asyncHandler(async (req: Request, re
     throw new NotFoundError('Job', id);
   }
 
-    const scheduledDate = new Date(scheduledFor);
-    const jobDuration = duration || 120; // Default 2 hours
+    // jobDuration already declared above, reuse it
     const travelTime = estimatedTravelTime || 30; // Default 30 minutes
 
     // Check for conflicts if requested

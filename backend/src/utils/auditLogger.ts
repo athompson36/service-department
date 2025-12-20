@@ -60,10 +60,7 @@ export async function logAuditEvent(event: AuditEvent): Promise<void> {
     // In production, you'd want to store in a separate audit database
   } catch (error: any) {
     // Don't throw - audit logging should never break the application
-    auditLog.error('Failed to log audit event', {
-      error: error.message,
-      event,
-    });
+    auditLog.error('Failed to log audit event', error instanceof Error ? error : new Error(String(error)));
   }
 }
 

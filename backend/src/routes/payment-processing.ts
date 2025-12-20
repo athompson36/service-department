@@ -4,8 +4,7 @@
  */
 
 import { Router, Response } from 'express';
-import { AuthenticatedRequest, requireAuth, optionalAuth } from '../middleware/auth';
-import { validateRequest } from '../middleware/validation';
+import { AuthenticatedRequest, authenticateApiKey, optionalAuthenticateApiKey } from '../middleware/auth';
 import { param, body, query } from 'express-validator';
 import { handleRequest } from '../utils/requestHandler';
 import { logger } from '../utils/logger';
@@ -26,7 +25,7 @@ const routeLogger = logger.withContext('PaymentProcessingRoutes');
  */
 paymentProcessingRouter.post(
   '/intent',
-  optionalAuth,
+  optionalAuthenticateApiKey,
   [
     body('invoiceId').isString().notEmpty(),
     body('processorType').optional().isIn(['stripe', 'paypal', 'square', 'manual']),
@@ -34,9 +33,8 @@ paymentProcessingRouter.post(
     body('customerEmail').optional().isEmail(),
     body('customerName').optional().isString(),
   ],
-  validateRequest,
   handleRequest(async (req: AuthenticatedRequest, res: Response) => {
-    const { invoiceId, processorType, amount, customerEmail, customerName, metadata } = req.body;
+    const { invoiceId, processorType, amount, customerEmail, customerName, metadata } = (req as any).body;
 
     const intent = await createPaymentIntent(
       invoiceId,
@@ -73,10 +71,9 @@ paymentProcessingRouter.get(
     param('invoiceId').isString().notEmpty(),
     query('processor').optional().isIn(['stripe', 'paypal', 'square']),
   ],
-  validateRequest,
   handleRequest(async (req: AuthenticatedRequest, res: Response) => {
-    const { invoiceId } = req.params;
-    const { processor } = req.query;
+    const { invoiceId } = (req as any).params;
+    const { processor } = (req as any).query;
 
     const link = await getPaymentLink(
       invoiceId,
@@ -100,15 +97,15 @@ paymentProcessingRouter.post(
     param('processor').isIn(['stripe', 'paypal', 'square']),
   ],
   handleRequest(async (req: AuthenticatedRequest, res: Response) => {
-    const { processor } = req.params;
-    const signature = req.headers['stripe-signature'] || 
-                     req.headers['x-paypal-signature'] || 
-                     req.headers['x-square-signature'] || 
+    const { processor } = (req as any).params;
+    const signature = (req as any).headers?.['stripe-signature'] || 
+                     (req as any).headers?.['x-paypal-signature'] || 
+                     (req as any).headers?.['x-square-signature'] || 
                      undefined;
 
     const result = await processPaymentWebhook(
       processor as 'stripe' | 'paypal' | 'square',
-      req.body,
+      (req as any).body,
       signature as string | undefined
     );
 
@@ -134,13 +131,12 @@ paymentProcessingRouter.post(
  */
 paymentProcessingRouter.get(
   '/config/:processor',
-  requireAuth,
+  authenticateApiKey,
   [
     param('processor').isIn(['stripe', 'paypal', 'square']),
   ],
-  validateRequest,
   handleRequest(async (req: AuthenticatedRequest, res: Response) => {
-    const { processor } = req.params;
+    const { processor } = (req as any).params;
 
     // Only admins can view config
     if (req.user?.role !== 'admin') {

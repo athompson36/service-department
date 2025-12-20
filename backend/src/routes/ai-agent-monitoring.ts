@@ -3,7 +3,7 @@
  * API endpoints for monitoring AI agent performance and costs
  */
 
-import { Router, Response } from 'express';
+import { Router, Request, Response } from 'express';
 import { authenticateApiKey } from '../middleware/auth';
 import { requireAdmin } from '../middleware/authorization';
 import { asyncHandler } from '../utils/errors';
@@ -11,6 +11,7 @@ import { logger } from '../utils/logger';
 import { aiAgentMonitoring } from '../services/aiAgentMonitoring';
 import { aiCostTracking } from '../services/aiCostTracking';
 import { aiAgentCache } from '../services/aiAgentCache';
+import { AgentId } from '../config/aiAgents';
 
 const monitoringRouter = Router();
 const routeLogger = logger.withContext('AIAgentMonitoringRoutes');
@@ -23,11 +24,11 @@ monitoringRouter.use(requireAdmin);
  * GET /api/ai-agent-monitoring/metrics
  * Get metrics for all agents or a specific agent
  */
-monitoringRouter.get('/metrics', asyncHandler(async (req, res: Response) => {
+monitoringRouter.get('/metrics', asyncHandler(async (req: Request, res: Response) => {
   const { agentId } = req.query;
 
   if (agentId) {
-    const metrics = await aiAgentMonitoring.getAgentMetrics(agentId as string);
+    const metrics = await aiAgentMonitoring.getAgentMetrics(agentId as AgentId);
     routeLogger.debug('Retrieved agent metrics', { agentId });
     res.json({
       success: true,
@@ -47,11 +48,11 @@ monitoringRouter.get('/metrics', asyncHandler(async (req, res: Response) => {
  * GET /api/ai-agent-monitoring/health
  * Get health status for all agents or a specific agent
  */
-monitoringRouter.get('/health', asyncHandler(async (req, res: Response) => {
+monitoringRouter.get('/health', asyncHandler(async (req: Request, res: Response) => {
   const { agentId } = req.query;
 
   if (agentId) {
-    const health = await aiAgentMonitoring.getAgentHealth(agentId as string);
+    const health = await aiAgentMonitoring.getAgentHealth(agentId as AgentId);
     routeLogger.debug('Retrieved agent health', { agentId });
     res.json({
       success: true,
@@ -93,13 +94,13 @@ monitoringRouter.get('/cost-summary', asyncHandler(async (req, res: Response) =>
  * GET /api/ai-agent-monitoring/cost-by-agent
  * Get cost breakdown by agent
  */
-monitoringRouter.get('/cost-by-agent', asyncHandler(async (req, res: Response) => {
+monitoringRouter.get('/cost-by-agent', asyncHandler(async (req: Request, res: Response) => {
   const { agentId, startDate, endDate } = req.query;
 
   if (agentId) {
     const start = startDate ? new Date(startDate as string) : undefined;
     const end = endDate ? new Date(endDate as string) : undefined;
-    const cost = aiCostTracking.getCostByAgent(agentId as string, start, end);
+    const cost = aiCostTracking.getCostByAgent(agentId as AgentId, start, end);
     routeLogger.debug('Retrieved cost by agent', { agentId });
     res.json({
       success: true,
@@ -190,7 +191,7 @@ monitoringRouter.get('/cache-stats', asyncHandler(async (req, res: Response) => 
  * POST /api/ai-agent-monitoring/cache/clear
  * Clear agent cache
  */
-monitoringRouter.post('/cache/clear', asyncHandler(async (req, res: Response) => {
+monitoringRouter.post('/cache/clear', asyncHandler(async (req: Request, res: Response) => {
   const { agentId } = req.body;
 
   if (agentId) {

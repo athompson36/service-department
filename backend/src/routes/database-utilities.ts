@@ -103,7 +103,7 @@ databaseUtilitiesRouter.get('/status', asyncHandler(async (req: AuthenticatedReq
  * Repair/optimize a specific database table
  */
 databaseUtilitiesRouter.post('/repair/:table', asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
-  const { table } = req.params;
+  const { table } = (req as any).params;
   
   routeLogger.debug(`Repairing database table: ${table}`);
 
@@ -139,43 +139,22 @@ databaseUtilitiesRouter.post('/repair/:table', asyncHandler(async (req: Authenti
     throw new ValidationError(`Invalid table name: ${sanitizedTable}`);
   }
 
-    // Perform table maintenance
-    try {
-      // VACUUM ANALYZE for PostgreSQL (optimize table)
-      await prisma.$executeRawUnsafe(`VACUUM ANALYZE "${table}";`);
-      
-      // Reindex table
-      await prisma.$executeRawUnsafe(`REINDEX TABLE "${table}";`);
+  // Perform table maintenance
+  // VACUUM ANALYZE for PostgreSQL (optimize table)
+  await prisma.$executeRawUnsafe(`VACUUM ANALYZE "${table}";`);
+  
+  // Reindex table
+  await prisma.$executeRawUnsafe(`REINDEX TABLE "${table}";`);
 
-      res.json({
-        success: true,
-        data: {
-          table,
-          message: `Table ${table} has been repaired and optimized`,
-          timestamp: new Date().toISOString(),
-        },
-      });
-    } catch (repairError: any) {
-      console.error(`Error repairing table ${table}:`, repairError);
-      res.status(500).json({
-        success: false,
-        error: {
-          code: 'REPAIR_ERROR',
-          message: `Failed to repair table ${table}: ${repairError.message}`,
-        },
-      });
-    }
-  } catch (error: any) {
-    console.error('Error in repair endpoint:', error);
-    res.status(500).json({
-      success: false,
-      error: {
-        code: 'INTERNAL_ERROR',
-        message: error.message || 'Failed to repair table',
-      },
-    });
-  }
-});
+  res.json({
+    success: true,
+    data: {
+      table,
+      message: `Table ${table} has been repaired and optimized`,
+      timestamp: new Date().toISOString(),
+    },
+  });
+}));
 
 /**
  * POST /api/database-utilities/clear/:table
@@ -183,8 +162,8 @@ databaseUtilitiesRouter.post('/repair/:table', asyncHandler(async (req: Authenti
  */
 databaseUtilitiesRouter.post('/clear/:table', async (req: AuthenticatedRequest, res: Response) => {
   try {
-    const { table } = req.params;
-    const { confirm } = req.body;
+    const { table } = (req as any).params;
+    const { confirm } = (req as any).body;
 
     console.log(`[DATABASE UTILITIES] Clear request for table: ${table}, confirm: ${confirm}`);
 
@@ -239,7 +218,7 @@ databaseUtilitiesRouter.post('/clear/:table', async (req: AuthenticatedRequest, 
     // Prevent clearing critical tables without extra confirmation
     const criticalTables = ['user', 'apiKey'];
     if (criticalTables.includes(table)) {
-      const { force } = req.body;
+      const { force } = (req as any).body;
       if (force !== true && force !== 'true') {
         return res.status(400).json({
           success: false,
@@ -295,7 +274,7 @@ databaseUtilitiesRouter.post('/clear/:table', async (req: AuthenticatedRequest, 
  */
 databaseUtilitiesRouter.post('/optimize', async (req: AuthenticatedRequest, res: Response) => {
   try {
-    const { confirm } = req.body;
+    const { confirm } = (req as any).body;
 
     if (confirm !== true && confirm !== 'true') {
       return res.status(400).json({
@@ -452,7 +431,7 @@ databaseUtilitiesRouter.get('/backup-status', async (req: AuthenticatedRequest, 
  */
 databaseUtilitiesRouter.post('/backup/:table', async (req: AuthenticatedRequest, res: Response) => {
   try {
-    const { table } = req.params;
+    const { table } = (req as any).params;
     const validTables = [
       'part', 'job', 'customer', 'user', 'quote', 'invoice', 'timeCard', 'email',
       'supplier', 'supplierPart', 'jobMaterial', 'purchaseOrder', 'supplierInvoice',
@@ -519,7 +498,7 @@ databaseUtilitiesRouter.post('/backup/:table', async (req: AuthenticatedRequest,
       },
     });
   } catch (error: any) {
-    console.error(`Error backing up table ${req.params.table}:`, error);
+    console.error(`Error backing up table ${(req as any).params.table}:`, error);
     res.status(500).json({
       success: false,
       error: {
@@ -536,8 +515,8 @@ databaseUtilitiesRouter.post('/backup/:table', async (req: AuthenticatedRequest,
  */
 databaseUtilitiesRouter.post('/restore/:table', async (req: AuthenticatedRequest, res: Response) => {
   try {
-    const { table } = req.params;
-    const { backupFile, confirm } = req.body;
+    const { table } = (req as any).params;
+    const { backupFile, confirm } = (req as any).body;
 
     if (confirm !== true && confirm !== 'true') {
       return res.status(400).json({
@@ -615,7 +594,7 @@ databaseUtilitiesRouter.post('/restore/:table', async (req: AuthenticatedRequest
       },
     });
   } catch (error: any) {
-    console.error(`Error restoring table ${req.params.table}:`, error);
+    console.error(`Error restoring table ${(req as any).params.table}:`, error);
     res.status(500).json({
       success: false,
       error: {
@@ -632,7 +611,7 @@ databaseUtilitiesRouter.post('/restore/:table', async (req: AuthenticatedRequest
  */
 databaseUtilitiesRouter.post('/backup-full', async (req: AuthenticatedRequest, res: Response) => {
   try {
-    const { confirm } = req.body;
+    const { confirm } = (req as any).body;
 
     if (confirm !== true && confirm !== 'true') {
       return res.status(400).json({
@@ -708,7 +687,7 @@ databaseUtilitiesRouter.post('/backup-full', async (req: AuthenticatedRequest, r
  */
 databaseUtilitiesRouter.post('/restore-full', async (req: AuthenticatedRequest, res: Response) => {
   try {
-    const { backupFile, confirm, force } = req.body;
+    const { backupFile, confirm, force } = (req as any).body;
 
     if (confirm !== true && confirm !== 'true') {
       return res.status(400).json({

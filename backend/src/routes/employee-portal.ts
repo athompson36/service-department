@@ -4,8 +4,7 @@
  */
 
 import { Router, Response } from 'express';
-import { AuthenticatedRequest, requireAuth } from '../middleware/auth';
-import { validateRequest } from '../middleware/validation';
+import { AuthenticatedRequest, authenticateApiKey } from '../middleware/auth';
 import { param, query } from 'express-validator';
 import { handleRequest } from '../utils/requestHandler';
 import { logger } from '../utils/logger';
@@ -23,7 +22,7 @@ const portalRouter = Router();
 const routeLogger = logger.withContext('EmployeePortalRoutes');
 
 // Apply authentication to all routes
-portalRouter.use(requireAuth);
+portalRouter.use(authenticateApiKey);
 
 /**
  * GET /api/employee-portal/dashboard
@@ -64,7 +63,6 @@ portalRouter.get(
     query('endDate').optional().isISO8601().toDate(),
     query('limit').optional().isInt({ min: 1, max: 500 }),
   ],
-  validateRequest,
   handleRequest(async (req: AuthenticatedRequest, res: Response) => {
     if (!req.user?.id) {
       return res.status(401).json({
@@ -75,7 +73,7 @@ portalRouter.get(
       });
     }
 
-    const { startDate, endDate, limit } = req.query;
+    const { startDate, endDate, limit } = (req as any).query;
 
     const timeCards = await getEmployeeTimeCards(req.user.id, {
       startDate: startDate as Date | undefined,
@@ -102,7 +100,6 @@ portalRouter.get(
     query('startDate').isISO8601().toDate(),
     query('endDate').isISO8601().toDate(),
   ],
-  validateRequest,
   handleRequest(async (req: AuthenticatedRequest, res: Response) => {
     if (!req.user?.id) {
       return res.status(401).json({
@@ -113,7 +110,7 @@ portalRouter.get(
       });
     }
 
-    const { startDate, endDate } = req.query;
+    const { startDate, endDate } = (req as any).query;
 
     const schedule = await getEmployeeSchedule(
       req.user.id,
@@ -140,7 +137,6 @@ portalRouter.get(
     query('startDate').isISO8601().toDate(),
     query('endDate').isISO8601().toDate(),
   ],
-  validateRequest,
   handleRequest(async (req: AuthenticatedRequest, res: Response) => {
     if (!req.user?.id) {
       return res.status(401).json({
@@ -151,7 +147,7 @@ portalRouter.get(
       });
     }
 
-    const { startDate, endDate } = req.query;
+    const { startDate, endDate } = (req as any).query;
 
     const performance = await getEmployeePerformance(
       req.user.id,
@@ -186,7 +182,6 @@ portalRouter.get(
     query('endDate').optional().isISO8601().toDate(),
     query('limit').optional().isInt({ min: 1, max: 500 }),
   ],
-  validateRequest,
   handleRequest(async (req: AuthenticatedRequest, res: Response) => {
     if (!req.user?.id) {
       return res.status(401).json({
@@ -197,7 +192,7 @@ portalRouter.get(
       });
     }
 
-    const { status, startDate, endDate, limit } = req.query;
+    const { status, startDate, endDate, limit } = (req as any).query;
 
     const jobs = await getEmployeeJobs(req.user.id, {
       status: status as string | undefined,
@@ -222,7 +217,6 @@ portalRouter.get(
 portalRouter.patch(
   '/notifications/:notificationId/read',
   [param('notificationId').isString().notEmpty()],
-  validateRequest,
   handleRequest(async (req: AuthenticatedRequest, res: Response) => {
     if (!req.user?.id) {
       return res.status(401).json({
@@ -233,7 +227,7 @@ portalRouter.patch(
       });
     }
 
-    const { notificationId } = req.params;
+    const { notificationId } = (req as any).params;
 
     await markNotificationAsRead(req.user.id, notificationId);
 

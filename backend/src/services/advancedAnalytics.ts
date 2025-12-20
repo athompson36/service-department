@@ -118,7 +118,7 @@ export class AdvancedAnalyticsService {
 
       return points;
     } catch (error) {
-      log.error('Error generating time series', error);
+      log.error('Error generating time series', error instanceof Error ? error : new Error(String(error)));
       throw error;
     }
   }
@@ -389,7 +389,7 @@ export class AdvancedAnalyticsService {
       },
     });
 
-    return invoices.reduce((sum, inv) => sum + parseFloat(inv.total.toString()), 0);
+    return invoices.reduce((sum: any, inv: any) => sum + parseFloat(inv.total.toString()), 0);
   }
 
   /**
@@ -410,7 +410,7 @@ export class AdvancedAnalyticsService {
       },
     });
 
-    return supplierInvoices.reduce((sum, inv) => sum + parseFloat(inv.total.toString()), 0);
+    return supplierInvoices.reduce((sum: any, inv: any) => sum + parseFloat(inv.total.toString()), 0);
   }
 
   /**

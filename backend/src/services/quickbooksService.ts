@@ -428,7 +428,7 @@ export async function importEmployeesFromQuickBooks(): Promise<{
 
   return new Promise((resolve, reject) => {
     // Query all employees from QuickBooks
-    client.findEmployees({}, async (error: any, employees: any) => {
+    (client as any).findEmployees({}, async (error: any, employees: any) => {
       if (error) {
         reject(new Error(`Failed to fetch employees from QuickBooks: ${error.message || error}`));
         return;

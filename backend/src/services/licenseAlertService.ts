@@ -287,7 +287,7 @@ export async function sendLicenseExpirationAlerts(): Promise<void> {
       employeesNotified: employeeAlerts.size,
     });
   } catch (error) {
-    alertLogger.error('Error sending license expiration alerts', error);
+    alertLogger.error('Error sending license expiration alerts', error instanceof Error ? error : new Error(String(error)));
     throw error;
   }
 }

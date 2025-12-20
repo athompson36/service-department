@@ -201,11 +201,7 @@ async function deliverWebhook(
       throw new Error(`Webhook delivery failed: ${response.status} ${errorText}`);
     }
   } catch (error: any) {
-    webhookLogger.error('Webhook delivery failed', {
-      subscriptionId: subscription.id,
-      eventId: event.id,
-      error: error.message,
-    });
+    webhookLogger.error('Webhook delivery failed', error instanceof Error ? error : new Error(String(error)));
 
     // Schedule retry if retry policy allows
     if (subscription.retryPolicy) {

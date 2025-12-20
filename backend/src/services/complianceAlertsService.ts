@@ -191,7 +191,7 @@ export async function sendComplianceAlerts(): Promise<void> {
       recipients: admins.length,
     });
   } catch (error) {
-    alertsLogger.error('Error sending compliance alerts', error);
+    alertsLogger.error('Error sending compliance alerts', error instanceof Error ? error : new Error(String(error)));
     throw error;
   }
 }

@@ -99,7 +99,7 @@ export async function validateIntakeForm(
   });
 
   if (!jobSiteValidation.isValid) {
-    jobSiteValidation.errors?.forEach(error => {
+    jobSiteValidation.errors?.forEach((error: any) => {
       errors.push({ field: `jobSite${error.field}`, message: error.message });
     });
   }
@@ -115,7 +115,7 @@ export async function validateIntakeForm(
     });
 
     if (!billingValidation.isValid) {
-      billingValidation.errors?.forEach(error => {
+      billingValidation.errors?.forEach((error: any) => {
         errors.push({ field: `billing${error.field}`, message: error.message });
       });
     }

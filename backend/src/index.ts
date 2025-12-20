@@ -14,6 +14,7 @@ import { purchaseOrdersRouter } from "./routes/purchase-orders";
 import { supplierInvoicesRouter } from "./routes/supplier-invoices";
 import { paymentsRouter } from "./routes/payments";
 import { schedulingRouter } from "./routes/scheduling";
+import employeeSchedulingRouter from "./routes/employee-scheduling";
 import { complianceRouter } from "./routes/compliance";
 import { bankAccountsRouter } from "./routes/bank-accounts";
 import { quickbooksRouter } from "./routes/quickbooks";
@@ -75,10 +76,11 @@ import jobPhotosRouter from "./routes/job-photos";
 import satisfactionRouter from "./routes/customer-satisfaction";
 import partsImportRouter from "./routes/parts-import";
 import inventoryRouter from "./routes/inventory";
-import schedulingRouter from "./routes/employee-scheduling";
 import timeTrackingRouter from "./routes/time-tracking";
 import customerSearchRouter from "./routes/customer-search";
 import paymentProcessingRouter from "./routes/payment-processing";
+import payrollRouter from "./routes/payroll";
+import employeeBankAccountsRouter from "./routes/employee-bank-accounts";
 import employeePortalRouter from "./routes/employee-portal";
 import customerPortalRouter from "./routes/customer-portal";
 import webhooksRouter from "./routes/webhooks";
@@ -127,7 +129,7 @@ app.use(csrfProtection); // Verify token on state-changing requests
 
 // Response compression (gzip/deflate)
 app.use(compression({
-  filter: (req, res) => {
+  filter: (req: express.Request, res: express.Response) => {
     // Don't compress if client doesn't support it
     if (req.headers['x-no-compression']) {
       return false;
@@ -153,7 +155,7 @@ app.use(mobileOptimization);
 app.use(optimizeResponse);
 
 // Health check endpoint (no auth required) - BEFORE rate limiting
-app.get("/", (_req, res) => {
+app.get("/", (_req: express.Request, res: express.Response) => {
   res.json({
     status: "ok",
     message: "Service Department backend is running.",
@@ -170,7 +172,7 @@ app.use("/api-docs", swaggerUi.serve, swaggerUi.setup(swaggerSpec, {
 }));
 
 // OpenAPI JSON endpoint
-app.get("/api-docs.json", (_req, res) => {
+app.get("/api-docs.json", (_req: express.Request, res: express.Response) => {
   res.setHeader("Content-Type", "application/json");
   res.send(swaggerSpec);
 });
@@ -245,16 +247,20 @@ v1Router.use("/job-photos", jobPhotosRouter);
 v1Router.use("/customer-satisfaction", satisfactionRouter);
 v1Router.use("/parts-import", partsImportRouter);
 v1Router.use("/inventory", inventoryRouter);
-v1Router.use("/employee-scheduling", schedulingRouter);
+v1Router.use("/employee-scheduling", employeeSchedulingRouter);
 v1Router.use("/time-tracking", timeTrackingRouter);
 v1Router.use("/customer-search", customerSearchRouter);
 v1Router.use("/payment-processing", paymentProcessingRouter);
+v1Router.use("/payroll", payrollRouter);
+v1Router.use("/employee-bank-accounts", employeeBankAccountsRouter);
 v1Router.use("/employee-portal", employeePortalRouter);
 v1Router.use("/customer-portal", customerPortalRouter);
 v1Router.use("/webhooks", webhooksRouter);
 v1Router.use("/versioning", apiVersioningRouter);
 v1Router.use("/graphql", graphqlRouter);
 v1Router.use("/", multiTenancyRouter);
+v1Router.use("/payroll", payrollRouter);
+v1Router.use("/employee-bank-accounts", employeeBankAccountsRouter);
 // /users is already mounted above, before optionalAuthenticateApiKey
 
 // Mount v1 router at /api/v1
@@ -299,7 +305,7 @@ app.use("/api/job-photos", jobPhotosRouter);
 app.use("/api/customer-satisfaction", satisfactionRouter);
 app.use("/api/parts-import", partsImportRouter);
 app.use("/api/inventory", inventoryRouter);
-app.use("/api/employee-scheduling", schedulingRouter);
+app.use("/api/employee-scheduling", employeeSchedulingRouter);
 app.use("/api/time-tracking", timeTrackingRouter);
 app.use("/api/customer-search", customerSearchRouter);
 app.use("/api/payment-processing", paymentProcessingRouter);

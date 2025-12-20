@@ -144,14 +144,14 @@ export async function calculateEmployeePerformance(
   });
 
   // Calculate job metrics
-  const jobs = jobAssignments.map(a => a.job);
-  const completedJobs = jobs.filter(j => j.status === 'complete' || j.status === 'invoiced' || j.status === 'paid');
-  const inProgressJobs = jobs.filter(j => j.status === 'scheduled' || j.status === 'working');
+  const jobs = jobAssignments.map((a: any) => a.job);
+  const completedJobs = jobs.filter((j: any) => j.status === 'complete' || j.status === 'invoiced' || j.status === 'paid');
+  const inProgressJobs = jobs.filter((j: any) => j.status === 'scheduled' || j.status === 'working');
 
   // Calculate average completion time (simplified - based on scheduled duration)
-  const completedJobsWithDuration = completedJobs.filter(j => j.scheduledDuration);
+  const completedJobsWithDuration = completedJobs.filter((j: any) => j.scheduledDuration);
   const averageCompletionTime = completedJobsWithDuration.length > 0
-    ? completedJobsWithDuration.reduce((sum, j) => sum + (j.scheduledDuration || 0), 0) / completedJobsWithDuration.length / 60 // Convert to hours
+    ? completedJobsWithDuration.reduce((sum: any, j: any) => sum + (j.scheduledDuration || 0), 0) / completedJobsWithDuration.length / 60 // Convert to hours
     : 0;
 
   // On-time completion rate (simplified - assumes on-time if completed)
@@ -160,15 +160,15 @@ export async function calculateEmployeePerformance(
     : 0;
 
   // Calculate time tracking metrics
-  const totalHours = timeCards.reduce((sum, tc) => sum + Number(tc.hoursWorked || 0), 0);
+  const totalHours = timeCards.reduce((sum: any, tc: any) => sum + Number(tc.hoursWorked || 0), 0);
   const averageHoursPerJob = jobs.length > 0 ? totalHours / jobs.length : 0;
   const billableHours = totalHours; // Simplified - all hours are billable
   const nonBillableHours = 0; // Would need to track separately
   const utilizationRate = 100; // Simplified
 
   // Calculate revenue metrics
-  const revenueGenerated = jobs.reduce((sum, job) =>
-    sum + job.invoices.reduce((s, inv) => s + Number(inv.total), 0), 0
+  const revenueGenerated = jobs.reduce((sum: any, job: any) =>
+    sum + job.invoices.reduce((s: any, inv: any) => s + Number(inv.total), 0), 0
   );
   const averageRevenuePerJob = jobs.length > 0 ? revenueGenerated / jobs.length : 0;
 
@@ -182,13 +182,13 @@ export async function calculateEmployeePerformance(
       status: { in: ['sent', 'paid'] },
     },
   });
-  const totalRevenue = allInvoices.reduce((sum, inv) => sum + Number(inv.total), 0);
+  const totalRevenue = allInvoices.reduce((sum: any, inv: any) => sum + Number(inv.total), 0);
   const contribution = totalRevenue > 0 ? (revenueGenerated / totalRevenue) * 100 : 0;
 
   // Calculate trends
   const previousJobs = previousAssignments.length;
-  const previousRevenue = previousAssignments.reduce((sum, a) =>
-    sum + a.job.invoices.reduce((s, inv) => s + Number(inv.total), 0), 0
+  const previousRevenue = previousAssignments.reduce((sum: any, a: any) =>
+    sum + a.job.invoices.reduce((s: any, inv: any) => s + Number(inv.total), 0), 0
   );
 
   const jobsTrend = jobs.length > previousJobs
@@ -297,7 +297,7 @@ export async function getAllEmployeesPerformance(
         metrics.push(performance);
       }
     } catch (error) {
-      performanceLogger.error('Error calculating performance', { employeeId: employee.id, error });
+      performanceLogger.error('Error calculating performance', error instanceof Error ? error : new Error(String(error)));
     }
   }
 

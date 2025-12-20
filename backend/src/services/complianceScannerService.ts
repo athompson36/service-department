@@ -166,7 +166,7 @@ export async function identifyMissingComplianceRequirements(
       where: { isActive: true },
     });
 
-    const existingTypes = existingItems.map(item => item.type);
+    const existingTypes = existingItems.map((item: any) => item.type);
 
     const prompt = `Identify required compliance items for a ${businessType} operating in ${state}:
 

@@ -6,7 +6,7 @@
 import { PrismaClient } from '@prisma/client';
 import * as crypto from 'crypto';
 import logger from './logger';
-import { emailService } from './emailService';
+import * as emailService from './emailService';
 import { auditLogger } from './auditLogger';
 
 const log = logger.withContext('PasswordReset');
@@ -159,17 +159,18 @@ export class PasswordResetService {
         : `${process.env.FRONTEND_URL || 'http://localhost:3000'}/reset-password?token=${token}&email=${encodeURIComponent(email)}`;
 
       try {
-        await emailService.sendEmail({
+        const emailDraft = await emailService.createEmailDraft({
           to: user.email,
           subject: 'Password Reset Request',
-          html: `
+          from: process.env.EMAIL_FROM || 'noreply@example.com',
+          bodyHtml: `
             <h2>Password Reset Request</h2>
             <p>You requested to reset your password. Click the link below to reset it:</p>
             <p><a href="${resetLink}">Reset Password</a></p>
             <p>This link will expire in ${this.config.expirationHours} hours.</p>
             <p>If you didn't request this, please ignore this email.</p>
           `,
-          text: `
+          bodyText: `
             Password Reset Request
             
             You requested to reset your password. Visit the following link to reset it:
@@ -180,6 +181,8 @@ export class PasswordResetService {
             If you didn't request this, please ignore this email.
           `,
         });
+        
+        await emailService.sendEmail(emailDraft.id, { skipApproval: true });
 
         // Audit log
         auditLogger.log({

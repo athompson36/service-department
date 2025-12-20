@@ -127,11 +127,11 @@ export async function getPartUsageStats(
     };
   }
 
-  const totalUsage = jobMaterials.reduce((sum, jm) => sum + Number(jm.quantity), 0);
-  const usageCount = new Set(jobMaterials.map(jm => jm.jobId)).size;
+  const totalUsage = jobMaterials.reduce((sum: any, jm: any) => sum + Number(jm.quantity), 0);
+  const usageCount = new Set(jobMaterials.map((jm: any) => jm.jobId)).size;
   const averageQuantityPerJob = usageCount > 0 ? totalUsage / usageCount : 0;
 
-  const totalCost = jobMaterials.reduce((sum, jm) => {
+  const totalCost = jobMaterials.reduce((sum: any, jm: any) => {
     const unitCost = jm.unitCost ? Number(jm.unitCost) : 0;
     const quantity = Number(jm.quantity);
     return sum + (unitCost * quantity);
@@ -149,7 +149,7 @@ export async function getPartUsageStats(
     ? jobMaterials[0].createdAt
     : undefined;
 
-  const jobs = jobMaterials.map(jm => ({
+  const jobs = jobMaterials.map((jm: any) => ({
     jobId: jm.jobId,
     jobNumber: jm.job.jobNumber || undefined,
     quantity: Number(jm.quantity),
@@ -316,8 +316,8 @@ export async function getPartsUsageTrends(options?: {
   for (const [period, trend] of trends.entries()) {
     // Get top parts for this period
     const topParts = Array.from(trend.parts.entries())
-      .map(([partId, data]) => {
-        const part = jobMaterials.find(jm => jm.partId === partId)?.part;
+      .map(([partId, data]: [string, any]) => {
+        const part = jobMaterials.find((jm: any) => jm.partId === partId)?.part;
         return {
           partId,
           partName: part?.name || 'Unknown',
@@ -415,8 +415,8 @@ export async function getCategoryUsageStats(options?: {
 
   for (const [category, data] of categoryMap.entries()) {
     const topParts = Array.from(data.parts.entries())
-      .map(([partId, partData]) => {
-        const part = jobMaterials.find(jm => jm.partId === partId)?.part;
+      .map(([partId, partData]: [string, any]) => {
+        const part = jobMaterials.find((jm: any) => jm.partId === partId)?.part;
         return {
           partId,
           partName: part?.name || 'Unknown',

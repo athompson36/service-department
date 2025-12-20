@@ -122,9 +122,7 @@ export function validateConfig(): ValidationResult {
 
   // Log results
   if (result.errors.length > 0) {
-    configLogger.error('Configuration validation failed', {
-      errors: result.errors,
-    });
+    configLogger.error('Configuration validation failed', new Error(`Validation errors: ${result.errors.join(', ')}`));
   }
 
   if (result.warnings.length > 0) {

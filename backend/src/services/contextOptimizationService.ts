@@ -3,7 +3,8 @@
  * Optimizes AI agent context files for better performance and cost efficiency
  */
 
-import { AgentId, getAgentConfig, loadAgentContext, saveAgentContext, getAllAgentStatuses } from '../config/aiAgents';
+import { AgentId, getAgentConfig, loadAgentContext, saveAgentContext } from '../config/aiAgents';
+import { getAllAgentStatuses } from './aiAgentService';
 import { logger } from '../utils/logger';
 import { aiCostTracking } from './aiCostTracking';
 
@@ -232,7 +233,7 @@ export class ContextOptimizationService {
           const result = await this.optimizeContext(agent.id);
           results.push(result);
         } catch (error) {
-          log.error(`Error optimizing context for ${agent.id}`, error);
+          log.error(`Error optimizing context for ${agent.id}`, error instanceof Error ? error : new Error(String(error)));
         }
       }
     }

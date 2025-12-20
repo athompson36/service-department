@@ -153,11 +153,11 @@ export async function updateTenant(
   }
 
   // Note: This would update the Tenant model
-  const updated: Tenant = {
+  const updated = {
     ...tenant,
     ...updates,
     updatedAt: new Date(),
-  };
+  } as Tenant;
 
   return updated;
 }

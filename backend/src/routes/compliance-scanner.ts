@@ -11,7 +11,7 @@ import {
   analyzeComplianceStatus,
   identifyMissingComplianceRequirements,
 } from '../services/complianceScannerService';
-import { sanitizeString, validateURL } from '../utils/validation';
+import { sanitizeString, validateUrl } from '../utils/validation';
 import { logger } from '../utils/logger';
 import { asyncHandler, ValidationError } from '../utils/errors';
 
@@ -26,7 +26,7 @@ complianceScannerRouter.use(authenticateApiKey);
  * Scan a document for compliance information
  */
 complianceScannerRouter.post('/scan', requireAdmin, asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
-  const { documentText, documentImageUrl } = req.body;
+  const { documentText, documentImageUrl } = (req as any).body;
   
   routeLogger.debug('Scanning compliance document');
 
@@ -38,7 +38,7 @@ complianceScannerRouter.post('/scan', requireAdmin, asyncHandler(async (req: Aut
   const sanitizedDocumentText = documentText ? sanitizeString(documentText, 50000) : '';
   let sanitizedDocumentImageUrl = undefined;
   if (documentImageUrl) {
-    if (!validateURL(documentImageUrl)) {
+    if (!validateUrl(documentImageUrl)) {
       throw new ValidationError('Invalid documentImageUrl format');
     }
     sanitizedDocumentImageUrl = sanitizeString(documentImageUrl, 500);
@@ -74,8 +74,8 @@ complianceScannerRouter.get('/status', requireAdmin, asyncHandler(async (req: Au
  * Identify missing compliance requirements
  */
 complianceScannerRouter.get('/missing-requirements', requireAdmin, asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
-  const businessTypeParam = (req.query.businessType as string) || 'electrical contractor';
-  const stateParam = (req.query.state as string) || 'CA';
+  const businessTypeParam = ((req as any).query?.businessType as string) || 'electrical contractor';
+  const stateParam = ((req as any).query?.state as string) || 'CA';
   
   routeLogger.debug('Identifying missing compliance requirements', { businessType: businessTypeParam, state: stateParam });
 

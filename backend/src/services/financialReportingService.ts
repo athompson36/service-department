@@ -119,8 +119,8 @@ export async function generateFinancialReport(
   });
 
   // Calculate revenue
-  const totalRevenue = invoices.reduce((sum, inv) => sum + Number(inv.total), 0);
-  const previousRevenue = previousInvoices.reduce((sum, inv) => sum + Number(inv.total), 0);
+  const totalRevenue = invoices.reduce((sum: any, inv: any) => sum + Number(inv.total), 0);
+  const previousRevenue = previousInvoices.reduce((sum: any, inv: any) => sum + Number(inv.total), 0);
   const revenueGrowth = previousRevenue > 0
     ? ((totalRevenue - previousRevenue) / previousRevenue) * 100
     : 0;
@@ -140,8 +140,8 @@ export async function generateFinancialReport(
   }
 
   // Calculate expenses
-  const totalExpenses = supplierInvoices.reduce((sum, inv) => sum + Number(inv.amount), 0);
-  const previousExpenses = previousSupplierInvoices.reduce((sum, inv) => sum + Number(inv.amount), 0);
+  const totalExpenses = supplierInvoices.reduce((sum: any, inv: any) => sum + Number(inv.amount), 0);
+  const previousExpenses = previousSupplierInvoices.reduce((sum: any, inv: any) => sum + Number(inv.amount), 0);
   const expensesGrowth = previousExpenses > 0
     ? ((totalExpenses - previousExpenses) / previousExpenses) * 100
     : 0;
@@ -195,15 +195,15 @@ export async function generateFinancialReport(
     },
   });
 
-  const completedJobs = jobs.filter(j => j.status === 'complete' || j.status === 'invoiced' || j.status === 'paid');
-  const inProgressJobs = jobs.filter(j => j.status === 'scheduled' || j.status === 'working');
+  const completedJobs = jobs.filter((j: any) => j.status === 'complete' || j.status === 'invoiced' || j.status === 'paid');
+  const inProgressJobs = jobs.filter((j: any) => j.status === 'scheduled' || j.status === 'working');
 
   // Calculate job metrics
-  const jobRevenues = jobs.map(j => 
-    j.invoices.reduce((sum, inv) => sum + Number(inv.total), 0)
+  const jobRevenues = jobs.map((j: any) => 
+    j.invoices.reduce((sum: any, inv: any) => sum + Number(inv.total), 0)
   );
   const averageRevenuePerJob = jobRevenues.length > 0
-    ? jobRevenues.reduce((sum, r) => sum + r, 0) / jobRevenues.length
+    ? jobRevenues.reduce((sum: any, r: any) => sum + r, 0) / jobRevenues.length
     : 0;
 
   // Get customer data
@@ -227,14 +227,14 @@ export async function generateFinancialReport(
     },
   });
 
-  const activeCustomers = customers.filter(c => c.jobs.length > 0);
-  const customerRevenues = customers.map(c =>
-    c.jobs.reduce((sum, job) =>
-      sum + job.invoices.reduce((s, inv) => s + Number(inv.total), 0), 0
+  const activeCustomers = customers.filter((c: any) => c.jobs.length > 0);
+  const customerRevenues = customers.map((c: any) =>
+    c.jobs.reduce((sum: any, job: any) =>
+      sum + job.invoices.reduce((s: any, inv: any) => s + Number(inv.total), 0), 0
     )
   );
   const averageRevenuePerCustomer = customerRevenues.length > 0
-    ? customerRevenues.reduce((sum, r) => sum + r, 0) / customerRevenues.length
+    ? customerRevenues.reduce((sum: any, r: any) => sum + r, 0) / customerRevenues.length
     : 0;
 
   const report: FinancialReport = {
@@ -265,8 +265,8 @@ export async function generateFinancialReport(
     },
     cashFlow: {
       net: cashFlowData.netCashFlow,
-      inflows: cashFlowData.totalInflows,
-      outflows: cashFlowData.totalOutflows,
+      inflows: (cashFlowData as any).totalInflows || 0,
+      outflows: (cashFlowData as any).totalOutflows || 0,
       accountsReceivable: cashFlowData.accountsReceivable,
       accountsPayable: cashFlowData.accountsPayable,
     },
@@ -375,7 +375,7 @@ export async function generateBalanceSheet(asOfDate: Date): Promise<{
   });
 
   const accountsReceivable = unpaidInvoices.reduce(
-    (sum, inv) => sum + Number(inv.total),
+    (sum: any, inv: any) => sum + Number(inv.total),
     0
   );
 
@@ -388,7 +388,7 @@ export async function generateBalanceSheet(asOfDate: Date): Promise<{
   });
 
   const accountsPayable = unpaidSupplierInvoices.reduce(
-    (sum, inv) => sum + Number(inv.amount),
+    (sum: any, inv: any) => sum + Number(inv.amount),
     0
   );
 
@@ -407,8 +407,8 @@ export async function generateBalanceSheet(asOfDate: Date): Promise<{
     },
   });
 
-  const totalRevenue = allInvoices.reduce((sum, inv) => sum + Number(inv.total), 0);
-  const totalExpenses = allSupplierInvoices.reduce((sum, inv) => sum + Number(inv.amount), 0);
+  const totalRevenue = allInvoices.reduce((sum: any, inv: any) => sum + Number(inv.total), 0);
+  const totalExpenses = allSupplierInvoices.reduce((sum: any, inv: any) => sum + Number(inv.amount), 0);
   const retainedEarnings = totalRevenue - totalExpenses;
 
   const cash = cashFlow.netCashFlow; // Simplified

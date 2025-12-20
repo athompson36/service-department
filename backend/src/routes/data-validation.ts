@@ -308,7 +308,7 @@ validationRouter.get('/integrity-check', asyncHandler(async (req, res: Response)
       select: { id: true, jobNumber: true },
     });
 
-    orphanedJobs.forEach(job => {
+    orphanedJobs.forEach((job: any) => {
       issues.push({
         type: 'orphaned',
         entity: 'job',
@@ -325,7 +325,7 @@ validationRouter.get('/integrity-check', asyncHandler(async (req, res: Response)
       select: { id: true, invoiceNumber: true },
     });
 
-    orphanedInvoices.forEach(invoice => {
+    orphanedInvoices.forEach((invoice: any) => {
       issues.push({
         type: 'orphaned',
         entity: 'invoice',
@@ -342,7 +342,7 @@ validationRouter.get('/integrity-check', asyncHandler(async (req, res: Response)
       select: { id: true, quoteNumber: true },
     });
 
-    orphanedQuotes.forEach(quote => {
+    orphanedQuotes.forEach((quote: any) => {
       issues.push({
         type: 'orphaned',
         entity: 'quote',

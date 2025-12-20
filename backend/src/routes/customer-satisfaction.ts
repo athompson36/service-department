@@ -4,8 +4,7 @@
  */
 
 import { Router, Response } from 'express';
-import { AuthenticatedRequest, requireAuth } from '../middleware/auth';
-import { validateRequest } from '../middleware/validation';
+import { AuthenticatedRequest, authenticateApiKey } from '../middleware/auth';
 import { param, body, query } from 'express-validator';
 import { handleRequest } from '../utils/requestHandler';
 import { logger } from '../utils/logger';
@@ -21,7 +20,7 @@ const satisfactionRouter = Router();
 const routeLogger = logger.withContext('CustomerSatisfactionRoutes');
 
 // Apply authentication to all routes
-satisfactionRouter.use(requireAuth);
+satisfactionRouter.use(authenticateApiKey);
 
 /**
  * POST /api/customer-satisfaction/:customerId/rating
@@ -37,10 +36,9 @@ satisfactionRouter.post(
     body('comment').optional().isString(),
     body('submittedBy').optional().isString(),
   ],
-  validateRequest,
   handleRequest(async (req: AuthenticatedRequest, res: Response) => {
-    const { customerId } = req.params;
-    const { jobId, rating, category, comment, submittedBy } = req.body;
+    const { customerId } = (req as any).params;
+    const { jobId, rating, category, comment, submittedBy } = (req as any).body;
 
     const ratingRecord = await recordSatisfactionRating(customerId, {
       jobId,
@@ -71,9 +69,8 @@ satisfactionRouter.post(
 satisfactionRouter.get(
   '/:customerId',
   [param('customerId').isString().notEmpty()],
-  validateRequest,
   handleRequest(async (req: AuthenticatedRequest, res: Response) => {
-    const { customerId } = req.params;
+    const { customerId } = (req as any).params;
 
     const summary = await getCustomerSatisfactionSummary(customerId);
 
@@ -104,9 +101,8 @@ satisfactionRouter.get(
     query('category').optional().isIn(['overall', 'quality', 'timeliness', 'communication', 'pricing', 'cleanup']),
     query('limit').optional().isInt({ min: 1, max: 500 }),
   ],
-  validateRequest,
   handleRequest(async (req: AuthenticatedRequest, res: Response) => {
-    const { minRating, maxRating, category, limit } = req.query;
+    const { minRating, maxRating, category, limit } = (req as any).query;
 
     const summaries = await getAllCustomersSatisfaction({
       minRating: minRating ? parseInt(minRating as string, 10) : undefined,
@@ -157,10 +153,9 @@ satisfactionRouter.post(
     param('ratingId').isString().notEmpty(),
     body('notes').isString().notEmpty(),
   ],
-  validateRequest,
   handleRequest(async (req: AuthenticatedRequest, res: Response) => {
-    const { ratingId } = req.params;
-    const { notes } = req.body;
+    const { ratingId } = (req as any).params;
+    const { notes } = (req as any).body;
 
     if (!req.user?.id) {
       return res.status(401).json({

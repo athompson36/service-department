@@ -60,7 +60,7 @@ export class OpenAIProvider implements ILLMProvider {
         totalTokens: response.usage?.total_tokens,
       };
     } catch (error: any) {
-      log.error('Error calling OpenAI', { error: error.message });
+      log.error('Error calling OpenAI', error instanceof Error ? error : new Error(String(error)));
       throw error;
     }
   }
@@ -97,7 +97,7 @@ export class OpenAIProvider implements ILLMProvider {
 
       yield { content: '', done: true };
     } catch (error: any) {
-      log.error('Error streaming from OpenAI', { error: error.message });
+      log.error('Error streaming from OpenAI', error instanceof Error ? error : new Error(String(error)));
       throw error;
     }
   }

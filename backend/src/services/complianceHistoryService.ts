@@ -68,7 +68,7 @@ export async function recordComplianceHistory(
       changedBy: data?.changedBy,
     });
   } catch (error) {
-    historyLogger.error('Error recording compliance history', error);
+    historyLogger.error('Error recording compliance history', error instanceof Error ? error : new Error(String(error)));
     throw error;
   }
 }

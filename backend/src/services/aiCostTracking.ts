@@ -128,8 +128,8 @@ export class AICostTrackingService {
       r => r.timestamp >= start && r.timestamp <= end
     );
 
-    const totalCost = filtered.reduce((sum, r) => sum + r.cost, 0);
-    const costByAgent: Record<AgentId, number> = {};
+    const totalCost = filtered.reduce((sum: any, r: any) => sum + r.cost, 0);
+    const costByAgent: Partial<Record<AgentId, number>> = {};
     const costByModel: Record<string, number> = {};
     const costByDate: Record<string, number> = {};
 
@@ -147,7 +147,7 @@ export class AICostTrackingService {
 
     return {
       totalCost,
-      costByAgent,
+      costByAgent: costByAgent as Record<AgentId, number>,
       costByModel,
       costByDate,
       totalRequests: filtered.length,

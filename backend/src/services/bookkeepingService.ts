@@ -117,7 +117,7 @@ export async function reconcileTransactions(
   // This would integrate with bank statements or accounting system
   // For now, we'll match invoices to payments
   for (const invoice of invoices) {
-    const totalPaid = invoice.payments.reduce((sum, p) => sum + parseFloat(p.amount.toString()), 0);
+    const totalPaid = invoice.payments.reduce((sum: any, p: any) => sum + parseFloat(p.amount.toString()), 0);
     const invoiceTotal = parseFloat(invoice.total.toString());
 
     if (Math.abs(totalPaid - invoiceTotal) > 0.01) {
@@ -167,8 +167,8 @@ export async function generateFinancialReport(
       include: { supplier: true },
     });
 
-    const income = invoices.reduce((sum, inv) => sum + parseFloat(inv.total.toString()), 0);
-    const expenses = supplierInvoices.reduce((sum, inv) => sum + parseFloat(inv.totalCost.toString()), 0);
+    const income = invoices.reduce((sum: any, inv: any) => sum + parseFloat(inv.total.toString()), 0);
+    const expenses = supplierInvoices.reduce((sum: any, inv: any) => sum + parseFloat(inv.totalCost.toString()), 0);
 
     const prompt = `Generate a ${reportType} report for an electrical contracting business:
 
@@ -220,8 +220,8 @@ export async function analyzeFinancialTrends(months: number = 12): Promise<any> 
 
     const prompt = `Analyze financial trends for an electrical contracting business over the last ${months} months:
 
-Total Income: $${invoices.reduce((sum, inv) => sum + parseFloat(inv.total.toString()), 0).toFixed(2)}
-Total Expenses: $${supplierInvoices.reduce((sum, inv) => sum + parseFloat(inv.totalCost.toString()), 0).toFixed(2)}
+Total Income: $${invoices.reduce((sum: any, inv: any) => sum + parseFloat(inv.total.toString()), 0).toFixed(2)}
+Total Expenses: $${supplierInvoices.reduce((sum: any, inv: any) => sum + parseFloat(inv.totalCost.toString()), 0).toFixed(2)}
 Number of Transactions: ${invoices.length + supplierInvoices.length}
 
 Provide insights on:

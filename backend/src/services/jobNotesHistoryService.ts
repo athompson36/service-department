@@ -62,7 +62,7 @@ export async function addNoteHistory(
       changeType,
     });
   } catch (error) {
-    notesLogger.error('Error adding note history', error);
+    notesLogger.error('Error adding note history', error instanceof Error ? error : new Error(String(error)));
     throw error;
   }
 }
@@ -130,7 +130,7 @@ export async function updateJobNotesWithHistory(
 
     notesLogger.info('Job notes updated with history', { jobId, changedBy });
   } catch (error) {
-    notesLogger.error('Error updating job notes with history', error);
+    notesLogger.error('Error updating job notes with history', error instanceof Error ? error : new Error(String(error)));
     throw error;
   }
 }
@@ -174,7 +174,7 @@ export async function appendJobNotesWithHistory(
 
     notesLogger.info('Job notes appended with history', { jobId, changedBy });
   } catch (error) {
-    notesLogger.error('Error appending job notes with history', error);
+    notesLogger.error('Error appending job notes with history', error instanceof Error ? error : new Error(String(error)));
     throw error;
   }
 }

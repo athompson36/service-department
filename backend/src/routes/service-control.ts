@@ -141,7 +141,7 @@ serviceControlRouter.post('/restart', async (req: AuthenticatedRequest, res: Res
         message: 'Backend service restart initiated',
         method: 'docker-compose',
         output: stdout,
-      };
+      } as any;
     } catch (error: any) {
       // Method 2: docker restart (fallback)
       try {
@@ -151,14 +151,14 @@ serviceControlRouter.post('/restart', async (req: AuthenticatedRequest, res: Res
           message: 'Backend service restart initiated',
           method: 'docker',
           output: stdout,
-        };
+        } as any;
       } catch (dockerError: any) {
         result = {
           success: false,
           message: 'Could not restart service. Docker access may be restricted.',
           method: 'none',
           error: dockerError.message,
-        };
+        } as any;
       }
     }
 
@@ -192,14 +192,14 @@ serviceControlRouter.post('/stop', async (req: AuthenticatedRequest, res: Respon
         message: 'Backend service stopped',
         method: 'docker',
         output: stdout,
-      };
+      } as any;
     } catch (error: any) {
       result = {
         success: false,
         message: 'Could not stop service. Docker access may be restricted.',
         method: 'none',
         error: error.message,
-      };
+      } as any;
     }
 
     res.json({

@@ -219,7 +219,7 @@ export class CustomReportBuilder {
 
       // Apply field selection
       if (fields && fields.length > 0) {
-        results = results.map(record => {
+        results = results.map((record: any) => {
           const selected: any = {};
           fields.forEach(fieldId => {
             const field = AVAILABLE_FIELDS.find(f => f.id === fieldId);
@@ -239,7 +239,7 @@ export class CustomReportBuilder {
       // Apply groupings
       if (groupings && groupings.length > 0) {
         const grouped: Record<string, any[]> = {};
-        results.forEach(record => {
+        results.forEach((record: any) => {
           const groupKey = groupings.map(g => {
             const field = AVAILABLE_FIELDS.find(f => f.id === g.field);
             if (field) {
@@ -274,7 +274,7 @@ export class CustomReportBuilder {
           const field = AVAILABLE_FIELDS.find(f => f.id === agg.field);
           if (field && field.aggregatable) {
             const pathParts = field.path.split('.');
-            const values = results.map(record => {
+            const values = results.map((record: any) => {
               let value = record;
               for (const part of pathParts) {
                 value = value?.[part];
@@ -285,10 +285,10 @@ export class CustomReportBuilder {
             let result = 0;
             switch (agg.function) {
               case 'sum':
-                result = values.reduce((sum, val) => sum + val, 0);
+                result = values.reduce((sum: any, val: any) => sum + val, 0);
                 break;
               case 'avg':
-                result = values.length > 0 ? values.reduce((sum, val) => sum + val, 0) / values.length : 0;
+                result = values.length > 0 ? values.reduce((sum: any, val: any) => sum + val, 0) / values.length : 0;
                 break;
               case 'count':
                 result = values.length;
@@ -314,7 +314,7 @@ export class CustomReportBuilder {
         },
       };
     } catch (error) {
-      log.error('Error executing custom report', error);
+      log.error('Error executing custom report', error instanceof Error ? error : new Error(String(error)));
       throw error;
     }
   }

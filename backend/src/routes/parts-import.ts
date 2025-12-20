@@ -4,8 +4,7 @@
  */
 
 import { Router, Response } from 'express';
-import { AuthenticatedRequest, requireAuth } from '../middleware/auth';
-import { validateRequest } from '../middleware/validation';
+import { AuthenticatedRequest, authenticateApiKey } from '../middleware/auth';
 import { param, body } from 'express-validator';
 import { handleRequest } from '../utils/requestHandler';
 import { logger } from '../utils/logger';
@@ -20,7 +19,7 @@ const importRouter = Router();
 const routeLogger = logger.withContext('PartsImportRoutes');
 
 // Apply authentication to all routes
-importRouter.use(requireAuth);
+importRouter.use(authenticateApiKey);
 
 // Configure multer for file uploads
 const upload = multer({
@@ -42,9 +41,8 @@ importRouter.post(
     body('skipHeader').optional().isBoolean(),
     body('delimiter').optional().isString(),
   ],
-  validateRequest,
   handleRequest(async (req: AuthenticatedRequest, res: Response) => {
-    if (!req.file) {
+    if (!(req as any).file) {
       return res.status(400).json({
         error: {
           code: 'VALIDATION_ERROR',
@@ -53,10 +51,10 @@ importRouter.post(
       });
     }
 
-    const { supplierId, skipHeader, delimiter } = req.body;
+    const { supplierId, skipHeader, delimiter } = (req as any).body;
 
     const result = await importPartsFromCSV(
-      req.file.buffer,
+      (req as any).file.buffer,
       supplierId,
       {
         skipHeader,
@@ -89,9 +87,8 @@ importRouter.post(
     body('supplierId').optional().isString(),
     body('sheetName').optional().isString(),
   ],
-  validateRequest,
   handleRequest(async (req: AuthenticatedRequest, res: Response) => {
-    if (!req.file) {
+    if (!(req as any).file) {
       return res.status(400).json({
         error: {
           code: 'VALIDATION_ERROR',
@@ -100,10 +97,10 @@ importRouter.post(
       });
     }
 
-    const { supplierId, sheetName } = req.body;
+    const { supplierId, sheetName } = (req as any).body;
 
     const result = await importPartsFromExcel(
-      req.file.buffer,
+      (req as any).file.buffer,
       supplierId,
       sheetName
     );
@@ -134,10 +131,9 @@ importRouter.post(
     body('authToken').optional().isString(),
     body('format').optional().isIn(['json', 'xml']),
   ],
-  validateRequest,
   handleRequest(async (req: AuthenticatedRequest, res: Response) => {
-    const { supplierId } = req.params;
-    const { endpoint, authToken, format } = req.body;
+    const { supplierId } = (req as any).params;
+    const { endpoint, authToken, format } = (req as any).body;
 
     const result = await importPartsFromSupplierAPI(supplierId, {
       endpoint,

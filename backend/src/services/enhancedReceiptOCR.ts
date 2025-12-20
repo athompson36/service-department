@@ -79,7 +79,7 @@ export async function processReceiptEnhanced(
           maxRetries,
           initialDelay: 1000,
           maxDelay: 5000,
-          onRetry: (attempt, error) => {
+          onRetry: (attempt: any, error: any) => {
             ocrLogger.warn(`Receipt OCR retry attempt ${attempt}`, { error: error.message });
             result.retries++;
           },

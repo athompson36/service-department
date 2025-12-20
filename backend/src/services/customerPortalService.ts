@@ -119,19 +119,19 @@ export async function getCustomerDashboard(
 
   // Calculate overview statistics
   const totalJobs = customer.jobs.length;
-  const activeJobs = customer.jobs.filter(j => 
+  const activeJobs = customer.jobs.filter((j: any) => 
     ['scheduled', 'working', 'estimating'].includes(j.status)
   ).length;
-  const completedJobs = customer.jobs.filter(j => 
+  const completedJobs = customer.jobs.filter((j: any) => 
     ['complete', 'invoiced', 'paid'].includes(j.status)
   ).length;
 
-  const allInvoices = customer.jobs.flatMap(j => j.invoices);
+  const allInvoices = customer.jobs.flatMap((j: any) => j.invoices);
   const totalInvoices = allInvoices.length;
-  const paidInvoices = allInvoices.filter(inv => inv.status === 'paid').length;
+  const paidInvoices = allInvoices.filter((inv: any) => inv.status === 'paid').length;
   const outstandingBalance = allInvoices
-    .filter(inv => inv.status !== 'paid')
-    .reduce((sum, inv) => {
+    .filter((inv: any) => inv.status !== 'paid')
+    .reduce((sum: any, inv: any) => {
       const total = Number(inv.total);
       const paid = Number(inv.paidAmount || 0);
       return sum + (total - paid);
@@ -142,7 +142,7 @@ export async function getCustomerDashboard(
   const averageSatisfaction = satisfaction?.averageRating;
 
   // Get recent items (last 10)
-  const recentJobs = customer.jobs.slice(0, 10).map(job => ({
+  const recentJobs = customer.jobs.slice(0, 10).map((job: any) => ({
     id: job.id,
     jobNumber: job.jobNumber || undefined,
     status: job.status,
@@ -152,9 +152,9 @@ export async function getCustomerDashboard(
   }));
 
   const recentInvoices = allInvoices
-    .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
+    .sort((a: any, b: any) => b.createdAt.getTime() - a.createdAt.getTime())
     .slice(0, 10)
-    .map(inv => ({
+    .map((inv: any) => ({
       id: inv.id,
       invoiceNumber: inv.invoiceNumber || undefined,
       status: inv.status,
@@ -164,11 +164,11 @@ export async function getCustomerDashboard(
       createdAt: inv.createdAt,
     }));
 
-  const allQuotes = customer.jobs.flatMap(j => j.quotes);
+  const allQuotes = customer.jobs.flatMap((j: any) => j.quotes);
   const recentQuotes = allQuotes
-    .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
+    .sort((a: any, b: any) => b.createdAt.getTime() - a.createdAt.getTime())
     .slice(0, 10)
-    .map(quote => ({
+    .map((quote: any) => ({
       id: quote.id,
       quoteNumber: quote.quoteNumber || undefined,
       status: quote.status,
@@ -180,14 +180,14 @@ export async function getCustomerDashboard(
   // Get upcoming scheduled jobs
   const today = new Date();
   const upcomingScheduledJobs = customer.jobs
-    .filter(job => 
+    .filter((job: any) => 
       job.scheduledFor && 
       job.scheduledFor >= today &&
       ['scheduled', 'working'].includes(job.status)
     )
-    .sort((a, b) => (a.scheduledFor?.getTime() || 0) - (b.scheduledFor?.getTime() || 0))
+    .sort((a: any, b: any) => (a.scheduledFor?.getTime() || 0) - (b.scheduledFor?.getTime() || 0))
     .slice(0, 10)
-    .map(job => ({
+    .map((job: any) => ({
       id: job.id,
       jobNumber: job.jobNumber || undefined,
       scheduledFor: job.scheduledFor!,
@@ -196,21 +196,21 @@ export async function getCustomerDashboard(
     }));
 
   // Get payment information
-  const paidInvoicesList = allInvoices.filter(inv => inv.status === 'paid');
-  const totalPaid = paidInvoicesList.reduce((sum, inv) => sum + Number(inv.paidAmount || inv.total), 0);
+  const paidInvoicesList = allInvoices.filter((inv: any) => inv.status === 'paid');
+  const totalPaid = paidInvoicesList.reduce((sum: any, inv: any) => sum + Number(inv.paidAmount || inv.total), 0);
   
   const lastPayment = paidInvoicesList
-    .sort((a, b) => (b.paidAt?.getTime() || 0) - (a.paidAt?.getTime() || 0))[0];
+    .sort((a: any, b: any) => (b.paidAt?.getTime() || 0) - (a.paidAt?.getTime() || 0))[0];
 
   const upcomingPayments = allInvoices
-    .filter(inv => 
+    .filter((inv: any) => 
       inv.status !== 'paid' && 
       inv.dueDate && 
       inv.dueDate >= today
     )
-    .sort((a, b) => (a.dueDate?.getTime() || 0) - (b.dueDate?.getTime() || 0))
+    .sort((a: any, b: any) => (a.dueDate?.getTime() || 0) - (b.dueDate?.getTime() || 0))
     .slice(0, 10)
-    .map(inv => ({
+    .map((inv: any) => ({
       invoiceId: inv.id,
       invoiceNumber: inv.invoiceNumber || undefined,
       amount: Number(inv.total) - Number(inv.paidAmount || 0),
@@ -224,7 +224,7 @@ export async function getCustomerDashboard(
       name: customer.name,
       phone: customer.phone || undefined,
       email: customer.primaryEmail || undefined,
-      billingProfiles: customer.billingProfiles.map(profile => ({
+      billingProfiles: customer.billingProfiles.map((profile: any) => ({
         id: profile.id,
         label: profile.label || 'Default',
         billingName: profile.billingName,
@@ -318,7 +318,7 @@ export async function getCustomerJobs(
     take: options?.limit || 50,
   });
 
-  return jobs.map(job => ({
+  return jobs.map((job: any) => ({
     id: job.id,
     jobNumber: job.jobNumber || undefined,
     status: job.status,
@@ -384,7 +384,7 @@ export async function getCustomerInvoices(
     take: options?.limit || 50,
   });
 
-  return invoices.map(inv => ({
+  return invoices.map((inv: any) => ({
     id: inv.id,
     invoiceNumber: inv.invoiceNumber || undefined,
     jobId: inv.jobId,
@@ -453,7 +453,7 @@ export async function getCustomerQuotes(
     take: options?.limit || 50,
   });
 
-  return quotes.map(quote => ({
+  return quotes.map((quote: any) => ({
     id: quote.id,
     quoteNumber: quote.quoteNumber || undefined,
     jobId: quote.jobId,
@@ -485,8 +485,8 @@ export async function getCustomerPaymentHistory(
   });
 
   return invoices
-    .filter(inv => inv.paidAt)
-    .map(inv => ({
+    .filter((inv: any) => inv.paidAt)
+    .map((inv: any) => ({
       invoiceId: inv.id,
       invoiceNumber: inv.invoiceNumber,
       jobId: inv.jobId,
@@ -495,6 +495,6 @@ export async function getCustomerPaymentHistory(
       paidAt: inv.paidAt!,
       customerName: inv.customerName,
     }))
-    .sort((a, b) => b.paidAt.getTime() - a.paidAt.getTime());
+    .sort((a: any, b: any) => b.paidAt.getTime() - a.paidAt.getTime());
 }
 

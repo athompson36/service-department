@@ -4,9 +4,8 @@
  */
 
 import { Router, Response } from 'express';
-import { AuthenticatedRequest, requireAuth } from '../middleware/auth';
-import { requireAdmin } from '../middleware/requireAdmin';
-import { validateRequest } from '../middleware/validation';
+import { AuthenticatedRequest, authenticateApiKey } from '../middleware/auth';
+import { requireAdmin } from '../middleware/authorization';
 import { body } from 'express-validator';
 import { handleRequest } from '../utils/requestHandler';
 import { logger } from '../utils/logger';
@@ -20,7 +19,7 @@ const automationRouter = Router();
 const routeLogger = logger.withContext('JobAutomationRoutes');
 
 // Apply authentication to all routes
-automationRouter.use(requireAuth);
+automationRouter.use(authenticateApiKey);
 
 /**
  * POST /api/job-automation/assign
@@ -33,9 +32,8 @@ automationRouter.post(
     body('jobId').isString().notEmpty(),
     body('rules').optional().isArray(),
   ],
-  validateRequest,
   handleRequest(async (req: AuthenticatedRequest, res: Response) => {
-    const { jobId, rules } = req.body;
+    const { jobId, rules } = (req as any).body;
 
     const result = await autoAssignEmployeesToJob(jobId, rules as AssignmentRule[] | undefined);
 
@@ -64,9 +62,8 @@ automationRouter.post(
     body('jobIds.*').isString(),
     body('rules').optional().isArray(),
   ],
-  validateRequest,
   handleRequest(async (req: AuthenticatedRequest, res: Response) => {
-    const { jobIds, rules } = req.body;
+    const { jobIds, rules } = (req as any).body;
 
     const results = await autoAssignEmployeesToJobs(jobIds, rules as AssignmentRule[] | undefined);
 

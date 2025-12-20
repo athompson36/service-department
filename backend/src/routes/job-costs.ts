@@ -4,8 +4,7 @@
  */
 
 import { Router, Response } from 'express';
-import { AuthenticatedRequest, requireAuth } from '../middleware/auth';
-import { validateRequest } from '../middleware/validation';
+import { AuthenticatedRequest, authenticateApiKey } from '../middleware/auth';
 import { param, query, body } from 'express-validator';
 import { handleRequest } from '../utils/requestHandler';
 import { logger } from '../utils/logger';
@@ -19,7 +18,7 @@ const jobCostsRouter = Router();
 const routeLogger = logger.withContext('JobCostsRoutes');
 
 // Apply authentication to all routes
-jobCostsRouter.use(requireAuth);
+jobCostsRouter.use(authenticateApiKey);
 
 /**
  * GET /api/job-costs/:jobId
@@ -28,9 +27,8 @@ jobCostsRouter.use(requireAuth);
 jobCostsRouter.get(
   '/:jobId',
   [param('jobId').isString().notEmpty()],
-  validateRequest,
   handleRequest(async (req: AuthenticatedRequest, res: Response) => {
-    const { jobId } = req.params;
+    const { jobId } = (req as any).params;
 
     const breakdown = await calculateJobCosts(jobId);
 
@@ -57,9 +55,8 @@ jobCostsRouter.post(
     body('jobIds').isArray().notEmpty(),
     body('jobIds.*').isString(),
   ],
-  validateRequest,
   handleRequest(async (req: AuthenticatedRequest, res: Response) => {
-    const { jobIds } = req.body;
+    const { jobIds } = (req as any).body;
 
     const summary = await getJobsCostSummary(jobIds);
 
@@ -85,9 +82,8 @@ jobCostsRouter.get(
     query('endDate').optional().isISO8601().toDate(),
     query('groupBy').optional().isIn(['day', 'week', 'month']),
   ],
-  validateRequest,
   handleRequest(async (req: AuthenticatedRequest, res: Response) => {
-    const { startDate, endDate, groupBy } = req.query;
+    const { startDate, endDate, groupBy } = (req as any).query;
 
     const trends = await getCostTrends({
       startDate: startDate as Date | undefined,

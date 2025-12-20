@@ -90,8 +90,8 @@ ${historyMessages.slice(-5).map(m => `${m.role}: ${m.content.substring(0, 100)}$
       const systemPrompt = `You are the Master AI Assistant for The Service Department. You coordinate with specialized AI agents to help users.
 
 Available specialized agents:
-${availableAgents.map(id => {
-  const config = getAgentConfig(id);
+${availableAgents.map((id: any) => {
+  const config = getAgentConfig(id as any);
   return `- ${id}: ${config?.description || 'Specialized agent'}`;
 }).join('\n')}
 
@@ -177,7 +177,7 @@ Always be helpful, concise, and professional.`;
         conversationId: conversation.id,
       };
     } catch (error) {
-      log.error('Error processing master AI chat', error);
+      log.error('Error processing master AI chat', error instanceof Error ? error : new Error(String(error)));
       throw error;
     }
   }
@@ -187,12 +187,12 @@ Always be helpful, concise, and professional.`;
    */
   async executeAgentCommand(command: AgentCommand): Promise<string> {
     try {
-      if (!isAgentEnabled(command.agentId)) {
+      if (!isAgentEnabled(command.agentId as any)) {
         throw new Error(`Agent ${command.agentId} is not enabled`);
       }
 
       const result = await executeAgentTask({
-        agentId: command.agentId,
+        agentId: command.agentId as any,
         messages: [
           {
             role: 'system',

@@ -70,7 +70,7 @@ export async function get<T = any>(key: string): Promise<T | null> {
 
     return null;
   } catch (error) {
-    cacheLogger.error('Error getting from cache', error);
+    cacheLogger.error('Error getting from cache', error instanceof Error ? error : new Error(String(error)));
     return null;
   }
 }
@@ -100,7 +100,7 @@ export async function set(key: string, value: any, ttlSeconds?: number): Promise
       cleanupMemoryCache();
     }
   } catch (error) {
-    cacheLogger.error('Error setting cache', error);
+    cacheLogger.error('Error setting cache', error instanceof Error ? error : new Error(String(error)));
   }
 }
 
@@ -116,7 +116,7 @@ export async function del(key: string): Promise<void> {
 
     memoryCache.delete(key);
   } catch (error) {
-    cacheLogger.error('Error deleting from cache', error);
+    cacheLogger.error('Error deleting from cache', error instanceof Error ? error : new Error(String(error)));
   }
 }
 
@@ -141,7 +141,7 @@ export async function delPattern(pattern: string): Promise<void> {
       }
     }
   } catch (error) {
-    cacheLogger.error('Error deleting cache pattern', error);
+    cacheLogger.error('Error deleting cache pattern', error instanceof Error ? error : new Error(String(error)));
   }
 }
 
@@ -158,7 +158,7 @@ export async function exists(key: string): Promise<boolean> {
     const cached = memoryCache.get(key);
     return cached !== undefined && cached.expiresAt > Date.now();
   } catch (error) {
-    cacheLogger.error('Error checking cache existence', error);
+    cacheLogger.error('Error checking cache existence', error instanceof Error ? error : new Error(String(error)));
     return false;
   }
 }
@@ -200,7 +200,7 @@ export async function clear(): Promise<void> {
 
     memoryCache.clear();
   } catch (error) {
-    cacheLogger.error('Error clearing cache', error);
+    cacheLogger.error('Error clearing cache', error instanceof Error ? error : new Error(String(error)));
   }
 }
 
@@ -227,7 +227,7 @@ export async function getStats(): Promise<{
       size: memoryCache.size,
     };
   } catch (error) {
-    cacheLogger.error('Error getting cache stats', error);
+    cacheLogger.error('Error getting cache stats', error instanceof Error ? error : new Error(String(error)));
     return {
       type: 'memory',
       size: memoryCache.size,

@@ -4,8 +4,7 @@
  */
 
 import { Router, Response } from 'express';
-import { AuthenticatedRequest, requireAuth } from '../middleware/auth';
-import { validateRequest } from '../middleware/validation';
+import { AuthenticatedRequest, authenticateApiKey } from '../middleware/auth';
 import { body, param, query } from 'express-validator';
 import { handleRequest } from '../utils/requestHandler';
 import { logger } from '../utils/logger';
@@ -22,7 +21,7 @@ const communicationsRouter = Router();
 const routeLogger = logger.withContext('CustomerCommunicationsRoutes');
 
 // Apply authentication to all routes
-communicationsRouter.use(requireAuth);
+communicationsRouter.use(authenticateApiKey);
 
 /**
  * GET /api/customer-communications/:customerId
@@ -37,10 +36,9 @@ communicationsRouter.get(
     query('limit').optional().isInt({ min: 1, max: 100 }),
     query('offset').optional().isInt({ min: 0 }),
   ],
-  validateRequest,
   handleRequest(async (req: AuthenticatedRequest, res: Response) => {
-    const { customerId } = req.params;
-    const { jobId, type, limit, offset } = req.query;
+    const { customerId } = (req as any).params;
+    const { jobId, type, limit, offset } = (req as any).query;
 
     const result = await getCustomerCommunicationHistory(customerId, {
       jobId: jobId as string | undefined,
@@ -75,10 +73,9 @@ communicationsRouter.get(
     param('jobId').isString().notEmpty(),
     query('limit').optional().isInt({ min: 1, max: 100 }),
   ],
-  validateRequest,
   handleRequest(async (req: AuthenticatedRequest, res: Response) => {
-    const { jobId } = req.params;
-    const limit = req.query.limit ? parseInt(req.query.limit as string, 10) : 50;
+    const { jobId } = (req as any).params;
+    const limit = (req as any).query?.limit ? parseInt((req as any).query.limit as string, 10) : 50;
 
     const history = await getJobCommunicationHistory(jobId, limit);
 
@@ -114,10 +111,9 @@ communicationsRouter.post(
     body('userId').optional().isString(),
     body('metadata').optional().isObject(),
   ],
-  validateRequest,
   handleRequest(async (req: AuthenticatedRequest, res: Response) => {
-    const { customerId } = req.params;
-    const data = req.body;
+    const { customerId } = (req as any).params;
+    const data = (req as any).body;
 
     const communication = await recordEmailCommunication(customerId, {
       ...data,
@@ -153,10 +149,9 @@ communicationsRouter.post(
     body('duration').optional().isInt({ min: 0 }),
     body('metadata').optional().isObject(),
   ],
-  validateRequest,
   handleRequest(async (req: AuthenticatedRequest, res: Response) => {
-    const { customerId } = req.params;
-    const data = req.body;
+    const { customerId } = (req as any).params;
+    const data = (req as any).body;
 
     const communication = await recordCallCommunication(customerId, {
       ...data,
@@ -191,10 +186,9 @@ communicationsRouter.post(
     body('userId').optional().isString(),
     body('metadata').optional().isObject(),
   ],
-  validateRequest,
   handleRequest(async (req: AuthenticatedRequest, res: Response) => {
-    const { customerId } = req.params;
-    const data = req.body;
+    const { customerId } = (req as any).params;
+    const data = (req as any).body;
 
     const communication = await recordSMSCommunication(customerId, {
       ...data,
@@ -225,10 +219,9 @@ communicationsRouter.post(
     body('content').isString().notEmpty(),
     body('metadata').optional().isObject(),
   ],
-  validateRequest,
   handleRequest(async (req: AuthenticatedRequest, res: Response) => {
-    const { customerId } = req.params;
-    const { jobId, content, metadata } = req.body;
+    const { customerId } = (req as any).params;
+    const { jobId, content, metadata } = (req as any).body;
 
     if (!req.user?.id) {
       return res.status(401).json({

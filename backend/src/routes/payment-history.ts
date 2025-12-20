@@ -4,8 +4,7 @@
  */
 
 import { Router, Response } from 'express';
-import { AuthenticatedRequest, requireAuth } from '../middleware/auth';
-import { validateRequest } from '../middleware/validation';
+import { AuthenticatedRequest, authenticateApiKey } from '../middleware/auth';
 import { query, param } from 'express-validator';
 import { handleRequest } from '../utils/requestHandler';
 import { logger } from '../utils/logger';
@@ -20,7 +19,7 @@ const paymentHistoryRouter = Router();
 const routeLogger = logger.withContext('PaymentHistoryRoutes');
 
 // Apply authentication to all routes
-paymentHistoryRouter.use(requireAuth);
+paymentHistoryRouter.use(authenticateApiKey);
 
 /**
  * GET /api/payment-history
@@ -38,7 +37,6 @@ paymentHistoryRouter.get(
     query('limit').optional().isInt({ min: 1, max: 500 }),
     query('offset').optional().isInt({ min: 0 }),
   ],
-  validateRequest,
   handleRequest(async (req: AuthenticatedRequest, res: Response) => {
     const {
       startDate,
@@ -49,7 +47,7 @@ paymentHistoryRouter.get(
       jobId,
       limit,
       offset,
-    } = req.query;
+    } = (req as any).query;
 
     const result = await getPaymentHistory({
       startDate: startDate as Date | undefined,
@@ -91,9 +89,8 @@ paymentHistoryRouter.get(
     query('startDate').isISO8601().toDate(),
     query('endDate').isISO8601().toDate(),
   ],
-  validateRequest,
   handleRequest(async (req: AuthenticatedRequest, res: Response) => {
-    const { startDate, endDate } = req.query;
+    const { startDate, endDate } = (req as any).query;
 
     const summary = await getPaymentHistorySummary(
       startDate as Date,
@@ -118,10 +115,9 @@ paymentHistoryRouter.get(
     query('endDate').optional().isISO8601().toDate(),
     query('limit').optional().isInt({ min: 1, max: 500 }),
   ],
-  validateRequest,
   handleRequest(async (req: AuthenticatedRequest, res: Response) => {
-    const { customerId } = req.params;
-    const { startDate, endDate, limit } = req.query;
+    const { customerId } = (req as any).params;
+    const { startDate, endDate, limit } = (req as any).query;
 
     const payments = await getCustomerPaymentHistory(customerId, {
       startDate: startDate as Date | undefined,
@@ -145,9 +141,8 @@ paymentHistoryRouter.get(
 paymentHistoryRouter.get(
   '/job/:jobId',
   [param('jobId').isString().notEmpty()],
-  validateRequest,
   handleRequest(async (req: AuthenticatedRequest, res: Response) => {
-    const { jobId } = req.params;
+    const { jobId } = (req as any).params;
 
     const history = await getJobPaymentHistory(jobId);
 

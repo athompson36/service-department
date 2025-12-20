@@ -255,7 +255,7 @@ export async function findReceiptAssignments(receiptId: string): Promise<{
   });
 
   // Calculate match scores
-  const invoiceMatches = invoices.map(inv => {
+  const invoiceMatches = invoices.map((inv: any) => {
     let score = 80; // Base score for amount match
     const invoiceTotal = parseFloat(inv.total.toString());
     const difference = Math.abs(invoiceTotal - total);
@@ -277,7 +277,7 @@ export async function findReceiptAssignments(receiptId: string): Promise<{
     };
   });
 
-  const supplierInvoiceMatches = supplierInvoices.map(si => {
+  const supplierInvoiceMatches = supplierInvoices.map((si: any) => {
     let score = 80;
     const siAmount = parseFloat(si.amount.toString());
     const difference = Math.abs(siAmount - total);
@@ -299,7 +299,7 @@ export async function findReceiptAssignments(receiptId: string): Promise<{
     };
   });
 
-  const jobMatches = jobs.map(job => {
+  const jobMatches = jobs.map((job: any) => {
     let score = 50; // Base score for date match
     
     // Boost if merchant matches customer
@@ -316,9 +316,9 @@ export async function findReceiptAssignments(receiptId: string): Promise<{
   });
 
   return {
-    invoices: invoiceMatches.sort((a, b) => b.matchScore - a.matchScore),
-    supplierInvoices: supplierInvoiceMatches.sort((a, b) => b.matchScore - a.matchScore),
-    jobs: jobMatches.sort((a, b) => b.matchScore - a.matchScore),
+    invoices: invoiceMatches.sort((a: any, b: any) => b.matchScore - a.matchScore),
+    supplierInvoices: supplierInvoiceMatches.sort((a: any, b: any) => b.matchScore - a.matchScore),
+    jobs: jobMatches.sort((a: any, b: any) => b.matchScore - a.matchScore),
   };
 }
 

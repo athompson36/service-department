@@ -27,7 +27,7 @@ legalAidRouter.use(authenticateApiKey);
  * Review a contract
  */
 legalAidRouter.post('/review-contract', requireAdmin, asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
-  const { contractText, contractType } = req.body;
+  const { contractText, contractType } = (req as any).body;
   
   routeLogger.debug('Reviewing contract', { contractType });
 
@@ -53,7 +53,7 @@ legalAidRouter.post('/review-contract', requireAdmin, asyncHandler(async (req: A
  * Answer a legal question
  */
 legalAidRouter.post('/answer-question', requireAdmin, asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
-  const { question } = req.body;
+  const { question } = (req as any).body;
   
   routeLogger.debug('Answering legal question');
 
@@ -78,7 +78,7 @@ legalAidRouter.post('/answer-question', requireAdmin, asyncHandler(async (req: A
  * Identify legal risks
  */
 legalAidRouter.post('/identify-risks', requireAdmin, asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
-  const { contracts, employees, customers, recentIssues } = req.body;
+  const { contracts, employees, customers, recentIssues } = (req as any).body;
   
   routeLogger.debug('Identifying legal risks');
 
@@ -107,7 +107,7 @@ legalAidRouter.post('/identify-risks', requireAdmin, asyncHandler(async (req: Au
  * Draft a legal document
  */
 legalAidRouter.post('/draft-document', requireAdmin, asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
-  const { documentType, requirements } = req.body;
+  const { documentType, requirements } = (req as any).body;
   
   routeLogger.debug('Drafting legal document', { documentType });
 
@@ -115,8 +115,12 @@ legalAidRouter.post('/draft-document', requireAdmin, asyncHandler(async (req: Au
     throw new ValidationError('documentType and requirements are required');
   }
 
-  // Sanitize inputs
-  const sanitizedDocumentType = sanitizeString(documentType, 100);
+  // Validate and sanitize inputs
+  const validDocumentTypes = ['contract', 'agreement', 'letter', 'notice'];
+  if (!validDocumentTypes.includes(documentType)) {
+    throw new ValidationError(`documentType must be one of: ${validDocumentTypes.join(', ')}`);
+  }
+  const sanitizedDocumentType = documentType as 'contract' | 'agreement' | 'letter' | 'notice';
   const sanitizedRequirements = typeof requirements === 'string' 
     ? sanitizeString(requirements, 10000) 
     : requirements;

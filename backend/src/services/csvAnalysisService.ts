@@ -307,7 +307,9 @@ function fallbackColumnMapping(
   headers: string[],
   sampleRows: Array<Record<string, string>>
 ): CSVAnalysisResult {
-  const mappings: Record<string, string> = {};
+  const mappings: CSVAnalysisResult['mappings'] = {
+    name: '',
+  };
   
   // Find name column
   const nameCandidates = ['name', 'part name', 'item', 'product', 'material', 'description'];
@@ -353,7 +355,7 @@ function fallbackColumnMapping(
   }
 
   return {
-    mappings,
+    mappings: mappings as CSVAnalysisResult['mappings'],
     sampleRows: sampleRows.slice(0, 5),
     confidence: 0.7,
     detectedFormat: 'Heuristic mapping (AI analysis unavailable)',

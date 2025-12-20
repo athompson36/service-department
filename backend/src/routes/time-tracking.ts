@@ -4,8 +4,7 @@
  */
 
 import { Router, Response } from 'express';
-import { AuthenticatedRequest, requireAuth } from '../middleware/auth';
-import { validateRequest } from '../middleware/validation';
+import { AuthenticatedRequest, authenticateApiKey } from '../middleware/auth';
 import { param, query, body } from 'express-validator';
 import { handleRequest } from '../utils/requestHandler';
 import { logger } from '../utils/logger';
@@ -21,7 +20,7 @@ const timeTrackingRouter = Router();
 const routeLogger = logger.withContext('TimeTrackingRoutes');
 
 // Apply authentication to all routes
-timeTrackingRouter.use(requireAuth);
+timeTrackingRouter.use(authenticateApiKey);
 
 /**
  * GET /api/time-tracking/:userId/entries
@@ -37,10 +36,9 @@ timeTrackingRouter.get(
     query('isApproved').optional().isBoolean(),
     query('limit').optional().isInt({ min: 1, max: 500 }),
   ],
-  validateRequest,
   handleRequest(async (req: AuthenticatedRequest, res: Response) => {
-    const { userId } = req.params;
-    const { startDate, endDate, jobId, isApproved, limit } = req.query;
+    const { userId } = (req as any).params;
+    const { startDate, endDate, jobId, isApproved, limit } = (req as any).query;
 
     // Check if user has permission (admin or own user ID)
     if (req.user?.role !== 'admin' && req.user?.id !== userId) {
@@ -80,10 +78,9 @@ timeTrackingRouter.get(
     query('startDate').isISO8601().toDate(),
     query('endDate').isISO8601().toDate(),
   ],
-  validateRequest,
   handleRequest(async (req: AuthenticatedRequest, res: Response) => {
-    const { userId } = req.params;
-    const { startDate, endDate } = req.query;
+    const { userId } = (req as any).params;
+    const { startDate, endDate } = (req as any).query;
 
     // Check if user has permission (admin or own user ID)
     if (req.user?.role !== 'admin' && req.user?.id !== userId) {
@@ -120,9 +117,8 @@ timeTrackingRouter.get(
     query('employeeIds.*').optional().isString(),
     query('includeApprovedOnly').optional().isBoolean(),
   ],
-  validateRequest,
   handleRequest(async (req: AuthenticatedRequest, res: Response) => {
-    const { startDate, endDate, employeeIds, includeApprovedOnly } = req.query;
+    const { startDate, endDate, employeeIds, includeApprovedOnly } = (req as any).query;
 
     const summaries = await getAllEmployeesTimeSummaries(
       startDate as Date,
@@ -152,9 +148,8 @@ timeTrackingRouter.post(
     body('timeCardIds').isArray({ min: 1 }),
     body('timeCardIds.*').isString(),
   ],
-  validateRequest,
   handleRequest(async (req: AuthenticatedRequest, res: Response) => {
-    const { timeCardIds } = req.body;
+    const { timeCardIds } = (req as any).body;
 
     if (!req.user?.id) {
       return res.status(401).json({
@@ -194,10 +189,9 @@ timeTrackingRouter.patch(
     body('notes').optional().isString(),
     body('hourlyRate').optional().isFloat({ min: 0 }),
   ],
-  validateRequest,
   handleRequest(async (req: AuthenticatedRequest, res: Response) => {
-    const { timeCardId } = req.params;
-    const { clockInAt, clockOutAt, breakMinutes, notes, hourlyRate } = req.body;
+    const { timeCardId } = (req as any).params;
+    const { clockInAt, clockOutAt, breakMinutes, notes, hourlyRate } = (req as any).body;
 
     if (!req.user?.id) {
       return res.status(401).json({

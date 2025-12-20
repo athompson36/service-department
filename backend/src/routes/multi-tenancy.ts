@@ -4,8 +4,8 @@
  */
 
 import { Router, Response } from 'express';
-import { AuthenticatedRequest, requireAuth, requireAdmin } from '../middleware/auth';
-import { validateRequest } from '../middleware/validation';
+import { AuthenticatedRequest, authenticateApiKey } from '../middleware/auth';
+import { requireAdmin } from '../middleware/authorization';
 import { param, body, query } from 'express-validator';
 import { handleRequest } from '../utils/requestHandler';
 import { logger } from '../utils/logger';
@@ -28,7 +28,7 @@ const tenancyRouter = Router();
 const routeLogger = logger.withContext('MultiTenancyRoutes');
 
 // Apply authentication to all routes
-tenancyRouter.use(requireAuth);
+tenancyRouter.use(authenticateApiKey);
 
 /**
  * GET /api/tenants
@@ -43,9 +43,8 @@ tenancyRouter.get(
     query('limit').optional().isInt({ min: 1, max: 500 }),
     query('offset').optional().isInt({ min: 0 }),
   ],
-  validateRequest,
   handleRequest(async (req: AuthenticatedRequest, res: Response) => {
-    const { status, plan, limit, offset } = req.query;
+    const { status, plan, limit, offset } = (req as any).query;
 
     const tenants = await getAllTenants({
       status: status as any,
@@ -72,9 +71,8 @@ tenancyRouter.get(
   [
     param('id').isString().notEmpty(),
   ],
-  validateRequest,
   handleRequest(async (req: AuthenticatedRequest, res: Response) => {
-    const { id } = req.params;
+    const { id } = (req as any).params;
 
     // Check if user has access to this tenant
     const userTenantId = (req as any).user?.tenantId;
@@ -118,9 +116,8 @@ tenancyRouter.post(
     body('plan').optional().isString(),
     body('configuration').optional().isObject(),
   ],
-  validateRequest,
   handleRequest(async (req: AuthenticatedRequest, res: Response) => {
-    const { name, subdomain, domain, plan, configuration } = req.body;
+    const { name, subdomain, domain, plan, configuration } = (req as any).body;
 
     const tenant = await createTenant({
       name,
@@ -158,10 +155,9 @@ tenancyRouter.patch(
     body('plan').optional().isString(),
     body('configuration').optional().isObject(),
   ],
-  validateRequest,
   handleRequest(async (req: AuthenticatedRequest, res: Response) => {
-    const { id } = req.params;
-    const { name, subdomain, domain, status, plan, configuration } = req.body;
+    const { id } = (req as any).params;
+    const { name, subdomain, domain, status, plan, configuration } = (req as any).body;
 
     const tenant = await updateTenant(id, {
       name,
@@ -193,9 +189,8 @@ tenancyRouter.get(
   [
     param('id').isString().notEmpty(),
   ],
-  validateRequest,
   handleRequest(async (req: AuthenticatedRequest, res: Response) => {
-    const { id } = req.params;
+    const { id } = (req as any).params;
 
     // Check access
     const userTenantId = (req as any).user?.tenantId;
@@ -229,10 +224,9 @@ tenancyRouter.patch(
     body('limits').optional().isObject(),
     body('settings').optional().isObject(),
   ],
-  validateRequest,
   handleRequest(async (req: AuthenticatedRequest, res: Response) => {
-    const { id } = req.params;
-    const { features, limits, settings } = req.body;
+    const { id } = (req as any).params;
+    const { features, limits, settings } = (req as any).body;
 
     const configuration = await updateTenantConfiguration(id, {
       features,
@@ -261,9 +255,8 @@ tenancyRouter.get(
   [
     param('id').isString().notEmpty(),
   ],
-  validateRequest,
   handleRequest(async (req: AuthenticatedRequest, res: Response) => {
-    const { id } = req.params;
+    const { id } = (req as any).params;
 
     // Check access
     const userTenantId = (req as any).user?.tenantId;
@@ -302,9 +295,8 @@ tenancyRouter.get(
   [
     param('id').isString().notEmpty(),
   ],
-  validateRequest,
   handleRequest(async (req: AuthenticatedRequest, res: Response) => {
-    const { id } = req.params;
+    const { id } = (req as any).params;
 
     // Check access
     const userTenantId = (req as any).tenantId || (req as any).user?.tenantId;
@@ -335,9 +327,8 @@ tenancyRouter.get(
     param('id').isString().notEmpty(),
     param('feature').isString().notEmpty(),
   ],
-  validateRequest,
   handleRequest(async (req: AuthenticatedRequest, res: Response) => {
-    const { id, feature } = req.params;
+    const { id, feature } = (req as any).params;
 
     const hasAccess = await hasFeature(id, feature);
 
@@ -362,11 +353,10 @@ tenancyRouter.get(
     param('limitType').isString().notEmpty(),
     query('currentValue').optional().isFloat({ min: 0 }),
   ],
-  validateRequest,
   handleRequest(async (req: AuthenticatedRequest, res: Response) => {
-    const { id, limitType } = req.params;
-    const currentValue = req.query.currentValue
-      ? parseFloat(req.query.currentValue as string)
+    const { id, limitType } = (req as any).params;
+    const currentValue = (req as any).query?.currentValue
+      ? parseFloat((req as any).query.currentValue as string)
       : 0;
 
     const limitCheck = await checkLimit(id, limitType as any, currentValue);

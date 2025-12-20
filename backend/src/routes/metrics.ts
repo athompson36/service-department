@@ -18,7 +18,7 @@ const router = Router();
 router.get(
   '/',
   authenticateApiKey,
-  asyncHandler(async (req, res) => {
+  asyncHandler(async (req: any, res: any) => {
     logger.info('GET /api/metrics');
     
     const metrics = performanceMonitor.getMetrics();
@@ -37,7 +37,7 @@ router.get(
 router.get(
   '/system',
   authenticateApiKey,
-  asyncHandler(async (req, res) => {
+  asyncHandler(async (req: any, res: any) => {
     logger.info('GET /api/metrics/system');
     
     const systemMetrics = await performanceMonitor.getSystemMetrics();
@@ -56,7 +56,7 @@ router.get(
 router.get(
   '/endpoint/:endpoint',
   authenticateApiKey,
-  asyncHandler(async (req, res) => {
+  asyncHandler(async (req: any, res: any) => {
     const endpoint = decodeURIComponent(req.params.endpoint);
     logger.info(`GET /api/metrics/endpoint/${endpoint}`);
     
@@ -83,7 +83,7 @@ router.get(
 router.post(
   '/reset',
   authenticateApiKey,
-  asyncHandler(async (req, res) => {
+  asyncHandler(async (req: any, res: any) => {
     logger.info('POST /api/metrics/reset');
     
     performanceMonitor.reset();

@@ -23,7 +23,7 @@ import {
 } from '../services/reportingService';
 import { customReportBuilder, CustomReportDefinition } from '../services/customReportBuilder';
 import { advancedAnalytics } from '../services/advancedAnalytics';
-import { validateDate, validateId } from '../utils/validation';
+import { validateId } from '../utils/validation';
 
 const reportsRouter = Router();
 const routeLogger = logger.withContext('ReportsRoutes');

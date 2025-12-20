@@ -4,8 +4,7 @@
  */
 
 import { Router, Response } from 'express';
-import { AuthenticatedRequest, requireAuth } from '../middleware/auth';
-import { validateRequest } from '../middleware/validation';
+import { AuthenticatedRequest, authenticateApiKey } from '../middleware/auth';
 import { param, body, query } from 'express-validator';
 import { handleRequest } from '../utils/requestHandler';
 import { logger } from '../utils/logger';
@@ -24,7 +23,7 @@ const webhooksRouter = Router();
 const routeLogger = logger.withContext('WebhooksRoutes');
 
 // Apply authentication to all routes
-webhooksRouter.use(requireAuth);
+webhooksRouter.use(authenticateApiKey);
 
 /**
  * POST /api/webhooks/subscriptions
@@ -42,9 +41,8 @@ webhooksRouter.post(
     body('retryPolicy.maxRetries').optional().isInt({ min: 0, max: 10 }),
     body('retryPolicy.retryDelay').optional().isInt({ min: 1000, max: 60000 }),
   ],
-  validateRequest,
   handleRequest(async (req: AuthenticatedRequest, res: Response) => {
-    const { url, events, secret, headers, retryPolicy } = req.body;
+    const { url, events, secret, headers, retryPolicy } = (req as any).body;
 
     const subscription = await createWebhookSubscription({
       url,
@@ -77,9 +75,8 @@ webhooksRouter.get(
     query('active').optional().isBoolean(),
     query('eventType').optional().isString(),
   ],
-  validateRequest,
   handleRequest(async (req: AuthenticatedRequest, res: Response) => {
-    const { active, eventType } = req.query;
+    const { active, eventType } = (req as any).query;
 
     const subscriptions = await getWebhookSubscriptions({
       active: active === 'true' ? true : active === 'false' ? false : undefined,
@@ -102,9 +99,8 @@ webhooksRouter.get(
 webhooksRouter.get(
   '/subscriptions/:id',
   [param('id').isString().notEmpty()],
-  validateRequest,
   handleRequest(async (req: AuthenticatedRequest, res: Response) => {
-    const { id } = req.params;
+    const { id } = (req as any).params;
 
     const subscriptions = await getWebhookSubscriptions();
     const subscription = subscriptions.find(s => s.id === id);
@@ -139,10 +135,9 @@ webhooksRouter.patch(
     body('headers').optional().isObject(),
     body('retryPolicy').optional().isObject(),
   ],
-  validateRequest,
   handleRequest(async (req: AuthenticatedRequest, res: Response) => {
-    const { id } = req.params;
-    const { url, events, active, headers, retryPolicy } = req.body;
+    const { id } = (req as any).params;
+    const { url, events, active, headers, retryPolicy } = (req as any).body;
 
     const subscription = await updateWebhookSubscription(id, {
       url,
@@ -171,9 +166,8 @@ webhooksRouter.patch(
 webhooksRouter.delete(
   '/subscriptions/:id',
   [param('id').isString().notEmpty()],
-  validateRequest,
   handleRequest(async (req: AuthenticatedRequest, res: Response) => {
-    const { id } = req.params;
+    const { id } = (req as any).params;
 
     await deleteWebhookSubscription(id);
 
@@ -201,10 +195,9 @@ webhooksRouter.get(
     query('status').optional().isIn(['pending', 'delivered', 'failed', 'retrying']),
     query('limit').optional().isInt({ min: 1, max: 500 }),
   ],
-  validateRequest,
   handleRequest(async (req: AuthenticatedRequest, res: Response) => {
-    const { id } = req.params;
-    const { startDate, endDate, status, limit } = req.query;
+    const { id } = (req as any).params;
+    const { startDate, endDate, status, limit } = (req as any).query;
 
     const deliveries = await getWebhookDeliveryHistory(id, {
       startDate: startDate as Date | undefined,
@@ -229,9 +222,8 @@ webhooksRouter.get(
 webhooksRouter.post(
   '/deliveries/:id/retry',
   [param('id').isString().notEmpty()],
-  validateRequest,
   handleRequest(async (req: AuthenticatedRequest, res: Response) => {
-    const { id } = req.params;
+    const { id } = (req as any).params;
 
     await retryWebhookDelivery(id);
 
@@ -257,9 +249,8 @@ webhooksRouter.get(
     query('startDate').optional().isISO8601().toDate(),
     query('endDate').optional().isISO8601().toDate(),
   ],
-  validateRequest,
   handleRequest(async (req: AuthenticatedRequest, res: Response) => {
-    const { subscriptionId, startDate, endDate } = req.query;
+    const { subscriptionId, startDate, endDate } = (req as any).query;
 
     const statistics = await getWebhookStatistics({
       subscriptionId: subscriptionId as string | undefined,
@@ -284,9 +275,8 @@ webhooksRouter.post(
     body('signature').isString(),
     body('secret').isString(),
   ],
-  validateRequest,
   handleRequest(async (req: AuthenticatedRequest, res: Response) => {
-    const { payload, signature, secret } = req.body;
+    const { payload, signature, secret } = (req as any).body;
 
     const isValid = verifyWebhookSignature(payload, signature, secret);
 

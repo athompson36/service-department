@@ -60,7 +60,7 @@ costSavingsRouter.get('/monthly', asyncHandler(async (req: AuthenticatedRequest,
  * List all cost savings records
  */
 costSavingsRouter.get('/', asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
-  const { category, isActive, limit, offset } = req.query;
+  const { category, isActive, limit, offset } = (req as any).query;
   
   routeLogger.debug('Fetching cost savings records', { category, isActive, limit, offset });
 
@@ -113,7 +113,7 @@ costSavingsRouter.post('/', requireAdmin, asyncHandler(async (req: Authenticated
     startDate,
     endDate,
     notes,
-  } = req.body;
+  } = (req as any).body;
   
   routeLogger.debug('Creating cost savings record', { category, description, amount });
 
@@ -151,7 +151,12 @@ costSavingsRouter.post('/', requireAdmin, asyncHandler(async (req: Authenticated
   const sanitizedDescription = sanitizeString(description, 500);
   const sanitizedCalculationMethod = calculationMethod ? sanitizeString(calculationMethod, 100) : undefined;
   const sanitizedSource = source ? sanitizeString(source, 100) : undefined;
-  const sanitizedPeriod = period ? sanitizeString(period, 50) : 'monthly';
+  
+  // Validate period
+  const validPeriods = ['monthly', 'yearly', 'one_time'];
+  const sanitizedPeriod = period && validPeriods.includes(period) 
+    ? (period as 'monthly' | 'yearly' | 'one_time')
+    : 'monthly';
   const sanitizedNotes = notes ? sanitizeString(notes, 1000) : undefined;
 
   const saving = await saveCostSavings({
@@ -181,7 +186,7 @@ costSavingsRouter.post('/', requireAdmin, asyncHandler(async (req: Authenticated
  */
 costSavingsRouter.put('/:id', requireAdmin, async (req: AuthenticatedRequest, res: Response) => {
   try {
-    const { id } = req.params;
+    const { id } = (req as any).params;
     const {
       category,
       description,
@@ -193,7 +198,7 @@ costSavingsRouter.put('/:id', requireAdmin, async (req: AuthenticatedRequest, re
       endDate,
       isActive,
       notes,
-    } = req.body;
+    } = (req as any).body;
 
     const updateData: any = {};
     if (category) updateData.category = category;
@@ -232,7 +237,7 @@ costSavingsRouter.put('/:id', requireAdmin, async (req: AuthenticatedRequest, re
  */
 costSavingsRouter.delete('/:id', requireAdmin, async (req: AuthenticatedRequest, res: Response) => {
   try {
-    const { id } = req.params;
+    const { id } = (req as any).params;
 
     await prisma.costSavings.delete({
       where: { id },

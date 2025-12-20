@@ -23,10 +23,10 @@ if (!fs.existsSync(uploadsDir)) {
 }
 
 const storage = multer.diskStorage({
-  destination: (req, file, cb) => {
+  destination: (req: any, file: any, cb: any) => {
     cb(null, uploadsDir);
   },
-  filename: (req, file, cb) => {
+  filename: (req: any, file: any, cb: any) => {
     const uniqueSuffix = `${Date.now()}-${Math.round(Math.random() * 1e9)}`;
     const ext = path.extname(file.originalname);
     const baseName = path.basename(file.originalname, ext);
@@ -35,7 +35,7 @@ const storage = multer.diskStorage({
   },
 });
 
-const fileFilter = (req: any, file: Express.Multer.File, cb: multer.FileFilterCallback) => {
+const fileFilter = (req: any, file: any, cb: multer.FileFilterCallback) => {
   const allowedMimes = [
     'text/csv',
     'text/plain', // Some systems send CSV as text/plain
@@ -139,7 +139,7 @@ partsRouter.get("/categories", asyncHandler(async (req: Request, res: Response) 
 
   routeLogger.info(`Fetched ${categories.length} categories`);
   res.json({
-    data: categories.map((c) => c.category),
+    data: categories.map((c: any) => c.category),
   });
 }));
 
@@ -187,7 +187,7 @@ partsRouter.get("/most-used", async (req: Request, res: Response) => {
     });
 
     // Calculate total usage count and format response
-    const partsWithUsage = parts.map((part) => {
+    const partsWithUsage = parts.map((part: any) => {
       const usageCount = part._count.jobMaterials;
       return {
         ...part,
@@ -197,7 +197,7 @@ partsRouter.get("/most-used", async (req: Request, res: Response) => {
     });
 
     // If no parts have been used yet, return empty array with helpful message
-    const usedParts = partsWithUsage.filter((p) => p.hasUsage);
+    const usedParts = partsWithUsage.filter((p: any) => p.hasUsage);
 
     res.json({
       data: usedParts,
@@ -880,8 +880,8 @@ partsRouter.post(
                 name: material.partName.trim(),
                 partNumber: material.partNumber?.trim() || null,
                 category,
-                defaultUnit: material.unit || "each",
-                description: material.notes || null,
+                defaultUnit: (material as any).unit || "each",
+                description: (material as any).notes || null,
                 isCommon: false,
                 isTruckStock: false,
                 metadataJson: {

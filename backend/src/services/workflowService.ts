@@ -70,7 +70,7 @@ export async function handleQuoteApproved(quoteId: string): Promise<void> {
       // Send notification to customer
       await sendQuoteApprovalNotification(quote);
     } catch (error) {
-      workflowLogger.error('Error in quote approval workflow', error);
+      workflowLogger.error('Error in quote approval workflow', error instanceof Error ? error : new Error(String(error)));
     }
   }
 }
@@ -101,7 +101,7 @@ async function sendQuoteApprovalNotification(quote: any): Promise<void> {
 
       await sendEmail(email.id, { skipApproval: true });
     } catch (error) {
-      workflowLogger.error('Error sending quote approval email', error);
+      workflowLogger.error('Error sending quote approval email', error instanceof Error ? error : new Error(String(error)));
     }
   }
 
@@ -110,7 +110,7 @@ async function sendQuoteApprovalNotification(quote: any): Promise<void> {
     try {
       await sendSMS(customer.phone, message);
     } catch (error) {
-      workflowLogger.error('Error sending quote approval SMS', error);
+      workflowLogger.error('Error sending quote approval SMS', error instanceof Error ? error : new Error(String(error)));
     }
   }
 }
@@ -139,7 +139,7 @@ export async function handleInvoiceGenerated(invoiceId: string): Promise<void> {
       }, 'workflow.invoice_generated');
     }
   } catch (error) {
-    workflowLogger.error('Error publishing invoice.generated webhook', error);
+    workflowLogger.error('Error publishing invoice.generated webhook', error instanceof Error ? error : new Error(String(error)));
   }
 
   if (!invoice) {
@@ -153,7 +153,7 @@ export async function handleInvoiceGenerated(invoiceId: string): Promise<void> {
       // Send invoice notification
       await sendInvoiceNotification(invoice);
     } catch (error) {
-      workflowLogger.error('Error in invoice generation workflow', error);
+      workflowLogger.error('Error in invoice generation workflow', error instanceof Error ? error : new Error(String(error)));
     }
   }
 }
@@ -183,7 +183,7 @@ async function sendInvoiceNotification(invoice: any): Promise<void> {
 
       await sendEmail(email.id, { skipApproval: true });
     } catch (error) {
-      workflowLogger.error('Error sending invoice email', error);
+      workflowLogger.error('Error sending invoice email', error instanceof Error ? error : new Error(String(error)));
     }
   }
 
@@ -192,7 +192,7 @@ async function sendInvoiceNotification(invoice: any): Promise<void> {
     try {
       await sendSMS(customer.phone, message);
     } catch (error) {
-      workflowLogger.error('Error sending invoice SMS', error);
+      workflowLogger.error('Error sending invoice SMS', error instanceof Error ? error : new Error(String(error)));
     }
   }
 }
@@ -239,7 +239,7 @@ export async function handlePaymentReminders(): Promise<void> {
       dueSoon: dueSoonInvoices.length,
     });
   } catch (error) {
-    workflowLogger.error('Error processing payment reminders', error);
+    workflowLogger.error('Error processing payment reminders', error instanceof Error ? error : new Error(String(error)));
   }
 }
 
@@ -274,7 +274,7 @@ async function sendPaymentReminder(invoice: any, type: 'overdue' | 'due_soon'): 
 
       await sendEmail(email.id, { skipApproval: true });
     } catch (error) {
-      workflowLogger.error('Error sending payment reminder email', error);
+      workflowLogger.error('Error sending payment reminder email', error instanceof Error ? error : new Error(String(error)));
     }
   }
 
@@ -283,7 +283,7 @@ async function sendPaymentReminder(invoice: any, type: 'overdue' | 'due_soon'): 
     try {
       await sendSMS(customer.phone, message);
     } catch (error) {
-      workflowLogger.error('Error sending payment reminder SMS', error);
+      workflowLogger.error('Error sending payment reminder SMS', error instanceof Error ? error : new Error(String(error)));
     }
   }
 }
@@ -329,7 +329,7 @@ export async function handleComplianceReminders(): Promise<void> {
       expired: expiredItems.length,
     });
   } catch (error) {
-    workflowLogger.error('Error processing compliance reminders', error);
+    workflowLogger.error('Error processing compliance reminders', error instanceof Error ? error : new Error(String(error)));
   }
 }
 
@@ -359,14 +359,14 @@ export async function handleJobStatusChange(jobId: string, newStatus: string): P
       newStatus,
     }, 'workflow.job_status_changed');
   } catch (error) {
-    workflowLogger.error('Error publishing job.status_changed webhook', error);
+    workflowLogger.error('Error publishing job.status_changed webhook', error instanceof Error ? error : new Error(String(error)));
   }
 
   // Automated workflow: Generate invoice when job is completed
   if (newStatus === 'completed' && job.status !== 'completed') {
     try {
       // Check if invoice already exists
-      const existingInvoice = job.invoices.find(inv => inv.status !== 'cancelled');
+      const existingInvoice = job.invoices.find((inv: any) => inv.status !== 'cancelled');
       
       if (!existingInvoice) {
         // Trigger invoice generation (would call invoiceService)
@@ -374,7 +374,7 @@ export async function handleJobStatusChange(jobId: string, newStatus: string): P
         // Note: Actual invoice generation would be handled by invoiceService
       }
     } catch (error) {
-      workflowLogger.error('Error in job status change workflow', error);
+      workflowLogger.error('Error in job status change workflow', error instanceof Error ? error : new Error(String(error)));
     }
   }
 
@@ -416,7 +416,7 @@ async function sendJobStatusNotification(job: any, newStatus: string): Promise<v
 
       await sendEmail(email.id, { skipApproval: true });
     } catch (error) {
-      workflowLogger.error('Error sending job status email', error);
+      workflowLogger.error('Error sending job status email', error instanceof Error ? error : new Error(String(error)));
     }
   }
 
@@ -425,7 +425,7 @@ async function sendJobStatusNotification(job: any, newStatus: string): Promise<v
     try {
       await sendSMS(customer.phone, message);
     } catch (error) {
-      workflowLogger.error('Error sending job status SMS', error);
+      workflowLogger.error('Error sending job status SMS', error instanceof Error ? error : new Error(String(error)));
     }
   }
 }
@@ -448,14 +448,14 @@ export async function runAutomatedWorkflows(): Promise<void> {
       const { sendLowStockAlerts } = await import('./inventoryAlertService');
       await sendLowStockAlerts();
     } catch (error) {
-      workflowLogger.error('Error sending low stock alerts', error);
+      workflowLogger.error('Error sending low stock alerts', error instanceof Error ? error : new Error(String(error)));
     }
 
     try {
       const { sendLicenseExpirationAlerts } = await import('./licenseAlertService');
       await sendLicenseExpirationAlerts();
     } catch (error) {
-      workflowLogger.error('Error sending license expiration alerts', error);
+      workflowLogger.error('Error sending license expiration alerts', error instanceof Error ? error : new Error(String(error)));
     }
 
     // Send compliance alerts
@@ -463,12 +463,12 @@ export async function runAutomatedWorkflows(): Promise<void> {
       const { sendComplianceAlerts } = await import('./complianceAlertsService');
       await sendComplianceAlerts();
     } catch (error) {
-      workflowLogger.error('Error sending compliance alerts', error);
+      workflowLogger.error('Error sending compliance alerts', error instanceof Error ? error : new Error(String(error)));
     }
 
     workflowLogger.info('Automated workflows completed');
   } catch (error) {
-    workflowLogger.error('Error running automated workflows', error);
+    workflowLogger.error('Error running automated workflows', error instanceof Error ? error : new Error(String(error)));
   }
 }
 

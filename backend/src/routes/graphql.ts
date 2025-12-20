@@ -7,14 +7,14 @@ import { Router, Request, Response } from 'express';
 import { graphqlHTTP } from 'express-graphql';
 import { schema } from '../graphql/schema';
 import { resolvers } from '../graphql/resolvers';
-import { optionalAuth } from '../middleware/auth';
+import { optionalAuthenticateApiKey } from '../middleware/auth';
 import { logger } from '../utils/logger';
 
 const graphqlRouter = Router();
 const routeLogger = logger.withContext('GraphQLRoutes');
 
 // Apply optional authentication
-graphqlRouter.use(optionalAuth);
+graphqlRouter.use(optionalAuthenticateApiKey);
 
 /**
  * GraphQL endpoint
@@ -37,10 +37,9 @@ graphqlRouter.use(
       customFormatErrorFn: (error: any) => {
         routeLogger.error('GraphQL error', {
           message: error.message,
-          locations: error.locations,
           path: error.path,
           stack: error.stack,
-        });
+        } as any);
 
         return {
           message: error.message,

@@ -132,7 +132,7 @@ export async function createCommunication(
 
     return communication;
   } catch (error) {
-    commLogger.error('Error creating communication entry', error);
+    commLogger.error('Error creating communication entry', error instanceof Error ? error : new Error(String(error)));
     throw error;
   }
 }

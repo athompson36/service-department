@@ -101,7 +101,7 @@ export class EncryptionService {
       encrypted += cipher.final('base64');
 
       // Get authentication tag
-      const authTag = cipher.getAuthTag();
+      const authTag = (cipher as any).getAuthTag();
 
       // Combine: salt (32 bytes) + iv (16 bytes) + authTag (16 bytes) + encrypted data
       const combined = Buffer.concat([
@@ -150,7 +150,7 @@ export class EncryptionService {
 
       // Create decipher
       const decipher = crypto.createDecipheriv(this.config.algorithm, key, iv);
-      decipher.setAuthTag(authTag);
+      (decipher as any).setAuthTag(authTag);
 
       // Decrypt
       let decrypted = decipher.update(encrypted, undefined, 'utf8');

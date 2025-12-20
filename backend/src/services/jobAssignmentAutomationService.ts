@@ -121,7 +121,7 @@ export async function autoAssignEmployeesToJob(
       return {
         jobId,
         assigned: true,
-        assignedEmployees: job.assignments.map(a => ({
+        assignedEmployees: job.assignments.map((a: any) => ({
           employeeId: a.userId,
           role: a.role || undefined,
         })),
@@ -234,7 +234,7 @@ export async function autoAssignEmployeesToJob(
         : conflicts.join('; '),
     };
   } catch (error) {
-    automationLogger.error('Error auto-assigning employees', error);
+    automationLogger.error('Error auto-assigning employees', error instanceof Error ? error : new Error(String(error)));
     throw error;
   }
 }
@@ -311,7 +311,7 @@ async function getAvailableEmployees(job: any, rule: AssignmentRule): Promise<an
 
   // Sort to prioritize preferred employees
   if (rule.conditions.preferredEmployees && rule.conditions.preferredEmployees.length > 0) {
-    employees.sort((a, b) => {
+    employees.sort((a: any, b: any) => {
       const aPreferred = rule.conditions.preferredEmployees!.includes(a.id);
       const bPreferred = rule.conditions.preferredEmployees!.includes(b.id);
       if (aPreferred && !bPreferred) return -1;
@@ -337,7 +337,7 @@ export async function autoAssignEmployeesToJobs(
       const result = await autoAssignEmployeesToJob(jobId, rules);
       results.set(jobId, result);
     } catch (error) {
-      automationLogger.error('Error auto-assigning to job', { jobId, error });
+      automationLogger.error('Error auto-assigning to job', error instanceof Error ? error : new Error(String(error)));
       results.set(jobId, {
         jobId,
         assigned: false,

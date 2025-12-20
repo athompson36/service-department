@@ -4,9 +4,8 @@
  */
 
 import { Router, Response } from 'express';
-import { AuthenticatedRequest, requireAuth } from '../middleware/auth';
-import { requireAdmin } from '../middleware/requireAdmin';
-import { validateRequest } from '../middleware/validation';
+import { AuthenticatedRequest, authenticateApiKey } from '../middleware/auth';
+import { requireAdmin } from '../middleware/authorization';
 import { body, query } from 'express-validator';
 import { handleRequest } from '../utils/requestHandler';
 import { logger } from '../utils/logger';
@@ -25,7 +24,7 @@ const alertsRouter = Router();
 const routeLogger = logger.withContext('AlertsRoutes');
 
 // Apply authentication to all routes
-alertsRouter.use(requireAuth);
+alertsRouter.use(authenticateApiKey);
 
 /**
  * GET /api/alerts/inventory
@@ -36,10 +35,9 @@ alertsRouter.get(
   [
     query('thresholdDays').optional().isInt({ min: 1, max: 365 }),
   ],
-  validateRequest,
   handleRequest(async (req: AuthenticatedRequest, res: Response) => {
-    const thresholdDays = req.query.thresholdDays
-      ? parseInt(req.query.thresholdDays as string, 10)
+    const thresholdDays = (req as any).query?.thresholdDays
+      ? parseInt((req as any).query.thresholdDays as string, 10)
       : 30;
 
     const alerts = await getLowStockAlerts(thresholdDays);
@@ -66,7 +64,7 @@ alertsRouter.get(
 alertsRouter.get(
   '/inventory/:partId',
   handleRequest(async (req: AuthenticatedRequest, res: Response) => {
-    const { partId } = req.params;
+    const { partId } = (req as any).params;
 
     const level = await getPartInventoryLevel(partId);
 
@@ -113,13 +111,12 @@ alertsRouter.get(
     query('warningDays').optional().isInt({ min: 1, max: 365 }),
     query('criticalDays').optional().isInt({ min: 1, max: 365 }),
   ],
-  validateRequest,
   handleRequest(async (req: AuthenticatedRequest, res: Response) => {
-    const warningDays = req.query.warningDays
-      ? parseInt(req.query.warningDays as string, 10)
+    const warningDays = (req as any).query?.warningDays
+      ? parseInt((req as any).query.warningDays as string, 10)
       : 60;
-    const criticalDays = req.query.criticalDays
-      ? parseInt(req.query.criticalDays as string, 10)
+    const criticalDays = (req as any).query?.criticalDays
+      ? parseInt((req as any).query.criticalDays as string, 10)
       : 30;
 
     const alerts = await getLicenseExpirationAlerts(warningDays, criticalDays);
@@ -147,7 +144,7 @@ alertsRouter.get(
 alertsRouter.get(
   '/licenses/employee/:employeeId',
   handleRequest(async (req: AuthenticatedRequest, res: Response) => {
-    const { employeeId } = req.params;
+    const { employeeId } = (req as any).params;
 
     // Check if user has permission (admin or own employee ID)
     if (req.user?.role !== 'admin' && req.user?.id !== employeeId) {

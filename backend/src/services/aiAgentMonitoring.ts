@@ -68,7 +68,7 @@ export class AIAgentMonitoringService {
         responseTime: record.responseTime,
       });
     } catch (error) {
-      log.error('Error recording agent performance', error);
+      log.error('Error recording agent performance', error instanceof Error ? error : new Error(String(error)));
     }
   }
 

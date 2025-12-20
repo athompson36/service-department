@@ -4,8 +4,7 @@
  */
 
 import { Router, Response } from 'express';
-import { AuthenticatedRequest, requireAuth } from '../middleware/auth';
-import { validateRequest } from '../middleware/validation';
+import { AuthenticatedRequest, authenticateApiKey } from '../middleware/auth';
 import { query } from 'express-validator';
 import { handleRequest } from '../utils/requestHandler';
 import { logger } from '../utils/logger';
@@ -20,7 +19,7 @@ const searchRouter = Router();
 const routeLogger = logger.withContext('CustomerSearchRoutes');
 
 // Apply authentication to all routes
-searchRouter.use(requireAuth);
+searchRouter.use(authenticateApiKey);
 
 /**
  * GET /api/customer-search
@@ -43,7 +42,6 @@ searchRouter.get(
     query('limit').optional().isInt({ min: 1, max: 500 }),
     query('fuzzy').optional().isBoolean(),
   ],
-  validateRequest,
   handleRequest(async (req: AuthenticatedRequest, res: Response) => {
     const {
       query: searchQuery,
@@ -59,7 +57,7 @@ searchRouter.get(
       state,
       limit,
       fuzzy,
-    } = req.query;
+    } = (req as any).query;
 
     const results = await searchCustomers({
       query: searchQuery as string | undefined,
@@ -102,9 +100,8 @@ searchRouter.get(
     query('query').isString().notEmpty(),
     query('limit').optional().isInt({ min: 1, max: 50 }),
   ],
-  validateRequest,
   handleRequest(async (req: AuthenticatedRequest, res: Response) => {
-    const { query: searchQuery, limit } = req.query;
+    const { query: searchQuery, limit } = (req as any).query;
 
     const suggestions = await getCustomerSuggestions(
       searchQuery as string,
@@ -131,9 +128,8 @@ searchRouter.get(
     query('phone').optional().isString(),
     query('email').optional().isString(),
   ],
-  validateRequest,
   handleRequest(async (req: AuthenticatedRequest, res: Response) => {
-    const { name, phone, email } = req.query;
+    const { name, phone, email } = (req as any).query;
 
     if (!name && !phone && !email) {
       return res.status(400).json({
@@ -169,9 +165,8 @@ searchRouter.get(
     query('limit').optional().isInt({ min: 1, max: 100 }),
     query('days').optional().isInt({ min: 1, max: 365 }),
   ],
-  validateRequest,
   handleRequest(async (req: AuthenticatedRequest, res: Response) => {
-    const { limit, days } = req.query;
+    const { limit, days } = (req as any).query;
 
     const recent = await getRecentCustomers(
       limit ? parseInt(limit as string, 10) : 10,

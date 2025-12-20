@@ -111,7 +111,7 @@ quotesRouter.get("/", asyncHandler(async (req: Request, res: Response) => {
  * Get a single quote by ID
  */
 quotesRouter.get("/:id", asyncHandler(async (req: Request, res: Response) => {
-  const { id } = req.params;
+  const { id } = (req as any).params;
   
   routeLogger.debug(`Fetching quote: ${id}`);
 
@@ -195,7 +195,7 @@ quotesRouter.get("/:id", asyncHandler(async (req: Request, res: Response) => {
  * Generate a quote for a job
  */
 quotesRouter.post("/jobs/:id/generate-quote", asyncHandler(async (req: Request, res: Response) => {
-  const { id } = req.params;
+  const { id } = (req as any).params;
   const {
     useAI,
     photoUrls,
@@ -253,7 +253,7 @@ quotesRouter.post("/jobs/:id/generate-quote", asyncHandler(async (req: Request, 
  * Requires admin role
  */
 quotesRouter.post("/:id/approve", authenticateApiKey, requireAdmin, asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
-  const { id } = req.params;
+  const { id } = (req as any).params;
   
   routeLogger.debug(`Approving quote: ${id}`);
 
@@ -302,7 +302,7 @@ quotesRouter.post("/:id/approve", authenticateApiKey, requireAdmin, asyncHandler
  * Mark quote as sent (moves it to sent status)
  */
 quotesRouter.post("/:id/send", asyncHandler(async (req: Request, res: Response) => {
-  const { id } = req.params;
+  const { id } = (req as any).params;
   
   routeLogger.debug(`Sending quote: ${id}`);
 
@@ -343,7 +343,7 @@ quotesRouter.post("/:id/send", asyncHandler(async (req: Request, res: Response) 
  * Mark quote as accepted by customer
  */
 quotesRouter.post("/:id/accept", asyncHandler(async (req: Request, res: Response) => {
-  const { id } = req.params;
+  const { id } = (req as any).params;
   
   routeLogger.debug(`Accepting quote: ${id}`);
 
@@ -392,7 +392,7 @@ quotesRouter.post("/:id/accept", asyncHandler(async (req: Request, res: Response
  * Mark quote as rejected by customer
  */
 quotesRouter.post("/:id/reject", authenticateApiKey, requireAdmin, asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
-  const { id } = req.params;
+  const { id } = (req as any).params;
   
   routeLogger.debug(`Rejecting quote: ${id}`);
 
@@ -429,7 +429,7 @@ quotesRouter.post("/:id/reject", authenticateApiKey, requireAdmin, asyncHandler(
  * Update a quote
  */
 quotesRouter.put("/:id", asyncHandler(async (req: Request, res: Response) => {
-  const { id } = req.params;
+  const { id } = (req as any).params;
   const updateData = req.body;
   
   routeLogger.debug(`Updating quote: ${id}`);
@@ -473,7 +473,7 @@ quotesRouter.put("/:id", asyncHandler(async (req: Request, res: Response) => {
  */
 quotesRouter.delete("/:id", async (req: Request, res: Response) => {
   try {
-    const { id } = req.params;
+    const { id } = (req as any).params;
 
     const quote = await prisma.quote.findUnique({
       where: { id },
@@ -520,7 +520,7 @@ quotesRouter.delete("/:id", async (req: Request, res: Response) => {
  */
 quotesRouter.get("/:id/document", async (req: Request, res: Response) => {
   try {
-    const { id } = req.params;
+    const { id } = (req as any).params;
     const format = (req.query.format as string) || "pdf"; // 'pdf' or 'html'
 
     if (format !== "pdf" && format !== "html") {
@@ -563,7 +563,7 @@ quotesRouter.get("/:id/document", async (req: Request, res: Response) => {
       },
     });
   }
-}));
+});
 
 /**
  * POST /api/quotes/bulk-update
@@ -695,7 +695,7 @@ quotesRouter.get("/export", asyncHandler(async (req: Request, res: Response) => 
   });
 
   // Flatten data for export
-  const exportData = quotes.map(quote => ({
+  const exportData = quotes.map((quote: any) => ({
     id: quote.id,
     quoteNumber: quote.quoteNumber || '',
     jobNumber: quote.job?.jobNumber || '',

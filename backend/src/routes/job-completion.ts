@@ -4,9 +4,8 @@
  */
 
 import { Router, Response } from 'express';
-import { AuthenticatedRequest, requireAuth } from '../middleware/auth';
-import { requireAdmin } from '../middleware/requireAdmin';
-import { validateRequest } from '../middleware/validation';
+import { AuthenticatedRequest, authenticateApiKey } from '../middleware/auth';
+import { requireAdmin } from '../middleware/authorization';
 import { body, query, param } from 'express-validator';
 import { handleRequest } from '../utils/requestHandler';
 import { logger } from '../utils/logger';
@@ -22,7 +21,7 @@ const completionRouter = Router();
 const routeLogger = logger.withContext('JobCompletionRoutes');
 
 // Apply authentication to all routes
-completionRouter.use(requireAuth);
+completionRouter.use(authenticateApiKey);
 
 /**
  * GET /api/job-completion/templates
@@ -49,10 +48,9 @@ completionRouter.post(
     param('jobId').isString().notEmpty(),
     body('templateId').optional().isString(),
   ],
-  validateRequest,
   handleRequest(async (req: AuthenticatedRequest, res: Response) => {
-    const { jobId } = req.params;
-    const { templateId } = req.body;
+    const { jobId } = (req as any).params;
+    const { templateId } = (req as any).body;
 
     const checklist = await createChecklistFromTemplate(jobId, templateId || 'standard');
 
@@ -76,9 +74,8 @@ completionRouter.post(
 completionRouter.get(
   '/:jobId/checklist',
   [param('jobId').isString().notEmpty()],
-  validateRequest,
   handleRequest(async (req: AuthenticatedRequest, res: Response) => {
-    const { jobId } = req.params;
+    const { jobId } = (req as any).params;
 
     const checklist = await getJobChecklist(jobId);
 
@@ -99,10 +96,9 @@ completionRouter.patch(
     param('itemId').isString().notEmpty(),
     body('completed').isBoolean(),
   ],
-  validateRequest,
   handleRequest(async (req: AuthenticatedRequest, res: Response) => {
-    const { jobId, itemId } = req.params;
-    const { completed } = req.body;
+    const { jobId, itemId } = (req as any).params;
+    const { completed } = (req as any).body;
 
     if (!req.user?.id) {
       return res.status(401).json({
@@ -147,9 +143,8 @@ completionRouter.patch(
 completionRouter.get(
   '/:jobId/status',
   [param('jobId').isString().notEmpty()],
-  validateRequest,
   handleRequest(async (req: AuthenticatedRequest, res: Response) => {
-    const { jobId } = req.params;
+    const { jobId } = (req as any).params;
 
     const status = await isChecklistComplete(jobId);
 

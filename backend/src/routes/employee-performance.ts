@@ -4,8 +4,7 @@
  */
 
 import { Router, Response } from 'express';
-import { AuthenticatedRequest, requireAuth } from '../middleware/auth';
-import { validateRequest } from '../middleware/validation';
+import { AuthenticatedRequest, authenticateApiKey } from '../middleware/auth';
 import { param, query } from 'express-validator';
 import { handleRequest } from '../utils/requestHandler';
 import { logger } from '../utils/logger';
@@ -19,7 +18,7 @@ const performanceRouter = Router();
 const routeLogger = logger.withContext('EmployeePerformanceRoutes');
 
 // Apply authentication to all routes
-performanceRouter.use(requireAuth);
+performanceRouter.use(authenticateApiKey);
 
 /**
  * GET /api/employee-performance/:employeeId
@@ -32,10 +31,9 @@ performanceRouter.get(
     query('startDate').isISO8601().toDate(),
     query('endDate').isISO8601().toDate(),
   ],
-  validateRequest,
   handleRequest(async (req: AuthenticatedRequest, res: Response) => {
-    const { employeeId } = req.params;
-    const { startDate, endDate } = req.query;
+    const { employeeId } = (req as any).params;
+    const { startDate, endDate } = (req as any).query;
 
     // Check if user has permission (admin or own employee ID)
     if (req.user?.role !== 'admin' && req.user?.id !== employeeId) {
@@ -83,9 +81,8 @@ performanceRouter.get(
     query('startDate').isISO8601().toDate(),
     query('endDate').isISO8601().toDate(),
   ],
-  validateRequest,
   handleRequest(async (req: AuthenticatedRequest, res: Response) => {
-    const { startDate, endDate } = req.query;
+    const { startDate, endDate } = (req as any).query;
 
     const performance = await getAllEmployeesPerformance(
       startDate as Date,
@@ -118,9 +115,8 @@ performanceRouter.get(
     query('criteria').optional().isIn(['revenue', 'jobs', 'efficiency']),
     query('limit').optional().isInt({ min: 1, max: 50 }),
   ],
-  validateRequest,
   handleRequest(async (req: AuthenticatedRequest, res: Response) => {
-    const { startDate, endDate, criteria, limit } = req.query;
+    const { startDate, endDate, criteria, limit } = (req as any).query;
 
     const topPerformers = await getTopPerformers(
       startDate as Date,

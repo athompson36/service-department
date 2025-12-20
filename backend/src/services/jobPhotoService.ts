@@ -76,7 +76,7 @@ export async function getJobPhotos(
     take: options?.limit,
   });
 
-  return files.map(file => ({
+  return files.map((file: any) => ({
     id: file.id,
     jobId: file.jobId,
     fileName: file.fileName,
@@ -198,7 +198,7 @@ export async function deleteJobPhoto(photoId: string): Promise<void> {
     try {
       fs.unlinkSync(file.filePath);
     } catch (error) {
-      photoLogger.error('Error deleting file from filesystem', { photoId, error });
+      photoLogger.error('Error deleting file from filesystem', error instanceof Error ? error : new Error(String(error)));
     }
   }
 
@@ -285,10 +285,10 @@ export async function getPhotoStatistics(options?: {
   });
 
   const totalPhotos = photos.length;
-  const totalSize = photos.reduce((sum, p) => sum + p.fileSize, 0);
+  const totalSize = photos.reduce((sum: any, p: any) => sum + p.fileSize, 0);
 
   // Get unique jobs
-  const uniqueJobs = new Set(photos.map(p => p.jobId));
+  const uniqueJobs = new Set(photos.map((p: any) => p.jobId));
   const averagePhotosPerJob = uniqueJobs.size > 0 ? totalPhotos / uniqueJobs.size : 0;
 
   // Group by category

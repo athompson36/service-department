@@ -97,7 +97,7 @@ invoicesRouter.get("/", asyncHandler(async (req: Request, res: Response) => {
  * Get a single invoice by ID
  */
 invoicesRouter.get("/:id", asyncHandler(async (req: Request, res: Response) => {
-  const { id } = req.params;
+  const { id } = (req as any).params;
   
   routeLogger.debug(`Fetching invoice: ${id}`);
 
@@ -194,7 +194,7 @@ invoicesRouter.get("/:id", asyncHandler(async (req: Request, res: Response) => {
  * Generate an invoice for a completed job
  */
 invoicesRouter.post("/jobs/:id/generate-invoice", asyncHandler(async (req: Request, res: Response) => {
-  const { id } = req.params;
+  const { id } = (req as any).params;
   const {
     invoiceConfig,
     dueDateDays,
@@ -266,7 +266,7 @@ invoicesRouter.post("/jobs/:id/generate-invoice", asyncHandler(async (req: Reque
  * Requires admin role
  */
 invoicesRouter.post("/:id/approve", authenticateApiKey, requireAdmin, asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
-  const { id } = req.params;
+  const { id } = (req as any).params;
   
   routeLogger.debug(`Approving invoice: ${id}`);
 
@@ -323,7 +323,7 @@ invoicesRouter.post("/:id/approve", authenticateApiKey, requireAdmin, asyncHandl
  * Mark invoice as paid
  */
 invoicesRouter.post("/:id/mark-paid", asyncHandler(async (req: Request, res: Response) => {
-  const { id } = req.params;
+  const { id } = (req as any).params;
   
   routeLogger.debug(`Marking invoice as paid: ${id}`);
 
@@ -372,7 +372,7 @@ invoicesRouter.post("/:id/mark-paid", asyncHandler(async (req: Request, res: Res
  * Void an invoice
  */
 invoicesRouter.post("/:id/void", asyncHandler(async (req: Request, res: Response) => {
-  const { id } = req.params;
+  const { id } = (req as any).params;
   
   routeLogger.debug(`Voiding invoice: ${id}`);
 
@@ -412,7 +412,7 @@ invoicesRouter.post("/:id/void", asyncHandler(async (req: Request, res: Response
  * Update an invoice
  */
 invoicesRouter.put("/:id", asyncHandler(async (req: Request, res: Response) => {
-  const { id } = req.params;
+  const { id } = (req as any).params;
   const updateData = req.body;
   
   routeLogger.debug(`Updating invoice: ${id}`);
@@ -455,7 +455,7 @@ invoicesRouter.put("/:id", asyncHandler(async (req: Request, res: Response) => {
  * Delete an invoice (only if draft)
  */
 invoicesRouter.delete("/:id", asyncHandler(async (req: Request, res: Response) => {
-  const { id } = req.params;
+  const { id } = (req as any).params;
   
   routeLogger.debug(`Deleting invoice: ${id}`);
 
@@ -490,7 +490,7 @@ invoicesRouter.delete("/:id", asyncHandler(async (req: Request, res: Response) =
  * Generate invoice document (PDF or HTML)
  */
 invoicesRouter.get("/:id/document", asyncHandler(async (req: Request, res: Response) => {
-  const { id } = req.params;
+  const { id } = (req as any).params;
   const format = (req.query.format as string) || "pdf"; // 'pdf' or 'html'
   
   routeLogger.debug(`Generating invoice document: ${id}`, { format });
@@ -504,29 +504,16 @@ invoicesRouter.get("/:id/document", asyncHandler(async (req: Request, res: Respo
     throw new ValidationError("Format must be 'pdf' or 'html'");
   }
 
-    const invoice = await prisma.invoice.findUnique({
-      where: { id },
-      include: {
-        job: {
-          include: {
-            customer: true,
-          },
-        },
-        billingProfile: true,
-      },
-    });
-
-    if (!invoice) {
-      return res.status(404).json({
-        error: {
-          code: "NOT_FOUND",
-          message: "Invoice not found",
-        },
-      });
-    }
-
   const invoice = await prisma.invoice.findUnique({
     where: { id },
+    include: {
+      job: {
+        include: {
+          customer: true,
+        },
+      },
+      billingProfile: true,
+    },
   });
 
   if (!invoice) {
@@ -686,7 +673,7 @@ invoicesRouter.get("/export", asyncHandler(async (req: Request, res: Response) =
   });
 
   // Flatten data for export
-  const exportData = invoices.map(invoice => ({
+  const exportData = invoices.map((invoice: any) => ({
     id: invoice.id,
     invoiceNumber: invoice.invoiceNumber || '',
     jobNumber: invoice.job?.jobNumber || '',

@@ -3,7 +3,7 @@
  * Handles email tracking, inbound email processing, and attachments
  */
 
-import { emailService } from './emailService';
+import * as emailService from './emailService';
 import prisma from '../lib/prisma';
 import { logger } from '../utils/logger';
 import { callServiceWithDegradation } from '../utils/gracefulDegradation';
@@ -40,7 +40,7 @@ export async function trackEmailOpen(
       },
     });
   } catch (error: any) {
-    log.error('Failed to track email open', { error: error.message, emailId });
+    log.error('Failed to track email open', error instanceof Error ? error : new Error(String(error)));
   }
 }
 
@@ -78,7 +78,7 @@ export async function trackEmailClick(
       },
     });
   } catch (error: any) {
-    log.error('Failed to track email click', { error: error.message, emailId });
+    log.error('Failed to track email click', error instanceof Error ? error : new Error(String(error)));
   }
 }
 
@@ -101,7 +101,7 @@ export async function trackEmailBounce(
       },
     });
   } catch (error: any) {
-    log.error('Failed to track email bounce', { error: error.message, emailId });
+    log.error('Failed to track email bounce', error instanceof Error ? error : new Error(String(error)));
   }
 }
 
@@ -138,7 +138,7 @@ export async function getEmailTracking(emailId: string): Promise<EmailTracking |
       bounceReason: email.bounceReason || undefined,
     };
   } catch (error: any) {
-    log.error('Failed to get email tracking', { error: error.message, emailId });
+    log.error('Failed to get email tracking', error instanceof Error ? error : new Error(String(error)));
     return null;
   }
 }
@@ -211,7 +211,7 @@ export async function processInboundEmail(
       emailId: email.id,
     };
   } catch (error: any) {
-    log.error('Failed to process inbound email', { error: error.message });
+    log.error('Failed to process inbound email', error instanceof Error ? error : new Error(String(error)));
     return {
       success: false,
       error: error.message,
@@ -252,7 +252,7 @@ export async function extractEmailAttachments(
 
     return attachments;
   } catch (error: any) {
-    log.error('Failed to extract attachments', { error: error.message, emailId });
+    log.error('Failed to extract attachments', error instanceof Error ? error : new Error(String(error)));
     return [];
   }
 }

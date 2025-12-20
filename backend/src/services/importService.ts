@@ -78,7 +78,7 @@ export function parseCSV(filePath: string, options: ImportOptions = {}): any[] {
 
     return rows;
   } catch (error) {
-    importLogger.error('Error parsing CSV', error);
+    importLogger.error('Error parsing CSV', error instanceof Error ? error : new Error(String(error)));
     throw error;
   }
 }
@@ -99,7 +99,7 @@ export function parseExcel(filePath: string, options: ImportOptions = {}): any[]
 
     return data;
   } catch (error) {
-    importLogger.error('Error parsing Excel file', error);
+    importLogger.error('Error parsing Excel file', error instanceof Error ? error : new Error(String(error)));
     throw error;
   }
 }
@@ -206,7 +206,7 @@ export async function importData<T>(
     result.success = result.errors === 0;
     return result;
   } catch (error: any) {
-    importLogger.error('Error importing data', error);
+    importLogger.error('Error importing data', error instanceof Error ? error : new Error(String(error)));
     result.success = false;
     result.errorDetails.push({
       row: 0,
@@ -226,7 +226,7 @@ export function cleanupTempFile(filePath: string): void {
       importLogger.debug('Cleaned up temporary file', { filePath });
     }
   } catch (error) {
-    importLogger.error('Error cleaning up temp file', error);
+    importLogger.error('Error cleaning up temp file', error instanceof Error ? error : new Error(String(error)));
   }
 }
 

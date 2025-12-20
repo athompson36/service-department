@@ -27,34 +27,34 @@ export function requestLogger(
   // Log request
   const logData: any = {
     requestId: req.requestId,
-    method: req.method,
-    path: req.path,
-    query: req.query,
-    ip: req.ip || req.socket.remoteAddress,
-    userAgent: req.headers['user-agent'],
+    method: (req as Request).method,
+    path: (req as Request).path,
+    query: (req as Request).query,
+    ip: (req as Request).ip || (req as Request).socket.remoteAddress,
+    userAgent: (req as Request).headers['user-agent'],
   };
 
   if ((req as AuthenticatedRequest).apiKey) {
     logData.apiKeyId = (req as AuthenticatedRequest).apiKey?.id;
   }
 
-  console.log(`[${new Date().toISOString()}] ${req.method} ${req.path}`, logData);
+  console.log(`[${new Date().toISOString()}] ${(req as Request).method} ${(req as Request).path}`, logData);
 
   // Log response when finished
   res.on('finish', () => {
     const duration = req.startTime ? Date.now() - req.startTime : 0;
     const logData: any = {
       requestId: req.requestId,
-      method: req.method,
-      path: req.path,
+      method: (req as Request).method,
+      path: (req as Request).path,
       statusCode: res.statusCode,
       duration: `${duration}ms`,
     };
 
     if (res.statusCode >= 400) {
-      console.error(`[${new Date().toISOString()}] ${req.method} ${req.path} ${res.statusCode}`, logData);
+      console.error(`[${new Date().toISOString()}] ${(req as Request).method} ${(req as Request).path} ${res.statusCode}`, logData);
     } else {
-      console.log(`[${new Date().toISOString()}] ${req.method} ${req.path} ${res.statusCode}`, logData);
+      console.log(`[${new Date().toISOString()}] ${(req as Request).method} ${(req as Request).path} ${res.statusCode}`, logData);
     }
   });
 
@@ -72,8 +72,8 @@ export function errorLogger(
 ): void {
   const logData: any = {
     requestId: req.requestId,
-    method: req.method,
-    path: req.path,
+    method: (req as Request).method,
+    path: (req as Request).path,
     error: {
       name: err.name,
       message: err.message,
@@ -81,7 +81,7 @@ export function errorLogger(
     },
   };
 
-  console.error(`[${new Date().toISOString()}] ERROR ${req.method} ${req.path}`, logData);
+  console.error(`[${new Date().toISOString()}] ERROR ${(req as Request).method} ${(req as Request).path}`, logData);
 
   next(err);
 }

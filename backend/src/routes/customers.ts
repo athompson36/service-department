@@ -371,7 +371,7 @@ customersRouter.get("/export", asyncHandler(async (req: Request, res: Response) 
   });
 
   // Flatten data for export
-  const exportData = customers.map(customer => ({
+  const exportData = customers.map((customer: any) => ({
     id: customer.id,
     name: customer.name,
     phone: customer.phone || '',

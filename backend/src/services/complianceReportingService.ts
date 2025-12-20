@@ -65,7 +65,7 @@ export async function generateComplianceReport(
   // Filter by date range if provided
   let items = allItems;
   if (startDate || endDate) {
-    items = allItems.filter(item => {
+    items = allItems.filter((item: any) => {
       const expiresOn = new Date(item.expiresOn);
       if (startDate && expiresOn < startDate) return false;
       if (endDate && expiresOn > endDate) return false;
@@ -74,14 +74,14 @@ export async function generateComplianceReport(
   }
 
   // Calculate summary
-  const expired = items.filter(item => new Date(item.expiresOn) < now);
+  const expired = items.filter((item: any) => new Date(item.expiresOn) < now);
   const expiringSoon = items.filter(
-    item => {
+    (item: any) => {
       const expiresOn = new Date(item.expiresOn);
       return expiresOn >= now && expiresOn <= thirtyDaysFromNow;
     }
   );
-  const compliant = items.filter(item => new Date(item.expiresOn) > thirtyDaysFromNow);
+  const compliant = items.filter((item: any) => new Date(item.expiresOn) > thirtyDaysFromNow);
 
   // Group by type
   const byType: Record<string, any> = {};
@@ -105,11 +105,11 @@ export async function generateComplianceReport(
 
   // Get upcoming expirations
   const upcomingExpirations = items
-    .filter(item => {
+    .filter((item: any) => {
       const expiresOn = new Date(item.expiresOn);
       return expiresOn >= now && expiresOn <= thirtyDaysFromNow;
     })
-    .map(item => {
+    .map((item: any) => {
       const expiresOn = new Date(item.expiresOn);
       const daysUntilExpiration = Math.ceil(
         (expiresOn.getTime() - now.getTime()) / (1000 * 60 * 60 * 24)
@@ -123,10 +123,10 @@ export async function generateComplianceReport(
         daysUntilExpiration,
       };
     })
-    .sort((a, b) => a.daysUntilExpiration - b.daysUntilExpiration);
+    .sort((a: any, b: any) => a.daysUntilExpiration - b.daysUntilExpiration);
 
   // Get expired items
-  const expiredItems = expired.map(item => {
+  const expiredItems = expired.map((item: any) => {
     const expiresOn = new Date(item.expiresOn);
     const daysOverdue = Math.ceil(
       (now.getTime() - expiresOn.getTime()) / (1000 * 60 * 60 * 24)
@@ -140,7 +140,7 @@ export async function generateComplianceReport(
       daysOverdue,
     };
   })
-  .sort((a, b) => b.daysOverdue - a.daysOverdue);
+  .sort((a: any, b: any) => b.daysOverdue - a.daysOverdue);
 
   const report: ComplianceReport = {
     period: {

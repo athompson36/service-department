@@ -5,6 +5,8 @@
  */
 
 import prisma from '../lib/prisma';
+import { publishWebhookEvent } from './webhookService';
+import { logger } from '../utils/logger';
 
 export interface PaymentMatchResult {
   invoice: any;
@@ -60,7 +62,7 @@ export async function matchPaymentToInvoice(
         paidAmount: Number(invoice.total),
       }, 'payment.invoice_paid');
     } catch (error) {
-      logger.error('Error publishing invoice.paid webhook', error);
+      logger.error('Error publishing invoice.paid webhook', error instanceof Error ? error : new Error(String(error)));
     }
   }
 
@@ -183,7 +185,7 @@ export async function calculateCashFlow(options: {
     },
   });
 
-  const accountsReceivable = unpaidInvoices.reduce((sum, inv) => {
+  const accountsReceivable = unpaidInvoices.reduce((sum: any, inv: any) => {
     return sum + parseFloat(inv.total.toString());
   }, 0);
 
@@ -207,14 +209,14 @@ export async function calculateCashFlow(options: {
     },
   });
 
-  const accountsPayable = unpaidSupplierInvoices.reduce((sum, inv) => {
+  const accountsPayable = unpaidSupplierInvoices.reduce((sum: any, inv: any) => {
     return sum + parseFloat(inv.amount.toString());
   }, 0);
 
   // Calculate scheduled payments (supplier invoices scheduled for payment)
   const scheduledPayments = unpaidSupplierInvoices
-    .filter(inv => inv.status === 'scheduled')
-    .reduce((sum, inv) => {
+    .filter((inv: any) => inv.status === 'scheduled')
+    .reduce((sum: any, inv: any) => {
       return sum + parseFloat(inv.amount.toString());
     }, 0);
 

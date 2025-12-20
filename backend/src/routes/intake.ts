@@ -4,8 +4,8 @@ import { generateJobNumber } from "../services/jobService";
 import { generateIntakeToken, generateIntakeLink, generateIntakeSMS } from "../services/intakeService";
 import { sendSMS, isSMSServiceConfigured } from "../services/smsService";
 import { validateIntakeForm, processIntakeForm, autoFillIntakeForm } from "../services/intakeFormService";
-import { asyncHandler, ValidationError } from "../utils/errors";
-import { validateId } from "../utils/validation";
+import { asyncHandler, ValidationError, NotFoundError } from "../utils/errors";
+import { validateId, validateEmail, validatePhone, validateAddress, sanitizeString } from "../utils/validation";
 import { logger } from "../utils/logger";
 
 export const intakeRouter = Router();
@@ -220,16 +220,7 @@ intakeRouter.post("/job", asyncHandler(async (req: Request, res: Response) => {
         },
       },
     });
-  } catch (error: any) {
-    console.error("Error processing intake:", error);
-    res.status(500).json({
-      error: {
-        code: "INTERNAL_ERROR",
-        message: "Failed to process intake",
-      },
-    });
-  }
-});
+}));
 
 /**
  * POST /api/intake/generate-link

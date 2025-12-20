@@ -4,8 +4,7 @@
  */
 
 import { Router, Response } from 'express';
-import { AuthenticatedRequest, requireAuth, optionalAuth } from '../middleware/auth';
-import { validateRequest } from '../middleware/validation';
+import { AuthenticatedRequest, authenticateApiKey, optionalAuthenticateApiKey } from '../middleware/auth';
 import { param, query } from 'express-validator';
 import { handleRequest } from '../utils/requestHandler';
 import { logger } from '../utils/logger';
@@ -21,7 +20,7 @@ const portalRouter = Router();
 const routeLogger = logger.withContext('CustomerPortalRoutes');
 
 // Apply optional authentication (customers may access via token or API key)
-portalRouter.use(optionalAuth);
+portalRouter.use(optionalAuthenticateApiKey);
 
 /**
  * GET /api/customer-portal/:customerId/dashboard
@@ -31,9 +30,8 @@ portalRouter.use(optionalAuth);
 portalRouter.get(
   '/:customerId/dashboard',
   [param('customerId').isString().notEmpty()],
-  validateRequest,
   handleRequest(async (req: AuthenticatedRequest, res: Response) => {
-    const { customerId } = req.params;
+    const { customerId } = (req as any).params;
 
     // Verify access: admin, or customer accessing their own data
     if (req.user?.role !== 'admin' && req.user?.id !== customerId) {
@@ -75,10 +73,9 @@ portalRouter.get(
     query('endDate').optional().isISO8601().toDate(),
     query('limit').optional().isInt({ min: 1, max: 500 }),
   ],
-  validateRequest,
   handleRequest(async (req: AuthenticatedRequest, res: Response) => {
-    const { customerId } = req.params;
-    const { status, startDate, endDate, limit } = req.query;
+    const { customerId } = (req as any).params;
+    const { status, startDate, endDate, limit } = (req as any).query;
 
     // Verify access
     if (req.user?.role !== 'admin' && req.user?.id !== customerId) {
@@ -121,10 +118,9 @@ portalRouter.get(
     query('endDate').optional().isISO8601().toDate(),
     query('limit').optional().isInt({ min: 1, max: 500 }),
   ],
-  validateRequest,
   handleRequest(async (req: AuthenticatedRequest, res: Response) => {
-    const { customerId } = req.params;
-    const { status, startDate, endDate, limit } = req.query;
+    const { customerId } = (req as any).params;
+    const { status, startDate, endDate, limit } = (req as any).query;
 
     // Verify access
     if (req.user?.role !== 'admin' && req.user?.id !== customerId) {
@@ -150,8 +146,8 @@ portalRouter.get(
       meta: {
         count: invoices.length,
         totalOutstanding: invoices
-          .filter(inv => inv.status !== 'paid')
-          .reduce((sum, inv) => sum + inv.remainingBalance, 0),
+          .filter((inv: any) => inv.status !== 'paid')
+          .reduce((sum: number, inv: any) => sum + inv.remainingBalance, 0),
       },
     });
   })
@@ -170,10 +166,9 @@ portalRouter.get(
     query('endDate').optional().isISO8601().toDate(),
     query('limit').optional().isInt({ min: 1, max: 500 }),
   ],
-  validateRequest,
   handleRequest(async (req: AuthenticatedRequest, res: Response) => {
-    const { customerId } = req.params;
-    const { status, startDate, endDate, limit } = req.query;
+    const { customerId } = (req as any).params;
+    const { status, startDate, endDate, limit } = (req as any).query;
 
     // Verify access
     if (req.user?.role !== 'admin' && req.user?.id !== customerId) {
@@ -215,10 +210,9 @@ portalRouter.get(
     query('endDate').optional().isISO8601().toDate(),
     query('limit').optional().isInt({ min: 1, max: 500 }),
   ],
-  validateRequest,
   handleRequest(async (req: AuthenticatedRequest, res: Response) => {
-    const { customerId } = req.params;
-    const { startDate, endDate, limit } = req.query;
+    const { customerId } = (req as any).params;
+    const { startDate, endDate, limit } = (req as any).query;
 
     // Verify access
     if (req.user?.role !== 'admin' && req.user?.id !== customerId) {
@@ -242,7 +236,7 @@ portalRouter.get(
       data: payments,
       meta: {
         count: payments.length,
-        totalPaid: payments.reduce((sum, p) => sum + p.amount, 0),
+        totalPaid: payments.reduce((sum: number, p: any) => sum + p.amount, 0),
       },
     });
   })

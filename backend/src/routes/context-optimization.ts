@@ -9,7 +9,8 @@ import { requireAdmin } from '../middleware/authorization';
 import { asyncHandler, ValidationError } from '../utils/errors';
 import { logger } from '../utils/logger';
 import { contextOptimizationService } from '../services/contextOptimizationService';
-import { AgentId, getAllAgentStatuses, loadAgentContext, saveAgentContext } from '../config/aiAgents';
+import { AgentId, loadAgentContext, saveAgentContext } from '../config/aiAgents';
+import { getAllAgentStatuses } from '../services/aiAgentService';
 import { validateId } from '../utils/validation';
 
 const optimizationRouter = Router();
@@ -41,8 +42,8 @@ optimizationRouter.get('/stats', asyncHandler(async (req, res: Response) => {
     // Get stats for all agents
     const allAgents = getAllAgentStatuses();
     const stats = allAgents
-      .filter(a => a.enabled && a.configured)
-      .map(agent => ({
+      .filter((a: any) => a.enabled && a.configured)
+      .map((agent: any) => ({
         agentId: agent.id,
         ...contextOptimizationService.getContextStatistics(agent.id),
       }));
@@ -102,7 +103,7 @@ optimizationRouter.post('/optimize-all', asyncHandler(async (req, res: Response)
       try {
         await contextOptimizationService.applyOptimizedContext(result.agentId, false);
       } catch (error) {
-        routeLogger.error(`Error applying optimization for ${result.agentId}`, error);
+        routeLogger.error(`Error applying optimization for ${result.agentId}`, error instanceof Error ? error : new Error(String(error)));
       }
     }
   }

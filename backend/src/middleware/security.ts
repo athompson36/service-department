@@ -129,7 +129,7 @@ export function validateNoSQLInjection(value: string): boolean {
   // Common SQL injection patterns
   const sqlPatterns = [
     /(\b(SELECT|INSERT|UPDATE|DELETE|DROP|CREATE|ALTER|EXEC|EXECUTE)\b)/i,
-    /('|(\\')|(;)|(\\)|(\/\*)|(\*\/)|(--)|(\+)|(\%)/,
+    /('|(\\')|(;)|(\\\\)|(\/\*)|(\*\/)|(--)|(\+)|(\%))/,
     /(\b(OR|AND)\s+\d+\s*=\s*\d+)/i,
     /(\b(UNION|JOIN)\b)/i,
   ];
@@ -141,7 +141,7 @@ export function validateNoSQLInjection(value: string): boolean {
  * File upload security validation
  * Enhanced validation for uploaded files
  */
-export function validateFileUpload(file: Express.Multer.File): { valid: boolean; error?: string } {
+export function validateFileUpload(file: any): { valid: boolean; error?: string } {
   if (!file) {
     return { valid: false, error: 'No file provided' };
   }

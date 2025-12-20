@@ -19,7 +19,7 @@ apiKeysRouter.use(authenticateApiKey);
  * Create a new API key
  */
 apiKeysRouter.post("/", asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
-  const { name, userId, permissions, rateLimit, expiresAt } = req.body;
+  const { name, userId, permissions, rateLimit, expiresAt } = (req as any).body;
   
   routeLogger.debug('Creating API key', { name, userId });
 
@@ -119,7 +119,7 @@ apiKeysRouter.get("/", asyncHandler(async (req: AuthenticatedRequest, res: Respo
  * Get a specific API key
  */
 apiKeysRouter.get("/:id", asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
-  const { id } = req.params;
+  const { id } = (req as any).params;
   
   routeLogger.debug(`Fetching API key: ${id}`);
 
@@ -162,8 +162,8 @@ apiKeysRouter.get("/:id", asyncHandler(async (req: AuthenticatedRequest, res: Re
  * Update an API key
  */
 apiKeysRouter.put("/:id", asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
-  const { id } = req.params;
-  const { name, permissions, rateLimit, expiresAt, isActive } = req.body;
+  const { id } = (req as any).params;
+  const { name, permissions, rateLimit, expiresAt, isActive } = (req as any).body;
   
   routeLogger.debug(`Updating API key: ${id}`);
 
@@ -233,7 +233,7 @@ apiKeysRouter.put("/:id", asyncHandler(async (req: AuthenticatedRequest, res: Re
  * Delete (deactivate) an API key
  */
 apiKeysRouter.delete("/:id", asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
-  const { id } = req.params;
+  const { id } = (req as any).params;
   
   routeLogger.debug(`Deactivating API key: ${id}`);
 
@@ -269,7 +269,7 @@ apiKeysRouter.delete("/:id", asyncHandler(async (req: AuthenticatedRequest, res:
  * Rotate an API key
  */
 apiKeysRouter.post('/:id/rotate', requireAdmin, asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
-  const { id } = req.params;
+  const { id } = (req as any).params;
   const userId = req.user?.id;
 
   if (!validateId(id)) {
@@ -319,7 +319,7 @@ apiKeysRouter.get('/rotation/check', requireAdmin, asyncHandler(async (req: Auth
  * Check rotation status for a specific key
  */
 apiKeysRouter.get('/:id/rotation/status', requireAdmin, asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
-  const { id } = req.params;
+  const { id } = (req as any).params;
 
   if (!validateId(id)) {
     throw new ValidationError('Invalid API key ID');

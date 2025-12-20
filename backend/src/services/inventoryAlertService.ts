@@ -70,7 +70,7 @@ export async function calculateInventoryLevels(
 
   for (const part of parts) {
     const usage = part.jobMaterials;
-    const totalUsage = usage.reduce((sum, m) => sum + Number(m.quantity), 0);
+    const totalUsage = usage.reduce((sum: any, m: any) => sum + Number(m.quantity), 0);
     const averageUsagePerMonth = (totalUsage / daysToAnalyze) * 30;
 
     // Estimate current inventory based on last purchase order or initial stock
@@ -235,7 +235,7 @@ export async function sendLowStockAlerts(): Promise<void> {
       recipients: admins.length,
     });
   } catch (error) {
-    alertLogger.error('Error sending low stock alerts', error);
+    alertLogger.error('Error sending low stock alerts', error instanceof Error ? error : new Error(String(error)));
     throw error;
   }
 }

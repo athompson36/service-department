@@ -4,8 +4,7 @@
  */
 
 import { Router, Response } from 'express';
-import { AuthenticatedRequest, requireAuth } from '../middleware/auth';
-import { validateRequest } from '../middleware/validation';
+import { AuthenticatedRequest, authenticateApiKey } from '../middleware/auth';
 import { query } from 'express-validator';
 import { handleRequest } from '../utils/requestHandler';
 import { logger } from '../utils/logger';
@@ -19,7 +18,7 @@ const financialReportsRouter = Router();
 const routeLogger = logger.withContext('FinancialReportsRoutes');
 
 // Apply authentication to all routes
-financialReportsRouter.use(requireAuth);
+financialReportsRouter.use(authenticateApiKey);
 
 /**
  * GET /api/financial-reports/comprehensive
@@ -31,9 +30,8 @@ financialReportsRouter.get(
     query('startDate').isISO8601().toDate(),
     query('endDate').isISO8601().toDate(),
   ],
-  validateRequest,
   handleRequest(async (req: AuthenticatedRequest, res: Response) => {
-    const { startDate, endDate } = req.query;
+    const { startDate, endDate } = (req as any).query;
 
     const report = await generateFinancialReport(
       startDate as Date,
@@ -62,9 +60,8 @@ financialReportsRouter.get(
     query('startDate').isISO8601().toDate(),
     query('endDate').isISO8601().toDate(),
   ],
-  validateRequest,
   handleRequest(async (req: AuthenticatedRequest, res: Response) => {
-    const { startDate, endDate } = req.query;
+    const { startDate, endDate } = (req as any).query;
 
     const statement = await generateProfitLossStatement(
       startDate as Date,
@@ -86,9 +83,8 @@ financialReportsRouter.get(
   [
     query('asOfDate').isISO8601().toDate(),
   ],
-  validateRequest,
   handleRequest(async (req: AuthenticatedRequest, res: Response) => {
-    const { asOfDate } = req.query;
+    const { asOfDate } = (req as any).query;
 
     const balanceSheet = await generateBalanceSheet(asOfDate as Date);
 

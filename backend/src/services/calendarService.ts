@@ -100,8 +100,8 @@ export async function getCalendarEvents(
   });
 
   return jobs
-    .filter(job => job.scheduledFor !== null)
-    .map(job => {
+    .filter((job: any) => job.scheduledFor !== null)
+    .map((job: any) => {
       const startTime = new Date(job.scheduledFor!);
       const duration = job.scheduledDuration || 120; // Default 2 hours
       const endTime = new Date(startTime.getTime() + duration * 60 * 1000);

@@ -191,12 +191,7 @@ export async function executeAgentTask(options: AgentTaskOptions): Promise<strin
     errorMessage = error.message || 'Unknown error';
     success = false;
 
-    routeLogger.error('Error executing agent', {
-      agentId: options.agentId,
-      model,
-      error: errorMessage,
-      responseTime,
-    });
+    routeLogger.error('Error executing agent', error instanceof Error ? error : new Error(String(error)));
 
     // Record failure
     await aiAgentMonitoring.recordPerformance({
@@ -296,7 +291,7 @@ export async function* executeAgentTaskStream(options: AgentTaskOptions): AsyncG
       }
     }
   } catch (error: any) {
-    routeLogger.error(`Error streaming agent ${options.agentId}`, { error: error.message });
+    routeLogger.error(`Error streaming agent ${options.agentId}`, error instanceof Error ? error : new Error(String(error)));
     throw error;
   }
 }

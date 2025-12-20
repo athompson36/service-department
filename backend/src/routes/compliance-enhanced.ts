@@ -4,9 +4,8 @@
  */
 
 import { Router, Response } from 'express';
-import { AuthenticatedRequest, requireAuth } from '../middleware/auth';
-import { requireAdmin } from '../middleware/requireAdmin';
-import { validateRequest } from '../middleware/validation';
+import { AuthenticatedRequest, authenticateApiKey } from '../middleware/auth';
+import { requireAdmin } from '../middleware/authorization';
 import { body, param, query } from 'express-validator';
 import { handleRequest } from '../utils/requestHandler';
 import { logger } from '../utils/logger';
@@ -35,7 +34,7 @@ const complianceEnhancedRouter = Router();
 const routeLogger = logger.withContext('ComplianceEnhancedRoutes');
 
 // Apply authentication to all routes
-complianceEnhancedRouter.use(requireAuth);
+complianceEnhancedRouter.use(authenticateApiKey);
 
 /**
  * GET /api/compliance-enhanced/checklist-templates
@@ -62,10 +61,9 @@ complianceEnhancedRouter.post(
     param('jobId').isString().notEmpty(),
     body('templateId').isString().notEmpty(),
   ],
-  validateRequest,
   handleRequest(async (req: AuthenticatedRequest, res: Response) => {
-    const { jobId } = req.params;
-    const { templateId } = req.body;
+    const { jobId } = (req as any).params;
+    const { templateId } = (req as any).body;
 
     const checklist = await createComplianceChecklist(jobId, templateId);
 
@@ -89,9 +87,8 @@ complianceEnhancedRouter.post(
 complianceEnhancedRouter.post(
   '/job/:jobId/checklist/auto',
   [param('jobId').isString().notEmpty()],
-  validateRequest,
   handleRequest(async (req: AuthenticatedRequest, res: Response) => {
-    const { jobId } = req.params;
+    const { jobId } = (req as any).params;
 
     const checklist = await autoCreateComplianceChecklist(jobId);
 
@@ -109,9 +106,8 @@ complianceEnhancedRouter.post(
 complianceEnhancedRouter.get(
   '/job/:jobId/checklist',
   [param('jobId').isString().notEmpty()],
-  validateRequest,
   handleRequest(async (req: AuthenticatedRequest, res: Response) => {
-    const { jobId } = req.params;
+    const { jobId } = (req as any).params;
 
     const checklist = await getJobComplianceChecklist(jobId);
 
@@ -128,9 +124,8 @@ complianceEnhancedRouter.get(
 complianceEnhancedRouter.get(
   '/job/:jobId/checklist/status',
   [param('jobId').isString().notEmpty()],
-  validateRequest,
   handleRequest(async (req: AuthenticatedRequest, res: Response) => {
-    const { jobId } = req.params;
+    const { jobId } = (req as any).params;
 
     const status = await isComplianceChecklistComplete(jobId);
 
@@ -150,9 +145,8 @@ complianceEnhancedRouter.get(
     query('startDate').optional().isISO8601().toDate(),
     query('endDate').optional().isISO8601().toDate(),
   ],
-  validateRequest,
   handleRequest(async (req: AuthenticatedRequest, res: Response) => {
-    const { startDate, endDate } = req.query;
+    const { startDate, endDate } = (req as any).query;
 
     const report = await generateComplianceReport(
       startDate as Date | undefined,
@@ -194,13 +188,12 @@ complianceEnhancedRouter.get(
     query('warningDays').optional().isInt({ min: 1, max: 365 }),
     query('criticalDays').optional().isInt({ min: 1, max: 365 }),
   ],
-  validateRequest,
   handleRequest(async (req: AuthenticatedRequest, res: Response) => {
-    const warningDays = req.query.warningDays
-      ? parseInt(req.query.warningDays as string, 10)
+    const warningDays = (req as any).query?.warningDays
+      ? parseInt((req as any).query.warningDays as string, 10)
       : 60;
-    const criticalDays = req.query.criticalDays
-      ? parseInt(req.query.criticalDays as string, 10)
+    const criticalDays = (req as any).query?.criticalDays
+      ? parseInt((req as any).query.criticalDays as string, 10)
       : 30;
 
     const alerts = await getComplianceAlerts(warningDays, criticalDays);
@@ -246,10 +239,9 @@ complianceEnhancedRouter.get(
     param('complianceItemId').isString().notEmpty(),
     query('limit').optional().isInt({ min: 1, max: 100 }),
   ],
-  validateRequest,
   handleRequest(async (req: AuthenticatedRequest, res: Response) => {
-    const { complianceItemId } = req.params;
-    const limit = req.query.limit ? parseInt(req.query.limit as string, 10) : 50;
+    const { complianceItemId } = (req as any).params;
+    const limit = (req as any).query?.limit ? parseInt((req as any).query.limit as string, 10) : 50;
 
     const history = await getComplianceHistory(complianceItemId, limit);
 
@@ -274,9 +266,8 @@ complianceEnhancedRouter.get(
     query('action').optional().isIn(['created', 'updated', 'renewed', 'expired', 'reminder_sent', 'document_attached', 'document_removed']),
     query('limit').optional().isInt({ min: 1, max: 500 }),
   ],
-  validateRequest,
   handleRequest(async (req: AuthenticatedRequest, res: Response) => {
-    const { startDate, endDate, action, limit } = req.query;
+    const { startDate, endDate, action, limit } = (req as any).query;
 
     const history = await getAllComplianceHistory({
       startDate: startDate as Date | undefined,

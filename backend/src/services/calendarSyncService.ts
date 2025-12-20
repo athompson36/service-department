@@ -3,8 +3,8 @@
  * Handles two-way sync, conflict resolution, and time zone handling
  */
 
-import { calendarService } from './calendarService';
-import { googleService } from './googleService';
+import * as calendarService from './calendarService';
+import * as googleService from './googleService';
 import { syncJobToGoogleCalendar } from './schedulingService';
 import prisma from '../lib/prisma';
 import { logger } from '../utils/logger';
@@ -85,23 +85,11 @@ export async function syncCalendarTwoWay(
     // 3. Sync local to remote
     for (const localEvent of localEvents) {
       try {
-        const eventId = await calendarService.createOrUpdateEvent({
-          title: `Job ${localEvent.job.jobNumber || localEvent.job.id}`,
-          description: `Customer: ${localEvent.job.customer.name}`,
-          start: localEvent.scheduledStart,
-          end: localEvent.scheduledEnd || localEvent.scheduledStart,
-          location: localEvent.job.address || '',
-          attendees: localEvent.employee?.email ? [localEvent.employee.email] : [],
-        });
-
-        if (eventId) {
-          localToRemote++;
-        }
+        // Sync job to Google Calendar
+        await syncJobToGoogleCalendar(localEvent.jobId);
+        localToRemote++;
       } catch (error: any) {
-        log.error('Failed to sync local event to remote', {
-          error: error.message,
-          eventId: localEvent.id,
-        });
+        log.error('Failed to sync local event to remote', error instanceof Error ? error : new Error(String(error)));
       }
     }
 
@@ -129,8 +117,8 @@ export async function syncCalendarTwoWay(
               remoteEvent: {
                 id: remoteEvent.id,
                 title: remoteEvent.summary || '',
-                start: new Date(remoteEvent.start.dateTime || remoteEvent.start.date),
-                end: new Date(remoteEvent.end.dateTime || remoteEvent.end.date),
+                start: new Date((remoteEvent.start as any)?.dateTime || (remoteEvent.start as any)?.date || new Date()),
+                end: new Date((remoteEvent.end as any)?.dateTime || (remoteEvent.end as any)?.date || new Date()),
                 updatedAt: new Date(remoteEvent.updated),
               },
             });
@@ -144,16 +132,13 @@ export async function syncCalendarTwoWay(
         log.debug('New remote event found', { eventId: remoteEvent.id });
         remoteToLocal++;
       } catch (error: any) {
-        log.error('Failed to sync remote event to local', {
-          error: error.message,
-          eventId: remoteEvent.id,
-        });
+        log.error('Failed to sync remote event to local', error instanceof Error ? error : new Error(String(error)));
       }
     }
 
     return { localToRemote, remoteToLocal, conflicts };
   } catch (error: any) {
-    log.error('Two-way sync failed', { error: error.message });
+    log.error('Two-way sync failed', error instanceof Error ? error : new Error(String(error)));
     throw error;
   }
 }
@@ -220,10 +205,7 @@ export async function resolveSyncConflicts(
       resolved++;
     } catch (error: any) {
       errors++;
-      log.error('Failed to resolve conflict', {
-        error: error.message,
-        conflictId: conflict.localEvent.id,
-      });
+      log.error('Failed to resolve conflict', error instanceof Error ? error : new Error(String(error)));
     }
   }
 

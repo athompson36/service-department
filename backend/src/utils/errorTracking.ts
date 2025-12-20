@@ -34,7 +34,7 @@ export function initializeErrorTracking(): void {
       environment,
       tracesSampleRate: environment === 'production' ? 0.1 : 1.0, // 10% in prod, 100% in dev
       profilesSampleRate: environment === 'production' ? 0.1 : 1.0,
-      beforeSend(event, hint) {
+      beforeSend(event: any, hint: any) {
         // Filter out operational errors (expected errors)
         if (hint.originalException instanceof AppError && hint.originalException.isOperational) {
           // Only send operational errors if they're marked as important

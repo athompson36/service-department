@@ -69,7 +69,7 @@ export async function findInvoiceMatches(
         lte: amount * 1.05,
       },
       id: {
-        notIn: exactMatches.map(i => i.id),
+        notIn: exactMatches.map((i: any) => i.id),
       },
     },
     include: {

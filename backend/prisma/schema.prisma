@@ -90,6 +90,8 @@ model Job {
   assignments    JobAssignment[]
   timeCards      TimeCard[]
   receipts       Receipt[]       @relation("ReceiptJobs")
+  laborRate      Decimal?        @map("labor_rate") @db.Decimal(10, 2) // Adjustable labor rate for this job
+  laborRateOverride Boolean      @default(false) @map("labor_rate_override") // If true, use job rate instead of employee rate
 
   @@map("jobs")
 }
@@ -474,6 +476,8 @@ model User {
   timeCards      TimeCard[]
   jobAssignments JobAssignment[]
   notifications  Notification[]
+  payrollEntries PayrollEntry[]
+  bankAccounts   EmployeeBankAccount[]
 
   @@map("users")
 }
@@ -566,7 +570,11 @@ model TimeCard {
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
   job  Job? @relation(fields: [jobId], references: [id], onDelete: SetNull)
+  payrollEntry PayrollEntry? @relation(fields: [payrollEntryId], references: [id], onDelete: SetNull)
 
+  payrollEntryId String? @map("payroll_entry_id")
+
+  @@index([payrollEntryId])
   @@map("time_cards")
 }
 
@@ -667,4 +675,150 @@ model CostSavings {
   @@index([isActive])
   @@index([startDate])
   @@map("cost_savings")
+}
+
+// ============================================
+// Payroll System
+// ============================================
+
+model PayrollRun {
+  id              String    @id @default(cuid())
+  runNumber       String    @unique @map("run_number") // e.g. "PR-2024-001"
+  periodStart     DateTime  @map("period_start")
+  periodEnd       DateTime  @map("period_end")
+  payDate         DateTime  @map("pay_date")
+  status          String    @default("draft") // "draft", "calculated", "approved", "processing", "paid", "cancelled"
+  totalGross      Decimal   @default(0) @map("total_gross") @db.Decimal(10, 2)
+  totalDeductions Decimal   @default(0) @map("total_deductions") @db.Decimal(10, 2)
+  totalNet        Decimal   @default(0) @map("total_net") @db.Decimal(10, 2)
+  employeeCount   Int       @default(0) @map("employee_count")
+  notes           String?   @db.Text
+  calculatedBy    String?   @map("calculated_by") // User ID
+  calculatedAt    DateTime? @map("calculated_at")
+  approvedBy      String?   @map("approved_by") // User ID
+  approvedAt      DateTime? @map("approved_at")
+  processedBy     String?   @map("processed_by") // User ID
+  processedAt     DateTime? @map("processed_at")
+  createdAt       DateTime  @default(now()) @map("created_at")
+  updatedAt       DateTime  @updatedAt @map("updated_at")
+
+  entries PayrollEntry[]
+
+  @@index([periodStart, periodEnd])
+  @@index([payDate])
+  @@index([status])
+  @@map("payroll_runs")
+}
+
+model PayrollEntry {
+  id                    String    @id @default(cuid())
+  payrollRunId          String    @map("payroll_run_id")
+  userId                String    @map("user_id")
+  
+  // Time tracking
+  regularHours          Decimal   @default(0) @map("regular_hours") @db.Decimal(10, 2)
+  overtimeHours         Decimal   @default(0) @map("overtime_hours") @db.Decimal(10, 2)
+  doubleTimeHours       Decimal   @default(0) @map("double_time_hours") @db.Decimal(10, 2)
+  ptoHours              Decimal   @default(0) @map("pto_hours") @db.Decimal(10, 2)
+  sickHours             Decimal   @default(0) @map("sick_hours") @db.Decimal(10, 2)
+  
+  // Rates
+  regularRate           Decimal   @map("regular_rate") @db.Decimal(10, 2)
+  overtimeRate         Decimal? @map("overtime_rate") @db.Decimal(10, 2)
+  doubleTimeRate       Decimal? @map("double_time_rate") @db.Decimal(10, 2)
+  
+  // Earnings
+  regularEarnings      Decimal   @default(0) @map("regular_earnings") @db.Decimal(10, 2)
+  overtimeEarnings     Decimal   @default(0) @map("overtime_earnings") @db.Decimal(10, 2)
+  doubleTimeEarnings   Decimal   @default(0) @map("double_time_earnings") @db.Decimal(10, 2)
+  ptoEarnings          Decimal   @default(0) @map("pto_earnings") @db.Decimal(10, 2)
+  sickEarnings         Decimal   @default(0) @map("sick_earnings") @db.Decimal(10, 2)
+  bonus                Decimal   @default(0) @db.Decimal(10, 2)
+  commission           Decimal   @default(0) @db.Decimal(10, 2)
+  grossPay             Decimal   @map("gross_pay") @db.Decimal(10, 2)
+  
+  // Taxes
+  federalTax           Decimal   @default(0) @map("federal_tax") @db.Decimal(10, 2)
+  stateTax             Decimal   @default(0) @map("state_tax") @db.Decimal(10, 2)
+  localTax             Decimal   @default(0) @map("local_tax") @db.Decimal(10, 2)
+  socialSecurityTax    Decimal   @default(0) @map("social_security_tax") @db.Decimal(10, 2)
+  medicareTax          Decimal   @default(0) @map("medicare_tax") @db.Decimal(10, 2)
+  totalTaxes           Decimal   @default(0) @map("total_taxes") @db.Decimal(10, 2)
+  
+  // Deductions
+  totalDeductions      Decimal   @default(0) @map("total_deductions") @db.Decimal(10, 2)
+  
+  // Net pay
+  netPay               Decimal   @map("net_pay") @db.Decimal(10, 2)
+  
+  // Payment method
+  paymentMethod        String    @default("direct_deposit") @map("payment_method") // "direct_deposit", "check", "online_payment"
+  bankAccountId       String?   @map("bank_account_id") // For direct deposit
+  checkNumber          String?   @map("check_number") // For check payments
+  paymentProcessor     String?   @map("payment_processor") // "stripe", "paypal", "square" for online
+  paymentProcessorId   String?   @map("payment_processor_id") // External payment ID
+  paymentStatus        String    @default("pending") @map("payment_status") // "pending", "processing", "paid", "failed"
+  paidAt               DateTime? @map("paid_at")
+  
+  // YTD totals (for this entry)
+  ytdGross             Decimal   @default(0) @map("ytd_gross") @db.Decimal(10, 2)
+  ytdTaxes             Decimal   @default(0) @map("ytd_taxes") @db.Decimal(10, 2)
+  ytdDeductions        Decimal   @default(0) @map("ytd_deductions") @db.Decimal(10, 2)
+  ytdNet               Decimal   @default(0) @map("ytd_net") @db.Decimal(10, 2)
+  
+  notes                String?   @db.Text
+  createdAt            DateTime  @default(now()) @map("created_at")
+  updatedAt            DateTime  @updatedAt @map("updated_at")
+
+  payrollRun PayrollRun @relation(fields: [payrollRunId], references: [id], onDelete: Cascade)
+  user       User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  bankAccount EmployeeBankAccount? @relation(fields: [bankAccountId], references: [id], onDelete: SetNull)
+  deductions PayrollDeduction[]
+  timeCards  TimeCard[] // Time cards included in this payroll entry
+
+  @@index([payrollRunId])
+  @@index([userId])
+  @@index([paymentStatus])
+  @@map("payroll_entries")
+}
+
+model PayrollDeduction {
+  id            String    @id @default(cuid())
+  payrollEntryId String    @map("payroll_entry_id")
+  type          String    // "health_insurance", "dental", "vision", "401k", "ira", "hsa", "fsa", "life_insurance", "disability", "union_dues", "garnishments", "other"
+  description   String?   @db.Text
+  amount        Decimal   @db.Decimal(10, 2)
+  isPreTax      Boolean   @default(false) @map("is_pre_tax") // Pre-tax deduction
+  isEmployerPaid Boolean  @default(false) @map("is_employer_paid") // Employer-paid benefit
+  metadataJson  Json?     @map("metadata_json") // Additional deduction data
+  createdAt     DateTime  @default(now()) @map("created_at")
+  updatedAt     DateTime  @updatedAt @map("updated_at")
+
+  payrollEntry PayrollEntry @relation(fields: [payrollEntryId], references: [id], onDelete: Cascade)
+
+  @@index([payrollEntryId])
+  @@index([type])
+  @@map("payroll_deductions")
+}
+
+model EmployeeBankAccount {
+  id              String    @id @default(cuid())
+  userId          String    @map("user_id")
+  accountType     String    @map("account_type") // "checking", "savings"
+  routingNumber   String    @map("routing_number") // Encrypted
+  accountNumber   String    @map("account_number") // Encrypted (last 4 visible)
+  accountName     String    @map("account_name") // Account holder name
+  bankName        String?   @map("bank_name")
+  isPrimary       Boolean   @default(false) @map("is_primary")
+  isActive        Boolean   @default(true) @map("is_active")
+  verifiedAt      DateTime? @map("verified_at")
+  createdAt       DateTime  @default(now()) @map("created_at")
+  updatedAt       DateTime  @updatedAt @map("updated_at")
+
+  user         User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  payrollEntries PayrollEntry[]
+
+  @@index([userId])
+  @@index([isPrimary])
+  @@map("employee_bank_accounts")
 }

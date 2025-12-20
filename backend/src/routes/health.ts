@@ -18,7 +18,7 @@ import {
 } from '../services/healthMonitoringService';
 import { getAllRoutes } from '../services/routeEnumerator';
 import { logger } from '../utils/logger';
-import { asyncHandler } from '../utils/errors';
+import { asyncHandler, NotFoundError } from '../utils/errors';
 
 export const healthRouter = Router();
 const routeLogger = logger.withContext('HealthRoute');
@@ -86,7 +86,7 @@ healthRouter.get('/endpoints', authenticateApiKey, requireAdmin, asyncHandler(as
 
   // Get endpoint health, including all registered routes
   // Default to including all routes unless explicitly disabled
-  const includeAll = req.query.all !== 'false' && req.query.all !== '0';
+  const includeAll = (req as any).query?.all !== 'false' && (req as any).query?.all !== '0';
   const endpoints = getEndpointHealth(includeAll, allRoutes);
   
   routeLogger.info('Endpoint health check completed', { total: endpoints.length });
@@ -109,7 +109,7 @@ healthRouter.get('/endpoints', authenticateApiKey, requireAdmin, asyncHandler(as
  * Throttled
  */
 healthRouter.get('/endpoints/:method/:path(*)', authenticateApiKey, requireAdmin, asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
-  const { method, path } = req.params;
+  const { method, path } = (req as any).params;
   
   routeLogger.debug('Fetching endpoint metrics', { method, path });
   
@@ -144,7 +144,7 @@ healthRouter.get('/endpoints/:method/:path(*)', authenticateApiKey, requireAdmin
  * Throttled and cached
  */
 healthRouter.get('/system', authenticateApiKey, requireAdmin, asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
-  const forceRefresh = req.query.refresh === 'true';
+  const forceRefresh = (req as any).query?.refresh === 'true';
   
   routeLogger.debug('System health check requested', { forceRefresh });
   
@@ -162,7 +162,7 @@ healthRouter.get('/system', authenticateApiKey, requireAdmin, asyncHandler(async
  * Throttled and cached
  */
 healthRouter.get('/metrics', authenticateApiKey, requireAdmin, asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
-  const forceRefresh = req.query.refresh === 'true';
+  const forceRefresh = (req as any).query?.refresh === 'true';
   
   routeLogger.debug('Metrics requested', { forceRefresh });
   

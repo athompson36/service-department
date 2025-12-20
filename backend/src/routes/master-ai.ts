@@ -8,7 +8,7 @@ import { authenticateApiKey, AuthenticatedRequest } from '../middleware/auth';
 import { masterAIService, MasterAIMessage, AgentCommand } from '../services/masterAIService';
 import { conversationHistoryService } from '../services/conversationHistoryService';
 import { executeAgentTaskStream, getAllAgentStatuses } from '../services/aiAgentService';
-import { getAgentConfig } from '../config/aiAgents';
+import { getAgentConfig, AgentId } from '../config/aiAgents';
 import { databaseQueryService } from '../services/databaseQueryService';
 import { sanitizeString, validateId } from '../utils/validation';
 import { logger } from '../utils/logger';
@@ -39,7 +39,7 @@ masterAIRouter.get('/health', (req: Request, res: Response) => {
  * Send a chat message to the master AI (non-streaming)
  */
 masterAIRouter.post('/chat', authenticateApiKey, asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
-  const { messages, availableAgents, conversationId, sessionId } = req.body;
+  const { messages, availableAgents, conversationId, sessionId } = (req as any).body;
   
   routeLogger.debug('Processing master AI chat', { messageCount: messages?.length, conversationId, sessionId });
 
@@ -95,12 +95,12 @@ masterAIRouter.post('/chat', authenticateApiKey, asyncHandler(async (req: Authen
 masterAIRouter.post('/chat/stream', authenticateApiKey, asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
   // Debug logging for SSE streaming (kept for debugging purposes)
   routeLogger.debug('Received chat/stream request', {
-    path: req.path,
-    url: req.url,
-    method: req.method,
+    path: (req as any).path,
+    url: (req as any).url,
+    method: (req as any).method,
   });
 
-  const { messages, availableAgents } = req.body;
+  const { messages, availableAgents } = (req as any).body;
 
   if (!messages || !Array.isArray(messages) || messages.length === 0) {
     routeLogger.warn('Invalid chat/stream request: messages array missing or empty');
@@ -141,8 +141,8 @@ masterAIRouter.post('/chat/stream', authenticateApiKey, asyncHandler(async (req:
 
   // Sanitize agent IDs
   agentList = agentList
-    .filter(id => typeof id === 'string')
-    .map(id => sanitizeString(id, 100));
+    .filter((id: any) => typeof id === 'string')
+    .map((id: any) => sanitizeString(id, 100));
 
   // Use master-ai agent as the master coordinator
   const masterAgentId = 'master-ai';
@@ -161,8 +161,8 @@ masterAIRouter.post('/chat/stream', authenticateApiKey, asyncHandler(async (req:
   const systemPrompt = `You are the Master AI Assistant for The Service Department. You coordinate with specialized AI agents to help users.
 
 Available specialized agents:
-${agentList.map(id => {
-  const config = getAgentConfig(id);
+${agentList.map((id: any) => {
+  const config = getAgentConfig(id as AgentId);
   return `- ${id}: ${config?.description || 'Specialized agent'}`;
 }).join('\n')}
 
@@ -245,7 +245,7 @@ Always be helpful, concise, and professional.`;
     routeLogger.info('Master AI chat stream completed successfully');
     res.end();
   } catch (streamError: any) {
-    routeLogger.error('Error streaming master AI response', { error: streamError.message });
+    routeLogger.error('Error streaming master AI response', streamError instanceof Error ? streamError : new Error(String(streamError)));
     res.write(`data: ${JSON.stringify({ 
       type: 'error', 
       message: streamError.message || 'Failed to stream response' 
@@ -259,7 +259,7 @@ Always be helpful, concise, and professional.`;
  * Execute a command with a specific agent (non-streaming)
  */
 masterAIRouter.post('/execute-command', authenticateApiKey, asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
-  const { agentId, task, context } = req.body;
+  const { agentId, task, context } = (req as any).body;
   
   routeLogger.debug('Executing agent command', { agentId });
 
@@ -272,8 +272,14 @@ masterAIRouter.post('/execute-command', authenticateApiKey, asyncHandler(async (
   const sanitizedTask = sanitizeString(task, 5000);
   const sanitizedContext = context ? sanitizeString(context, 2000) : undefined;
 
+  // Validate agentId is a valid AgentId
+  const validAgentIds: AgentId[] = ['job-interpretation', 'image-analysis', 'ocr', 'business-card', 'voice-transcription', 'email-ai', 'master-ai', 'bookkeeping', 'tax-management', 'compliance-scanner', 'legal-aid'];
+  if (!validAgentIds.includes(sanitizedAgentId as AgentId)) {
+    throw new ValidationError(`Invalid agentId: ${sanitizedAgentId}. Valid agents: ${validAgentIds.join(', ')}`);
+  }
+
   const result = await masterAIService.executeAgentCommand({
-    agentId: sanitizedAgentId,
+    agentId: sanitizedAgentId as AgentId,
     task: sanitizedTask,
     context: sanitizedContext,
   });
@@ -290,7 +296,7 @@ masterAIRouter.post('/execute-command', authenticateApiKey, asyncHandler(async (
  * Execute a command with a specific agent with streaming response
  */
 masterAIRouter.post('/execute-command/stream', authenticateApiKey, asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
-  const { agentId, task, context } = req.body;
+  const { agentId, task, context } = (req as any).body;
   
   routeLogger.debug('Executing agent command stream', { agentId });
 
@@ -303,6 +309,12 @@ masterAIRouter.post('/execute-command/stream', authenticateApiKey, asyncHandler(
   const sanitizedTask = sanitizeString(task, 5000);
   const sanitizedContext = context ? sanitizeString(context, 2000) : undefined;
 
+  // Validate agentId is a valid AgentId
+  const validAgentIds: AgentId[] = ['job-interpretation', 'image-analysis', 'ocr', 'business-card', 'voice-transcription', 'email-ai', 'master-ai', 'bookkeeping', 'tax-management', 'compliance-scanner', 'legal-aid'];
+  if (!validAgentIds.includes(sanitizedAgentId as AgentId)) {
+    throw new ValidationError(`Invalid agentId: ${sanitizedAgentId}. Valid agents: ${validAgentIds.join(', ')}`);
+  }
+
   // Set headers for SSE
   res.setHeader('Content-Type', 'text/event-stream');
   res.setHeader('Cache-Control', 'no-cache');
@@ -314,7 +326,7 @@ masterAIRouter.post('/execute-command/stream', authenticateApiKey, asyncHandler(
     
     // Stream the agent response
     for await (const chunk of executeAgentTaskStream({
-      agentId: sanitizedAgentId,
+      agentId: sanitizedAgentId as AgentId,
       messages: [
         {
           role: 'system',
@@ -336,10 +348,7 @@ masterAIRouter.post('/execute-command/stream', authenticateApiKey, asyncHandler(
     routeLogger.info('Agent command stream completed successfully', { agentId: sanitizedAgentId });
     res.end();
   } catch (streamError: any) {
-    routeLogger.error('Error streaming agent command', { 
-      agentId: sanitizedAgentId, 
-      error: streamError.message 
-    });
+    routeLogger.error('Error streaming agent command', streamError instanceof Error ? streamError : new Error(String(streamError)));
     res.write(`data: ${JSON.stringify({ 
       type: 'error', 
       message: streamError.message || 'Failed to stream response' 
@@ -353,7 +362,7 @@ masterAIRouter.post('/execute-command/stream', authenticateApiKey, asyncHandler(
  * Query the database (for use by master AI when processing queries)
  */
 masterAIRouter.post('/query', authenticateApiKey, asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
-  const { table, filters } = req.body;
+  const { table, filters } = (req as any).body;
   
   routeLogger.debug('Database query requested', { table });
 
@@ -414,7 +423,7 @@ masterAIRouter.post('/query', authenticateApiKey, asyncHandler(async (req: Authe
  * Create a new conversation
  */
 masterAIRouter.post('/conversations', authenticateApiKey, asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
-  const { title, sessionId } = req.body;
+  const { title, sessionId } = (req as any).body;
   const userId = (req as any).user?.id || (req as any).apiKey?.userId;
 
   const conversation = await conversationHistoryService.createConversation(userId, sessionId, title);
@@ -431,7 +440,7 @@ masterAIRouter.post('/conversations', authenticateApiKey, asyncHandler(async (re
  * Get conversations for user or session
  */
 masterAIRouter.get('/conversations', authenticateApiKey, asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
-  const { sessionId, limit } = req.query;
+  const { sessionId, limit } = (req as any).query;
   const userId = (req as any).user?.id || (req as any).apiKey?.userId;
 
   const conversations = await conversationHistoryService.getConversations(
@@ -452,7 +461,7 @@ masterAIRouter.get('/conversations', authenticateApiKey, asyncHandler(async (req
  * Get a specific conversation
  */
 masterAIRouter.get('/conversations/:conversationId', authenticateApiKey, asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
-  const { conversationId } = req.params;
+  const { conversationId } = (req as any).params;
 
   if (!validateId(conversationId)) {
     throw new ValidationError('Invalid conversationId format');
@@ -476,8 +485,8 @@ masterAIRouter.get('/conversations/:conversationId', authenticateApiKey, asyncHa
  * Update conversation title
  */
 masterAIRouter.patch('/conversations/:conversationId', authenticateApiKey, asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
-  const { conversationId } = req.params;
-  const { title } = req.body;
+  const { conversationId } = (req as any).params;
+  const { title } = (req as any).body;
 
   if (!validateId(conversationId)) {
     throw new ValidationError('Invalid conversationId format');
@@ -501,7 +510,7 @@ masterAIRouter.patch('/conversations/:conversationId', authenticateApiKey, async
  * Delete a conversation
  */
 masterAIRouter.delete('/conversations/:conversationId', authenticateApiKey, asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
-  const { conversationId } = req.params;
+  const { conversationId } = (req as any).params;
 
   if (!validateId(conversationId)) {
     throw new ValidationError('Invalid conversationId format');
@@ -521,7 +530,7 @@ masterAIRouter.delete('/conversations/:conversationId', authenticateApiKey, asyn
  * Get conversation summary
  */
 masterAIRouter.get('/conversations/:conversationId/summary', authenticateApiKey, asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
-  const { conversationId } = req.params;
+  const { conversationId } = (req as any).params;
 
   if (!validateId(conversationId)) {
     throw new ValidationError('Invalid conversationId format');

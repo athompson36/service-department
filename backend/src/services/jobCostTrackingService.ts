@@ -206,7 +206,7 @@ export async function calculateJobCosts(jobId: string): Promise<JobCostBreakdown
   const totalCost = materialsTotal + laborTotal + overhead.total + supplierInvoiceTotal;
 
   // Calculate revenue (from invoices)
-  const revenue = job.invoices.reduce((sum, inv) => sum + Number(inv.total), 0);
+  const revenue = job.invoices.reduce((sum: any, inv: any) => sum + Number(inv.total), 0);
 
   // Calculate profit
   const profit = revenue - totalCost;
@@ -289,7 +289,7 @@ export async function getJobsCostSummary(jobIds: string[]): Promise<{
       totalCost += breakdown.totalCost;
       totalRevenue += breakdown.revenue;
     } catch (error) {
-      costLogger.error('Error calculating costs for job', { jobId, error });
+      costLogger.error('Error calculating costs for job', error instanceof Error ? error : new Error(String(error)));
     }
   }
 
@@ -379,7 +379,7 @@ export async function getCostTrends(options?: {
       trend.totalRevenue += breakdown.revenue;
       trend.jobCount += 1;
     } catch (error) {
-      costLogger.error('Error calculating costs for trend', { jobId: job.id, error });
+      costLogger.error('Error calculating costs for trend', error instanceof Error ? error : new Error(String(error)));
     }
   }
 

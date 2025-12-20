@@ -11,6 +11,7 @@ import {
   getVersioningInfo,
   validateAPIVersion,
   getCurrentAPIVersion,
+  getSupportedVersions,
 } from '../services/apiVersioningService';
 import { logger } from '../utils/logger';
 
@@ -55,6 +56,18 @@ export function apiVersioningMiddleware(
   next: NextFunction
 ): void {
   const version = extractAPIVersion(req);
+
+  // Handle null version (shouldn't happen, but TypeScript safety)
+  if (!version) {
+    res.status(400).json({
+      error: {
+        code: 'INVALID_API_VERSION',
+        message: 'API version is required',
+        supportedVersions: getSupportedVersions(),
+      },
+    });
+    return;
+  }
 
   // Validate version
   if (!validateAPIVersion(version)) {
@@ -120,13 +133,13 @@ export function requireAPIVersion(requiredVersion: string) {
   return (req: Request, res: Response, next: NextFunction): void => {
     const version = extractAPIVersion(req);
 
-    if (version !== requiredVersion) {
+    if (!version || version !== requiredVersion) {
       res.status(400).json({
         error: {
           code: 'VERSION_MISMATCH',
-          message: `This endpoint requires API version ${requiredVersion}, but ${version} was provided`,
+          message: `This endpoint requires API version ${requiredVersion}, but ${version || 'none'} was provided`,
           requiredVersion,
-          providedVersion: version,
+          providedVersion: version || null,
         },
       });
       return;
@@ -141,6 +154,12 @@ export function requireAPIVersion(requiredVersion: string) {
  */
 export function warnIfDeprecated(req: Request, res: Response, next: NextFunction): void {
   const version = extractAPIVersion(req);
+  
+  if (!version) {
+    next();
+    return;
+  }
+  
   const versionInfo = getVersioningInfo(version);
 
   if (versionInfo.deprecated) {

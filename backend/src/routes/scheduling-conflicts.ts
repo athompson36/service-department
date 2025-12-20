@@ -4,9 +4,8 @@
  */
 
 import { Router, Response } from 'express';
-import { AuthenticatedRequest, requireAuth } from '../middleware/auth';
-import { requireAdmin } from '../middleware/requireAdmin';
-import { validateRequest } from '../middleware/validation';
+import { AuthenticatedRequest, authenticateApiKey } from '../middleware/auth';
+import { requireAdmin } from '../middleware/authorization';
 import { body, query } from 'express-validator';
 import { handleRequest } from '../utils/requestHandler';
 import { logger } from '../utils/logger';
@@ -19,7 +18,7 @@ const conflictsRouter = Router();
 const routeLogger = logger.withContext('SchedulingConflictsRoutes');
 
 // Apply authentication to all routes
-conflictsRouter.use(requireAuth);
+conflictsRouter.use(authenticateApiKey);
 
 /**
  * POST /api/scheduling-conflicts/check
@@ -34,9 +33,8 @@ conflictsRouter.post(
     body('employeeIds').optional().isArray(),
     body('employeeIds.*').optional().isString(),
   ],
-  validateRequest,
   handleRequest(async (req: AuthenticatedRequest, res: Response) => {
-    const { jobId, scheduledFor, scheduledDuration, employeeIds } = req.body;
+    const { jobId, scheduledFor, scheduledDuration, employeeIds } = (req as any).body;
 
     const result = await checkSchedulingConflicts(
       jobId,
@@ -69,9 +67,8 @@ conflictsRouter.post(
     body('jobIds').isArray().notEmpty(),
     body('jobIds.*').isString(),
   ],
-  validateRequest,
   handleRequest(async (req: AuthenticatedRequest, res: Response) => {
-    const { jobIds } = req.body;
+    const { jobIds } = (req as any).body;
 
     const results = await checkBulkSchedulingConflicts(jobIds);
 

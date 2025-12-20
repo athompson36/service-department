@@ -3,7 +3,7 @@
  * Handles synchronization of payments, customers, and chart of accounts
  */
 
-import { quickbooksService } from './quickbooksService';
+import * as quickbooksService from './quickbooksService';
 import prisma from '../lib/prisma';
 import { logger } from '../utils/logger';
 import { callServiceWithDegradation } from '../utils/gracefulDegradation';
@@ -109,19 +109,22 @@ export async function syncPaymentsFromQuickBooks(
               id: qbPayment.id,
               error: error.message || 'Unknown error',
             });
-            log.error('Failed to sync payment', { error: error.message, paymentId: qbPayment.id });
+            log.error('Failed to sync payment', error instanceof Error ? error : new Error(String(error)));
           }
         }
 
         return { success: true, synced, errors, errorsList };
       },
-      'QuickBooks Payment Sync',
-      { maxRetries: 3 }
+      {
+        serviceName: 'QuickBooks',
+        operation: 'Payment Sync',
+        retryOptions: { maxAttempts: 3 },
+      }
     );
 
     return result;
   } catch (error: any) {
-    log.error('Payment sync failed', { error: error.message });
+    log.error('Payment sync failed', error instanceof Error ? error : new Error(String(error)));
     return {
       success: false,
       synced: 0,
@@ -161,8 +164,11 @@ export async function syncCustomersToQuickBooks(
             // Example implementation would use getOrCreateCustomerInQB from quickbooksService
             log.debug('Customer sync placeholder', { customerId: customer.id });
           },
-          'QuickBooks Customer Sync',
-          { maxRetries: 2 }
+          {
+            serviceName: 'QuickBooks',
+            operation: 'Customer Sync',
+            retryOptions: { maxAttempts: 2 },
+          }
         );
 
         synced++;
@@ -172,13 +178,13 @@ export async function syncCustomersToQuickBooks(
           id: customer.id,
           error: error.message || 'Unknown error',
         });
-        log.error('Failed to sync customer', { error: error.message, customerId: customer.id });
+        log.error('Failed to sync customer', error instanceof Error ? error : new Error(String(error)));
       }
     }
 
     return { success: errors === 0, synced, errors, errorsList };
   } catch (error: any) {
-    log.error('Customer sync failed', { error: error.message });
+    log.error('Customer sync failed', error instanceof Error ? error : new Error(String(error)));
     return {
       success: false,
       synced: 0,
@@ -211,8 +217,11 @@ export async function getChartOfAccountsMapping(): Promise<ChartOfAccountsMappin
       async () => {
         return await quickbooksService.getChartOfAccounts();
       },
-      'QuickBooks Chart of Accounts',
-      { maxRetries: 2 }
+      {
+        serviceName: 'QuickBooks',
+        operation: 'Chart of Accounts',
+        retryOptions: { maxAttempts: 2 },
+      }
     );
 
     // Map QuickBooks accounts to our account codes
@@ -226,7 +235,7 @@ export async function getChartOfAccountsMapping(): Promise<ChartOfAccountsMappin
 
     return mapping;
   } catch (error: any) {
-    log.error('Failed to get chart of accounts mapping', { error: error.message });
+    log.error('Failed to get chart of accounts mapping', error instanceof Error ? error : new Error(String(error)));
     return [];
   }
 }

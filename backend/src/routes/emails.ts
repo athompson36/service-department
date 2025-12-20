@@ -35,7 +35,7 @@ const routeLogger = logger.withContext('EmailsRoute');
 
 // Most routes require authentication (tracking endpoints are public)
 // Apply authentication middleware conditionally
-emailsRouter.use((req, res, next) => {
+emailsRouter.use((req: any, res: any, next: any) => {
   // Skip auth for tracking and inbound endpoints
   if (req.path.includes('/track/') || req.path === '/inbound') {
     return next();
@@ -61,7 +61,7 @@ emailsRouter.post("/configure", asyncHandler(async (req: Request, res: Response)
     throw new ValidationError('provider must be \'sendgrid\', \'ses\', or \'smtp\'');
   }
 
-  initializeEmailService(sanitizedProvider, config);
+  initializeEmailService(sanitizedProvider as 'sendgrid' | 'ses' | 'smtp', config);
 
   routeLogger.info('Email service configured successfully');
   res.json({
@@ -373,8 +373,8 @@ emailsRouter.post("/draft/ai", async (req: Request, res: Response) => {
  */
 emailsRouter.post("/:id/approve", authenticateApiKey, requireAdmin, async (req: AuthenticatedRequest, res: Response) => {
   try {
-    const { id } = req.params;
-    const { approvedBy } = req.body;
+    const { id } = (req as any).params;
+    const { approvedBy } = (req as any).body;
 
     if (!approvedBy) {
       return res.status(400).json({

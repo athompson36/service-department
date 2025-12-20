@@ -177,7 +177,7 @@ export async function checkTableConstraints(
     `;
 
     return {
-      constraints: result.map((row) => ({
+      constraints: result.map((row: any) => ({
         name: row.constraint_name,
         type: row.constraint_type,
         definition: row.check_clause || '',
@@ -185,7 +185,7 @@ export async function checkTableConstraints(
       errors: [],
     };
   } catch (error) {
-    log.error(`Error checking constraints for table ${tableName}`, error);
+    log.error(`Error checking constraints for table ${tableName}`, error instanceof Error ? error : new Error(String(error)));
     return {
       constraints: [],
       errors: [error instanceof Error ? error.message : 'Unknown error'],
@@ -278,7 +278,7 @@ export async function validateDataAgainstConstraints(
       warnings,
     };
   } catch (error) {
-    log.error(`Error validating data for table ${tableName}`, error);
+    log.error(`Error validating data for table ${tableName}`, error instanceof Error ? error : new Error(String(error)));
     return {
       valid: false,
       errors: [error instanceof Error ? error.message : 'Unknown validation error'],
@@ -325,7 +325,7 @@ export async function getAllConstraints(): Promise<Record<string, any[]>> {
 
     return constraintsByTable;
   } catch (error) {
-    log.error('Error getting all constraints', error);
+    log.error('Error getting all constraints', error instanceof Error ? error : new Error(String(error)));
     throw error;
   }
 }

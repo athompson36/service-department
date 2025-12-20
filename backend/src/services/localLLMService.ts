@@ -198,7 +198,7 @@ export class LocalLLMProvider implements ILLMProvider {
       if (error.name === 'AbortError') {
         throw new Error('Local LLM request timeout');
       }
-      log.error('Error calling local LLM', { error: error.message });
+      log.error('Error calling local LLM', error instanceof Error ? error : new Error(String(error)));
       throw error;
     }
   }
@@ -345,7 +345,7 @@ export class LocalLLMProvider implements ILLMProvider {
       if (error.name === 'AbortError') {
         throw new Error('Local LLM stream timeout');
       }
-      log.error('Error streaming from local LLM', { error: error.message });
+      log.error('Error streaming from local LLM', error instanceof Error ? error : new Error(String(error)));
       throw error;
     }
   }

@@ -16,6 +16,7 @@ import { asyncHandler, NotFoundError, ValidationError } from '../utils/errors';
 import { validateFileUpload } from '../middleware/security';
 
 export const filesRouter = Router();
+const routeLogger = logger.withContext('FilesRoute');
 
 // Create uploads directory if it doesn't exist
 const uploadsDir = path.join(__dirname, '../../uploads');
@@ -25,10 +26,10 @@ if (!fs.existsSync(uploadsDir)) {
 
 // Configure multer for file storage
 const storage = multer.diskStorage({
-  destination: (req, file, cb) => {
+  destination: (req: any, file: any, cb: any) => {
     cb(null, uploadsDir);
   },
-  filename: (req, file, cb) => {
+  filename: (req: any, file: any, cb: any) => {
     // Generate unique filename: timestamp-random-originalname
     const uniqueSuffix = `${Date.now()}-${Math.round(Math.random() * 1e9)}`;
     const ext = path.extname(file.originalname);
@@ -39,7 +40,7 @@ const storage = multer.diskStorage({
 });
 
 // File filter - allow common image and document types
-const fileFilter = (req: Request, file: Express.Multer.File, cb: multer.FileFilterCallback) => {
+const fileFilter = (req: Request, file: any, cb: multer.FileFilterCallback) => {
   const allowedMimes = [
     // Images
     'image/jpeg',

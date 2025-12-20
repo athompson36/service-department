@@ -33,13 +33,13 @@ export function mobileOptimization(
   req.isMobile = isMobileRequest(req);
 
   // Parse field selection from query params
-  const fieldsParam = req.query.fields;
+  const fieldsParam = (req as Request).query.fields;
   if (fieldsParam && typeof fieldsParam === 'string') {
     req.fields = fieldsParam.split(',').map(f => f.trim());
   }
 
   // Parse include from query params
-  const includeParam = req.query.include;
+  const includeParam = (req as Request).query.include;
   if (includeParam && typeof includeParam === 'string') {
     req.include = includeParam.split(',').map(i => i.trim());
   }
@@ -114,7 +114,7 @@ export function optimizeResponse(
     }
 
     // For mobile, remove unnecessary metadata if not requested
-    if (req.isMobile && !req.query.includeMetadata) {
+    if (req.isMobile && !(req as Request).query.includeMetadata) {
       // Keep essential structure but remove verbose metadata
       if (optimizedBody.data && Array.isArray(optimizedBody.data)) {
         // Already optimized

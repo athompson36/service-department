@@ -69,7 +69,7 @@ export async function analyzeQuery(
 
     return analysis;
   } catch (error) {
-    queryLogger.error('Error analyzing query', error);
+    queryLogger.error('Error analyzing query', error instanceof Error ? error : new Error(String(error)));
     throw error;
   }
 }
@@ -240,7 +240,7 @@ export async function explainQuery(
     const result = await prisma.$queryRawUnsafe(explainQuery);
     return result;
   } catch (error) {
-    queryLogger.error('Error explaining query', error);
+    queryLogger.error('Error explaining query', error instanceof Error ? error : new Error(String(error)));
     throw error;
   }
 }

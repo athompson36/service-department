@@ -1,6 +1,12 @@
 import { Router, Request, Response } from "express";
 import prisma from "../lib/prisma";
 import { matchPaymentToInvoice, scheduleSupplierPaymentsForJob, calculateCashFlow } from "../services/paymentService";
+import { asyncHandler } from "../utils/errors";
+import { ValidationError, NotFoundError } from "../utils/errors";
+import { logger } from "../utils/logger";
+import { validateId } from "../utils/validation";
+
+const routeLogger = logger.withContext('PaymentsRoute');
 
 export const paymentsRouter = Router();
 
@@ -82,16 +88,7 @@ paymentsRouter.post("/customer", asyncHandler(async (req: Request, res: Response
       },
       message: "Payment recorded and matched to invoice",
     });
-  } catch (error: any) {
-    console.error("Error recording customer payment:", error);
-    res.status(500).json({
-      error: {
-        code: "INTERNAL_ERROR",
-        message: error.message || "Failed to record customer payment",
-      },
-    });
-  }
-});
+}));
 
 /**
  * GET /api/payments/supplier/scheduled
@@ -151,7 +148,7 @@ paymentsRouter.get("/supplier/scheduled", asyncHandler(async (req: Request, res:
   });
 
     // Calculate totals
-    const totalAmount = scheduledPayments.reduce((sum, inv) => {
+    const totalAmount = scheduledPayments.reduce((sum: any, inv: any) => {
       return sum + parseFloat(inv.amount.toString());
     }, 0);
 
@@ -165,16 +162,7 @@ paymentsRouter.get("/supplier/scheduled", asyncHandler(async (req: Request, res:
       },
       message: "Scheduled payments retrieved successfully",
     });
-  } catch (error: any) {
-    console.error("Error fetching scheduled supplier payments:", error);
-    res.status(500).json({
-      error: {
-        code: "INTERNAL_ERROR",
-        message: "Failed to fetch scheduled supplier payments",
-      },
-    });
-  }
-});
+}));
 
 /**
  * GET /api/payments/cash-flow
@@ -237,19 +225,19 @@ paymentsRouter.get("/supplier/by-job/:jobId", asyncHandler(async (req: Request, 
   }
 
   // Flatten supplier invoices from all POs
-  const supplierInvoices = job.purchaseOrders.flatMap(po => po.supplierInvoices);
+  const supplierInvoices = job.purchaseOrders.flatMap((po: any) => po.supplierInvoices);
 
   routeLogger.info(`Fetched ${supplierInvoices.length} supplier invoices for job: ${jobId}`);
   res.json({
     data: supplierInvoices,
     summary: {
       count: supplierInvoices.length,
-      totalAmount: supplierInvoices.reduce((sum, inv) => {
+      totalAmount: supplierInvoices.reduce((sum: any, inv: any) => {
         return sum + parseFloat(inv.amount.toString());
       }, 0),
       unpaidAmount: supplierInvoices
-        .filter(inv => inv.status === 'unpaid' || inv.status === 'scheduled')
-        .reduce((sum, inv) => {
+        .filter((inv: any) => inv.status === 'unpaid' || inv.status === 'scheduled')
+        .reduce((sum: any, inv: any) => {
           return sum + parseFloat(inv.amount.toString());
         }, 0),
     },

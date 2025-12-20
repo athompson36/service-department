@@ -282,6 +282,19 @@ jobsRouter.put("/:id", asyncHandler(async (req: Request, res: Response) => {
     }
     data.status = updateData.status;
   }
+
+  // Handle labor rate updates
+  if (updateData.laborRate !== undefined) {
+    const laborRate = parseFloat(updateData.laborRate);
+    if (isNaN(laborRate) || laborRate < 0) {
+      throw new ValidationError('Labor rate must be a positive number');
+    }
+    data.laborRate = laborRate;
+  }
+
+  if (updateData.laborRateOverride !== undefined) {
+    data.laborRateOverride = Boolean(updateData.laborRateOverride);
+  }
   
   // Sanitize and validate address fields if being updated
   if (updateData.jobSiteAddressLine1 !== undefined || updateData.city !== undefined || 
@@ -418,9 +431,9 @@ jobsRouter.get("/:id/materials", asyncHandler(async (req: Request, res: Response
 
   // Calculate source breakdown
   const sourceBreakdown = {
-    truckStock: materials.filter((m) => m.source === "TRUCK_STOCK").length,
-    purchaseOrder: materials.filter((m) => m.source === "PURCHASE_ORDER").length,
-    other: materials.filter((m) => m.source === "OTHER").length,
+    truckStock: materials.filter((m: any) => m.source === "TRUCK_STOCK").length,
+    purchaseOrder: materials.filter((m: any) => m.source === "PURCHASE_ORDER").length,
+    other: materials.filter((m: any) => m.source === "OTHER").length,
   };
 
   routeLogger.info(`Fetched ${materials.length} materials for job: ${id}`);
@@ -751,7 +764,7 @@ jobsRouter.get("/export", asyncHandler(async (req: Request, res: Response) => {
   });
 
   // Flatten data for export
-  const exportData = jobs.map(job => ({
+  const exportData = jobs.map((job: any) => ({
     id: job.id,
     jobNumber: job.jobNumber || '',
     customerName: job.customer.name,

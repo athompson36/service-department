@@ -4,8 +4,7 @@
  */
 
 import { Router, Response } from 'express';
-import { AuthenticatedRequest, requireAuth } from '../middleware/auth';
-import { validateRequest } from '../middleware/validation';
+import { AuthenticatedRequest, authenticateApiKey } from '../middleware/auth';
 import { body, param, query } from 'express-validator';
 import { handleRequest } from '../utils/requestHandler';
 import { logger } from '../utils/logger';
@@ -19,7 +18,7 @@ const notesRouter = Router();
 const routeLogger = logger.withContext('JobNotesRoutes');
 
 // Apply authentication to all routes
-notesRouter.use(requireAuth);
+notesRouter.use(authenticateApiKey);
 
 /**
  * GET /api/job-notes/:jobId/history
@@ -31,10 +30,9 @@ notesRouter.get(
     param('jobId').isString().notEmpty(),
     query('limit').optional().isInt({ min: 1, max: 100 }),
   ],
-  validateRequest,
   handleRequest(async (req: AuthenticatedRequest, res: Response) => {
-    const { jobId } = req.params;
-    const limit = req.query.limit ? parseInt(req.query.limit as string, 10) : 50;
+    const { jobId } = (req as any).params;
+    const limit = (req as any).query?.limit ? parseInt((req as any).query.limit as string, 10) : 50;
 
     const history = await getJobNoteHistory(jobId, limit);
 
@@ -63,10 +61,9 @@ notesRouter.put(
     param('jobId').isString().notEmpty(),
     body('notes').isString(),
   ],
-  validateRequest,
   handleRequest(async (req: AuthenticatedRequest, res: Response) => {
-    const { jobId } = req.params;
-    const { notes } = req.body;
+    const { jobId } = (req as any).params;
+    const { notes } = (req as any).body;
 
     if (!req.user?.id) {
       return res.status(401).json({
@@ -101,10 +98,9 @@ notesRouter.post(
     body('notes').isString().notEmpty(),
     body('separator').optional().isString(),
   ],
-  validateRequest,
   handleRequest(async (req: AuthenticatedRequest, res: Response) => {
-    const { jobId } = req.params;
-    const { notes, separator } = req.body;
+    const { jobId } = (req as any).params;
+    const { notes, separator } = (req as any).body;
 
     if (!req.user?.id) {
       return res.status(401).json({

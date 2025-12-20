@@ -68,18 +68,18 @@ export async function generateReconciliationReport(
   // Calculate invoice stats
   const invoiceStats = {
     total: invoices.length,
-    synced: invoices.filter(i => i.quickbooksSyncStatus === 'synced').length,
-    pending: invoices.filter(i => i.quickbooksSyncStatus === 'pending' || !i.quickbooksSyncStatus).length,
-    errors: invoices.filter(i => i.quickbooksSyncStatus === 'error').length,
+    synced: invoices.filter((i: any) => i.quickbooksSyncStatus === 'synced').length,
+    pending: invoices.filter((i: any) => i.quickbooksSyncStatus === 'pending' || !i.quickbooksSyncStatus).length,
+    errors: invoices.filter((i: any) => i.quickbooksSyncStatus === 'error').length,
     discrepancies: [] as ReconciliationReport['invoices']['discrepancies'],
   };
 
   // Calculate supplier invoice stats
   const supplierInvoiceStats = {
     total: supplierInvoices.length,
-    synced: supplierInvoices.filter(i => i.quickbooksSyncStatus === 'synced').length,
-    pending: supplierInvoices.filter(i => i.quickbooksSyncStatus === 'pending' || !i.quickbooksSyncStatus).length,
-    errors: supplierInvoices.filter(i => i.quickbooksSyncStatus === 'error').length,
+    synced: supplierInvoices.filter((i: any) => i.quickbooksSyncStatus === 'synced').length,
+    pending: supplierInvoices.filter((i: any) => i.quickbooksSyncStatus === 'pending' || !i.quickbooksSyncStatus).length,
+    errors: supplierInvoices.filter((i: any) => i.quickbooksSyncStatus === 'error').length,
   };
 
   return {

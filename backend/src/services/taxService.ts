@@ -149,9 +149,9 @@ export async function generateTaxSummary(
       },
     });
 
-    const totalRevenue = invoices.reduce((sum, inv) => sum + parseFloat(inv.total.toString()), 0);
-    const totalExpenses = supplierInvoices.reduce((sum, inv) => sum + parseFloat(inv.totalCost.toString()), 0);
-    const totalSalesTax = invoices.reduce((sum, inv) => {
+    const totalRevenue = invoices.reduce((sum: any, inv: any) => sum + parseFloat(inv.total.toString()), 0);
+    const totalExpenses = supplierInvoices.reduce((sum: any, inv: any) => sum + parseFloat(inv.totalCost.toString()), 0);
+    const totalSalesTax = invoices.reduce((sum: any, inv: any) => {
       const tax = parseFloat(inv.tax?.toString() || '0');
       return sum + tax;
     }, 0);

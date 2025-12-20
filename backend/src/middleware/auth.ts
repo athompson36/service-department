@@ -367,7 +367,7 @@ export async function authenticateApiKey(
     // Log successful authentication (only in development)
     if (process.env.NODE_ENV === 'development') {
       const duration = Date.now() - startTime;
-      console.log(`[AUTH] Success: ${req.method} ${req.path} (${duration}ms)`);
+      console.log(`[AUTH] Success: ${(req as Request).method} ${(req as Request).path} (${duration}ms)`);
     }
 
     next();

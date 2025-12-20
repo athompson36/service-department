@@ -3,7 +3,7 @@
  * Handles SMS templates, delivery tracking, and opt-out management
  */
 
-import { smsService } from './smsService';
+import * as smsService from './smsService';
 import prisma from '../lib/prisma';
 import { logger } from '../utils/logger';
 import { callServiceWithDegradation } from '../utils/gracefulDegradation';
@@ -103,11 +103,14 @@ export async function sendSMSWithTemplate(
         // Note: smsService.sendSMS should return { messageId: string }
         const sendResult = await smsService.sendSMS(to, message);
         return {
-          messageId: sendResult.messageId || `msg_${Date.now()}`,
+          messageId: sendResult.messageSid || `msg_${Date.now()}`,
         };
       },
-      'SMS Template Send',
-      { maxRetries: 2 }
+      {
+        serviceName: 'SMS',
+        operation: 'Template Send',
+        retryOptions: { maxAttempts: 2 },
+      }
     );
 
     return {
@@ -115,7 +118,7 @@ export async function sendSMSWithTemplate(
       messageId: result.messageId,
     };
   } catch (error: any) {
-    log.error('Failed to send SMS with template', { error: error.message });
+    log.error('Failed to send SMS with template', error instanceof Error ? error : new Error(String(error)));
     return {
       success: false,
       error: error.message,
@@ -148,7 +151,7 @@ export async function trackSMSDelivery(
       ...details,
     });
   } catch (error: any) {
-    log.error('Failed to track SMS delivery', { error: error.message, messageId });
+    log.error('Failed to track SMS delivery', error instanceof Error ? error : new Error(String(error)));
   }
 }
 
@@ -163,7 +166,7 @@ export async function getSMSDeliveryStatus(
     // Placeholder implementation
     return null;
   } catch (error: any) {
-    log.error('Failed to get SMS delivery status', { error: error.message, messageId });
+    log.error('Failed to get SMS delivery status', error instanceof Error ? error : new Error(String(error)));
     return null;
   }
 }
@@ -196,7 +199,7 @@ export async function handleSMSOptOut(
       log.debug('Customer found for opt-out', { customerId: customer.id });
     }
   } catch (error: any) {
-    log.error('Failed to handle SMS opt-out', { error: error.message, phoneNumber });
+    log.error('Failed to handle SMS opt-out', error instanceof Error ? error : new Error(String(error)));
   }
 }
 
@@ -209,7 +212,7 @@ export async function isOptedOut(phoneNumber: string): Promise<boolean> {
     // Placeholder implementation
     return false;
   } catch (error: any) {
-    log.error('Failed to check opt-out status', { error: error.message, phoneNumber });
+    log.error('Failed to check opt-out status', error instanceof Error ? error : new Error(String(error)));
     return false;
   }
 }

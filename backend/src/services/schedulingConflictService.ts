@@ -70,11 +70,11 @@ export async function checkSchedulingConflicts(
     const scheduledEnd = new Date(scheduledFor.getTime() + scheduledDuration * 60 * 1000);
 
     // Get employees to check (from assignment or provided list)
-    const employeesToCheck = employeeIds || job.assignments.map(a => a.userId);
+    const employeesToCheck = employeeIds || job.assignments.map((a: any) => a.userId);
 
     // Check each employee for conflicts
     for (const employeeId of employeesToCheck) {
-      const employee = job.assignments.find(a => a.userId === employeeId)?.user || 
+      const employee = job.assignments.find((a: any) => a.userId === employeeId)?.user || 
         await prisma.user.findUnique({
           where: { id: employeeId },
           select: { id: true, firstName: true, lastName: true },
@@ -197,7 +197,7 @@ export async function checkSchedulingConflicts(
                   },
                 },
               },
-            },
+            ],
           },
           orderBy: {
             scheduledFor: 'desc',
@@ -303,7 +303,7 @@ export async function checkSchedulingConflicts(
       canSchedule,
     };
   } catch (error) {
-    conflictLogger.error('Error checking scheduling conflicts', error);
+    conflictLogger.error('Error checking scheduling conflicts', error instanceof Error ? error : new Error(String(error)));
     throw error;
   }
 }
@@ -336,7 +336,7 @@ export async function checkBulkSchedulingConflicts(
         jobId,
         job.scheduledFor,
         job.scheduledDuration || 0,
-        job.assignments.map(a => a.userId)
+        job.assignments.map((a: any) => a.userId)
       );
       results.set(jobId, result);
     }

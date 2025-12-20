@@ -5,7 +5,7 @@
 
 import { Router, Request, Response } from 'express';
 import prisma from '../lib/prisma';
-import { AuthenticatedRequest } from '../middleware/auth';
+import { AuthenticatedRequest, authenticateApiKey } from '../middleware/auth';
 import { requireAdmin, requireStaff } from '../middleware/authorization';
 import { generateApiKey, hashApiKey } from '../middleware/auth';
 import { validateId, sanitizeString, validateEmail, validatePhone } from '../utils/validation';
@@ -23,7 +23,7 @@ employeesRouter.use(requireStaff);
  * List all employees (admin only for full list, staff can see active employees)
  */
 employeesRouter.get('/', asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
-  const { includeInactive, search } = req.query;
+  const { includeInactive, search } = (req as any).query;
   const isAdmin = req.user?.role === 'admin';
   
   routeLogger.debug('Fetching employees', { includeInactive, search, isAdmin });
@@ -82,7 +82,7 @@ employeesRouter.get('/', asyncHandler(async (req: AuthenticatedRequest, res: Res
  * Get a single employee by ID
  */
 employeesRouter.get('/:id', asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
-  const { id } = req.params;
+  const { id } = (req as any).params;
   const isAdmin = req.user?.role === 'admin';
   const userId = req.user?.id;
   
@@ -170,7 +170,7 @@ employeesRouter.post('/', requireAdmin, asyncHandler(async (req: AuthenticatedRe
     postalCode,
     emergencyContactName,
     emergencyContactPhone,
-  } = req.body;
+  } = (req as any).body;
   
   routeLogger.debug('Creating employee', { email, name });
 
@@ -249,31 +249,14 @@ employeesRouter.post('/', requireAdmin, asyncHandler(async (req: AuthenticatedRe
       },
       message: 'Employee created successfully. Save the API key securely - it will not be shown again.',
     });
-  } catch (error: any) {
-    if (error.code === 'P2002') {
-      return res.status(409).json({
-        error: {
-          code: 'DUPLICATE_ENTRY',
-          message: 'An employee with this email or employee ID already exists',
-        },
-      });
-    }
-    console.error('Error creating employee:', error);
-    res.status(500).json({
-      error: {
-        code: 'INTERNAL_ERROR',
-        message: 'Failed to create employee',
-      },
-    });
-  }
-});
+}));
 
 /**
  * PUT /api/employees/:id
  * Update an employee (admin only, or employee updating their own profile)
  */
 employeesRouter.put('/:id', asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
-  const { id } = req.params;
+  const { id } = (req as any).params;
   const isAdmin = req.user?.role === 'admin';
   const userId = req.user?.id;
   
@@ -307,7 +290,7 @@ employeesRouter.put('/:id', asyncHandler(async (req: AuthenticatedRequest, res: 
       emergencyContactName,
       emergencyContactPhone,
       isActive,
-    } = req.body;
+    } = (req as any).body;
 
   // Check if employee exists
   const existing = await prisma.user.findUnique({
@@ -378,7 +361,7 @@ employeesRouter.put('/:id', asyncHandler(async (req: AuthenticatedRequest, res: 
  * Deactivate an employee (admin only)
  */
 employeesRouter.delete('/:id', requireAdmin, asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
-  const { id } = req.params;
+  const { id } = (req as any).params;
   
   routeLogger.debug(`Deactivating employee: ${id}`);
 
@@ -427,7 +410,7 @@ employeesRouter.delete('/:id', requireAdmin, asyncHandler(async (req: Authentica
  */
 employeesRouter.get('/:id/licenses', async (req: AuthenticatedRequest, res: Response) => {
   try {
-    const { id } = req.params;
+    const { id } = (req as any).params;
     const isAdmin = req.user?.role === 'admin';
     const userId = req.user?.id;
 
@@ -463,7 +446,7 @@ employeesRouter.get('/:id/licenses', async (req: AuthenticatedRequest, res: Resp
  */
 employeesRouter.post('/:id/licenses', requireAdmin, async (req: AuthenticatedRequest, res: Response) => {
   try {
-    const { id } = req.params;
+    const { id } = (req as any).params;
     const {
       licenseType,
       licenseNumber,
@@ -472,7 +455,7 @@ employeesRouter.post('/:id/licenses', requireAdmin, async (req: AuthenticatedReq
       expirationDate,
       documentUrl,
       notes,
-    } = req.body;
+    } = (req as any).body;
 
     if (!licenseType || !licenseNumber || !expirationDate) {
       return res.status(400).json({
@@ -515,7 +498,7 @@ employeesRouter.post('/:id/licenses', requireAdmin, async (req: AuthenticatedReq
  */
 employeesRouter.put('/:id/licenses/:licenseId', requireAdmin, async (req: AuthenticatedRequest, res: Response) => {
   try {
-    const { licenseId } = req.params;
+    const { licenseId } = (req as any).params;
     const {
       licenseType,
       licenseNumber,
@@ -525,7 +508,7 @@ employeesRouter.put('/:id/licenses/:licenseId', requireAdmin, async (req: Authen
       documentUrl,
       notes,
       isActive,
-    } = req.body;
+    } = (req as any).body;
 
     const updateData: any = {};
     if (licenseType) updateData.licenseType = licenseType;
@@ -560,7 +543,7 @@ employeesRouter.put('/:id/licenses/:licenseId', requireAdmin, async (req: Authen
  */
 employeesRouter.delete('/:id/licenses/:licenseId', requireAdmin, async (req: AuthenticatedRequest, res: Response) => {
   try {
-    const { licenseId } = req.params;
+    const { licenseId } = (req as any).params;
 
     await prisma.employeeLicense.delete({
       where: { id: licenseId },
@@ -588,8 +571,8 @@ employeesRouter.delete('/:id/licenses/:licenseId', requireAdmin, async (req: Aut
  */
 employeesRouter.get('/:id/time-cards', async (req: AuthenticatedRequest, res: Response) => {
   try {
-    const { id } = req.params;
-    const { startDate, endDate, jobId } = req.query;
+    const { id } = (req as any).params;
+    const { startDate, endDate, jobId } = (req as any).query;
     const isAdmin = req.user?.role === 'admin';
     const userId = req.user?.id;
 
@@ -646,8 +629,8 @@ employeesRouter.get('/:id/time-cards', async (req: AuthenticatedRequest, res: Re
  */
 employeesRouter.post('/:id/time-cards/clock-in', async (req: AuthenticatedRequest, res: Response) => {
   try {
-    const { id } = req.params;
-    const { jobId, notes } = req.body;
+    const { id } = (req as any).params;
+    const { jobId, notes } = (req as any).body;
     const isAdmin = req.user?.role === 'admin';
     const userId = req.user?.id;
 
@@ -724,8 +707,8 @@ employeesRouter.post('/:id/time-cards/clock-in', async (req: AuthenticatedReques
  */
 employeesRouter.post('/:id/time-cards/:timeCardId/clock-out', async (req: AuthenticatedRequest, res: Response) => {
   try {
-    const { id, timeCardId } = req.params;
-    const { breakMinutes, notes } = req.body;
+    const { id, timeCardId } = (req as any).params;
+    const { breakMinutes, notes } = (req as any).body;
     const isAdmin = req.user?.role === 'admin';
     const userId = req.user?.id;
 
@@ -806,7 +789,7 @@ employeesRouter.post('/:id/time-cards/:timeCardId/clock-out', async (req: Authen
  */
 employeesRouter.put('/:id/time-cards/:timeCardId/approve', authenticateApiKey, requireAdmin, async (req: AuthenticatedRequest, res: Response) => {
   try {
-    const { timeCardId } = req.params;
+    const { timeCardId } = (req as any).params;
 
     const timeCard = await prisma.timeCard.update({
       where: { id: timeCardId },
@@ -847,8 +830,8 @@ employeesRouter.put('/:id/time-cards/:timeCardId/approve', authenticateApiKey, r
  */
 employeesRouter.get('/:id/job-assignments', async (req: AuthenticatedRequest, res: Response) => {
   try {
-    const { id } = req.params;
-    const { status } = req.query;
+    const { id } = (req as any).params;
+    const { status } = (req as any).query;
 
     const where: any = { userId: id };
     if (status) {
@@ -890,8 +873,8 @@ employeesRouter.get('/:id/job-assignments', async (req: AuthenticatedRequest, re
  */
 employeesRouter.post('/:id/job-assignments', requireAdmin, async (req: AuthenticatedRequest, res: Response) => {
   try {
-    const { id } = req.params;
-    const { jobId, role, notes } = req.body;
+    const { id } = (req as any).params;
+    const { jobId, role, notes } = (req as any).body;
 
     if (!jobId) {
       return res.status(400).json({
@@ -950,7 +933,7 @@ employeesRouter.post('/:id/job-assignments', requireAdmin, async (req: Authentic
  */
 employeesRouter.delete('/:id/job-assignments/:assignmentId', requireAdmin, async (req: AuthenticatedRequest, res: Response) => {
   try {
-    const { assignmentId } = req.params;
+    const { assignmentId } = (req as any).params;
 
     await prisma.jobAssignment.delete({
       where: { id: assignmentId },

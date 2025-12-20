@@ -4,8 +4,7 @@
  */
 
 import { Router, Response } from 'express';
-import { AuthenticatedRequest, requireAuth } from '../middleware/auth';
-import { validateRequest } from '../middleware/validation';
+import { AuthenticatedRequest, authenticateApiKey } from '../middleware/auth';
 import { param, query } from 'express-validator';
 import { handleRequest } from '../utils/requestHandler';
 import { logger } from '../utils/logger';
@@ -26,7 +25,7 @@ const partsAnalyticsRouter = Router();
 const routeLogger = logger.withContext('PartsAnalyticsRoutes');
 
 // Apply authentication to all routes
-partsAnalyticsRouter.use(requireAuth);
+partsAnalyticsRouter.use(authenticateApiKey);
 
 /**
  * GET /api/parts-analytics/part/:partId
@@ -39,10 +38,9 @@ partsAnalyticsRouter.get(
     query('startDate').optional().isISO8601().toDate(),
     query('endDate').optional().isISO8601().toDate(),
   ],
-  validateRequest,
   handleRequest(async (req: AuthenticatedRequest, res: Response) => {
-    const { partId } = req.params;
-    const { startDate, endDate } = req.query;
+    const { partId } = (req as any).params;
+    const { startDate, endDate } = (req as any).query;
 
     const stats = await getPartUsageStats(partId, {
       startDate: startDate as Date | undefined,
@@ -77,9 +75,8 @@ partsAnalyticsRouter.get(
     query('limit').optional().isInt({ min: 1, max: 500 }),
     query('sortBy').optional().isIn(['usage', 'cost', 'frequency']),
   ],
-  validateRequest,
   handleRequest(async (req: AuthenticatedRequest, res: Response) => {
-    const { startDate, endDate, category, limit, sortBy } = req.query;
+    const { startDate, endDate, category, limit, sortBy } = (req as any).query;
 
     const stats = await getAllPartsUsageStats({
       startDate: startDate as Date | undefined,
@@ -110,9 +107,8 @@ partsAnalyticsRouter.get(
     query('groupBy').optional().isIn(['day', 'week', 'month']),
     query('limit').optional().isInt({ min: 1, max: 50 }),
   ],
-  validateRequest,
   handleRequest(async (req: AuthenticatedRequest, res: Response) => {
-    const { startDate, endDate, groupBy, limit } = req.query;
+    const { startDate, endDate, groupBy, limit } = (req as any).query;
 
     const trends = await getPartsUsageTrends({
       startDate: startDate as Date | undefined,
@@ -140,9 +136,8 @@ partsAnalyticsRouter.get(
     query('startDate').optional().isISO8601().toDate(),
     query('endDate').optional().isISO8601().toDate(),
   ],
-  validateRequest,
   handleRequest(async (req: AuthenticatedRequest, res: Response) => {
-    const { startDate, endDate } = req.query;
+    const { startDate, endDate } = (req as any).query;
 
     const stats = await getCategoryUsageStats({
       startDate: startDate as Date | undefined,
@@ -169,9 +164,8 @@ partsAnalyticsRouter.get(
     query('startDate').optional().isISO8601().toDate(),
     query('endDate').optional().isISO8601().toDate(),
   ],
-  validateRequest,
   handleRequest(async (req: AuthenticatedRequest, res: Response) => {
-    const { limit, startDate, endDate } = req.query;
+    const { limit, startDate, endDate } = (req as any).query;
 
     const parts = await getMostUsedParts({
       limit: limit ? parseInt(limit as string, 10) : undefined,
@@ -200,10 +194,9 @@ partsAnalyticsRouter.get(
     query('endDate').optional().isISO8601().toDate(),
     query('supplierId').optional().isString(),
   ],
-  validateRequest,
   handleRequest(async (req: AuthenticatedRequest, res: Response) => {
-    const { partId } = req.params;
-    const { startDate, endDate, supplierId } = req.query;
+    const { partId } = (req as any).params;
+    const { startDate, endDate, supplierId } = (req as any).query;
 
     const history = await getPartPricingHistory(partId, {
       startDate: startDate as Date | undefined,
@@ -238,10 +231,9 @@ partsAnalyticsRouter.post(
     query('startDate').optional().isISO8601().toDate(),
     query('endDate').optional().isISO8601().toDate(),
   ],
-  validateRequest,
   handleRequest(async (req: AuthenticatedRequest, res: Response) => {
-    const { partIds } = req.body;
-    const { startDate, endDate } = req.query;
+    const { partIds } = (req as any).body;
+    const { startDate, endDate } = (req as any).query;
 
     const results = await getMultiplePartsPricingHistory(partIds, {
       startDate: startDate as Date | undefined,
@@ -273,9 +265,8 @@ partsAnalyticsRouter.get(
     query('trend').optional().isIn(['increasing', 'decreasing']),
     query('limit').optional().isInt({ min: 1, max: 100 }),
   ],
-  validateRequest,
   handleRequest(async (req: AuthenticatedRequest, res: Response) => {
-    const { minChangePercent, trend, limit } = req.query;
+    const { minChangePercent, trend, limit } = (req as any).query;
 
     const parts = await getPartsWithPriceChanges({
       minChangePercent: minChangePercent

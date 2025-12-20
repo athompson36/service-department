@@ -128,7 +128,7 @@ usersRouter.use(requireAdmin);
  */
 usersRouter.post("/", async (req: AuthenticatedRequest, res: Response) => {
   try {
-    const { email, name, phone, role } = req.body;
+    const { email, name, phone, role } = (req as any).body;
 
     if (!email || !name) {
       return res.status(400).json({
@@ -254,7 +254,7 @@ usersRouter.get("/", async (req: AuthenticatedRequest, res: Response) => {
  */
 usersRouter.get("/:id", async (req: AuthenticatedRequest, res: Response) => {
   try {
-    const { id } = req.params;
+    const { id } = (req as any).params;
 
     const user = await prisma.user.findUnique({
       where: { id },
@@ -299,8 +299,8 @@ usersRouter.get("/:id", async (req: AuthenticatedRequest, res: Response) => {
  */
 usersRouter.put("/:id", async (req: AuthenticatedRequest, res: Response) => {
   try {
-    const { id } = req.params;
-    const { name, phone, role, isActive } = req.body;
+    const { id } = (req as any).params;
+    const { name, phone, role, isActive } = (req as any).body;
 
     const user = await prisma.user.findUnique({
       where: { id },
