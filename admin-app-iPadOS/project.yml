@@ -1,0 +1,84 @@
+name: ServiceDepartmentAdmin
+options:
+  bundleIdPrefix: com.servicedepartment
+  deploymentTarget:
+    iOS: "17.0"
+  developmentLanguage: en
+  xcodeVersion: "15.0"
+targets:
+  ServiceDepartmentAdmin:
+    type: application
+    platform: iOS
+    deploymentTarget: "17.0"
+    sources:
+      - path: ServiceDepartmentAdmin
+        excludes:
+          - "**/*.plist"
+          - "**/*.entitlements"
+    settings:
+      PRODUCT_BUNDLE_IDENTIFIER: com.servicedepartment.admin.ipados
+      INFOPLIST_FILE: ServiceDepartmentAdmin/Info.plist
+      SWIFT_VERSION: "5.9"
+      TARGETED_DEVICE_FAMILY: "2" # iPad only
+      CODE_SIGN_IDENTITY: "-"
+      CODE_SIGNING_REQUIRED: NO
+      CODE_SIGNING_ALLOWED: NO
+      DEVELOPMENT_TEAM: ""
+      IPHONEOS_DEPLOYMENT_TARGET: "17.0"
+    info:
+      path: ServiceDepartmentAdmin/Info.plist
+      properties:
+        CFBundleName: Service Department Admin
+        CFBundleDisplayName: Service Department Admin
+        CFBundleIdentifier: com.servicedepartment.admin.ipados
+        CFBundleVersion: "1"
+        CFBundleShortVersionString: "1.0"
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationPortraitUpsideDown
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        UISupportedInterfaceOrientations~ipad:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationPortraitUpsideDown
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        NSAppTransportSecurity:
+          NSAllowsArbitraryLoadsInLocalNetworking: true
+          NSExceptionDomains:
+            "192.168.4.100":
+              NSExceptionAllowsInsecureHTTPLoads: true
+              NSExceptionRequiresForwardSecrecy: false
+              NSIncludesSubdomains: true
+            "localhost":
+              NSExceptionAllowsInsecureHTTPLoads: true
+              NSExceptionRequiresForwardSecrecy: false
+              NSIncludesSubdomains: true
+        NSLocalNetworkUsageDescription: "This app needs access to your local network to connect to the Service Department backend server at 192.168.4.100."
+        NSBonjourServices:
+          - "_http._tcp"
+          - "_https._tcp"
+
+schemes:
+  ServiceDepartmentAdmin:
+    build:
+      targets:
+        ServiceDepartmentAdmin: all
+    run:
+      config: Debug
+      target: ServiceDepartmentAdmin
+    test:
+      config: Debug
+      gatherCoverageData: false
+    profile:
+      config: Release
+      target: ServiceDepartmentAdmin
+    analyze:
+      config: Debug
+      target: ServiceDepartmentAdmin
+    archive:
+      config: Release
+      target: ServiceDepartmentAdmin
+
+
+

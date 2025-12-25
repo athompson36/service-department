@@ -1,0 +1,489 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		1B08381BDB4CC42E262D3ED1 /* ServiceDepartmentMobileApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2E709398FDF37E5D43BE2A2E /* ServiceDepartmentMobileApp.swift */; };
+		1E17DB728FD361C1D5C92C81 /* KeychainService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8473BBD4FC1BE4C300CDD51F /* KeychainService.swift */; };
+		1FE2F0E34A014EC692E97264 /* ServiceDepartmentMobileWatchApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6BCFC151E14D47476C1FDDCF /* ServiceDepartmentMobileWatchApp.swift */; };
+		60772E77CE7D634022CE1F25 /* HomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B9EC7F9ADBF861BD1109AAEC /* HomeView.swift */; };
+		66FD2DF119C1F9855A7CA81E /* LoginView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E06C67A0C108FBB1E1581617 /* LoginView.swift */; };
+		71737B4576400DB299CEE747 /* AuthenticationManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 446BA3C23D59B2BE246CC7DD /* AuthenticationManager.swift */; };
+		76B694FCF9FFE7A3FA0FD8AE /* WatchHomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2193C8A4EFCD18A6BF8BABC5 /* WatchHomeView.swift */; };
+		A38B0835C37FB8626AEEFF28 /* ServiceDepartmentMobile Watch App.app in Embed Watch Content */ = {isa = PBXBuildFile; fileRef = A8A244C52D8C7AF9E3553850 /* ServiceDepartmentMobile Watch App.app */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		AB0A68C72699096356DA7C80 /* CustomersView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 078E7B2D3883738DD9FC927F /* CustomersView.swift */; };
+		BFB5004A9606E24CD1382EE1 /* JobsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = CBD05FC4AC9393365CEFA69E /* JobsView.swift */; };
+		C947CF2077E0161FE2062A09 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E9B7D07293932ED2ECA06131 /* SettingsView.swift */; };
+		F26214724A2A2A894F9E096F /* APIService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8C81F3FA870105CBFBC5A689 /* APIService.swift */; };
+		FFB4512E3DC06F48767D9F8E /* MainTabView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3F5399640CB1B344D26BDB84 /* MainTabView.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		4D4E3D7C2A344441C0FEAC77 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = FAEAB9A8DC0A71EE881044E4 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 82A03B5DB7A12ECEE619416F;
+			remoteInfo = "ServiceDepartmentMobile Watch App";
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		637460B6EF4BBC3FC0D5F0EF /* Embed Watch Content */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "$(CONTENTS_FOLDER_PATH)/Watch";
+			dstSubfolderSpec = 16;
+			files = (
+				A38B0835C37FB8626AEEFF28 /* ServiceDepartmentMobile Watch App.app in Embed Watch Content */,
+			);
+			name = "Embed Watch Content";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
+/* Begin PBXFileReference section */
+		078E7B2D3883738DD9FC927F /* CustomersView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CustomersView.swift; sourceTree = "<group>"; };
+		2193C8A4EFCD18A6BF8BABC5 /* WatchHomeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchHomeView.swift; sourceTree = "<group>"; };
+		2E709398FDF37E5D43BE2A2E /* ServiceDepartmentMobileApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ServiceDepartmentMobileApp.swift; sourceTree = "<group>"; };
+		3F5399640CB1B344D26BDB84 /* MainTabView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MainTabView.swift; sourceTree = "<group>"; };
+		446BA3C23D59B2BE246CC7DD /* AuthenticationManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AuthenticationManager.swift; sourceTree = "<group>"; };
+		6BCFC151E14D47476C1FDDCF /* ServiceDepartmentMobileWatchApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ServiceDepartmentMobileWatchApp.swift; sourceTree = "<group>"; };
+		8473BBD4FC1BE4C300CDD51F /* KeychainService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeychainService.swift; sourceTree = "<group>"; };
+		8C81F3FA870105CBFBC5A689 /* APIService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = APIService.swift; sourceTree = "<group>"; };
+		9307F6BFA1BC8AB8BF228FFA /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
+		A8A244C52D8C7AF9E3553850 /* ServiceDepartmentMobile Watch App.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "ServiceDepartmentMobile Watch App.app"; sourceTree = BUILT_PRODUCTS_DIR; };
+		B9EC7F9ADBF861BD1109AAEC /* HomeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeView.swift; sourceTree = "<group>"; };
+		C1F7DA061DFCF8FEB1C03BE0 /* ServiceDepartmentMobile.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = ServiceDepartmentMobile.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		CBD05FC4AC9393365CEFA69E /* JobsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JobsView.swift; sourceTree = "<group>"; };
+		E06C67A0C108FBB1E1581617 /* LoginView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LoginView.swift; sourceTree = "<group>"; };
+		E9B7D07293932ED2ECA06131 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXGroup section */
+		209837D9886975FE0BC19DB0 /* ServiceDepartmentMobile */ = {
+			isa = PBXGroup;
+			children = (
+				2E709398FDF37E5D43BE2A2E /* ServiceDepartmentMobileApp.swift */,
+				7F40765B106667F2046FEBCB /* Services */,
+				36A7DC1C5EE2BAC1BF88728C /* Utils */,
+				EE576BDB2B4440F1A54F7D25 /* Views */,
+			);
+			path = ServiceDepartmentMobile;
+			sourceTree = "<group>";
+		};
+		36A7DC1C5EE2BAC1BF88728C /* Utils */ = {
+			isa = PBXGroup;
+			children = (
+				8473BBD4FC1BE4C300CDD51F /* KeychainService.swift */,
+			);
+			path = Utils;
+			sourceTree = "<group>";
+		};
+		456B68F18EC7EC4E00EA84CE = {
+			isa = PBXGroup;
+			children = (
+				209837D9886975FE0BC19DB0 /* ServiceDepartmentMobile */,
+				B585F50FED4064BB0450DE9D /* ServiceDepartmentMobile Watch App */,
+				C8F5E34389F8835F4508A0DE /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		7F23872D97976BA53A481F38 /* Views */ = {
+			isa = PBXGroup;
+			children = (
+				2193C8A4EFCD18A6BF8BABC5 /* WatchHomeView.swift */,
+			);
+			path = Views;
+			sourceTree = "<group>";
+		};
+		7F40765B106667F2046FEBCB /* Services */ = {
+			isa = PBXGroup;
+			children = (
+				8C81F3FA870105CBFBC5A689 /* APIService.swift */,
+				446BA3C23D59B2BE246CC7DD /* AuthenticationManager.swift */,
+			);
+			path = Services;
+			sourceTree = "<group>";
+		};
+		B585F50FED4064BB0450DE9D /* ServiceDepartmentMobile Watch App */ = {
+			isa = PBXGroup;
+			children = (
+				9307F6BFA1BC8AB8BF228FFA /* Info.plist */,
+				6BCFC151E14D47476C1FDDCF /* ServiceDepartmentMobileWatchApp.swift */,
+				7F23872D97976BA53A481F38 /* Views */,
+			);
+			path = "ServiceDepartmentMobile Watch App";
+			sourceTree = "<group>";
+		};
+		C8F5E34389F8835F4508A0DE /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				A8A244C52D8C7AF9E3553850 /* ServiceDepartmentMobile Watch App.app */,
+				C1F7DA061DFCF8FEB1C03BE0 /* ServiceDepartmentMobile.app */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		EE576BDB2B4440F1A54F7D25 /* Views */ = {
+			isa = PBXGroup;
+			children = (
+				078E7B2D3883738DD9FC927F /* CustomersView.swift */,
+				B9EC7F9ADBF861BD1109AAEC /* HomeView.swift */,
+				CBD05FC4AC9393365CEFA69E /* JobsView.swift */,
+				E06C67A0C108FBB1E1581617 /* LoginView.swift */,
+				3F5399640CB1B344D26BDB84 /* MainTabView.swift */,
+				E9B7D07293932ED2ECA06131 /* SettingsView.swift */,
+			);
+			path = Views;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		82A03B5DB7A12ECEE619416F /* ServiceDepartmentMobile Watch App */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 302E290744094E6F85D77EC2 /* Build configuration list for PBXNativeTarget "ServiceDepartmentMobile Watch App" */;
+			buildPhases = (
+				85CCB0935EE5C3D9B701F2EE /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = "ServiceDepartmentMobile Watch App";
+			packageProductDependencies = (
+			);
+			productName = "ServiceDepartmentMobile Watch App";
+			productReference = A8A244C52D8C7AF9E3553850 /* ServiceDepartmentMobile Watch App.app */;
+			productType = "com.apple.product-type.application";
+		};
+		DAF1BE5BA70BDB4E373C78ED /* ServiceDepartmentMobile */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = B4BF108C3201D7F98BD78662 /* Build configuration list for PBXNativeTarget "ServiceDepartmentMobile" */;
+			buildPhases = (
+				7819B97AE8E4898181EBB3DA /* Sources */,
+				637460B6EF4BBC3FC0D5F0EF /* Embed Watch Content */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				F22C09D48C2707CB6753D569 /* PBXTargetDependency */,
+			);
+			name = ServiceDepartmentMobile;
+			packageProductDependencies = (
+			);
+			productName = ServiceDepartmentMobile;
+			productReference = C1F7DA061DFCF8FEB1C03BE0 /* ServiceDepartmentMobile.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		FAEAB9A8DC0A71EE881044E4 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 1500;
+				TargetAttributes = {
+					82A03B5DB7A12ECEE619416F = {
+						DevelopmentTeam = "";
+					};
+					DAF1BE5BA70BDB4E373C78ED = {
+						DevelopmentTeam = "";
+					};
+				};
+			};
+			buildConfigurationList = 70028CA9BAA3FD45A6D1AF3D /* Build configuration list for PBXProject "ServiceDepartmentMobile" */;
+			compatibilityVersion = "Xcode 14.0";
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				Base,
+				en,
+			);
+			mainGroup = 456B68F18EC7EC4E00EA84CE;
+			minimizedProjectReferenceProxies = 1;
+			preferredProjectObjectVersion = 77;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				DAF1BE5BA70BDB4E373C78ED /* ServiceDepartmentMobile */,
+				82A03B5DB7A12ECEE619416F /* ServiceDepartmentMobile Watch App */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXSourcesBuildPhase section */
+		7819B97AE8E4898181EBB3DA /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				F26214724A2A2A894F9E096F /* APIService.swift in Sources */,
+				71737B4576400DB299CEE747 /* AuthenticationManager.swift in Sources */,
+				AB0A68C72699096356DA7C80 /* CustomersView.swift in Sources */,
+				60772E77CE7D634022CE1F25 /* HomeView.swift in Sources */,
+				BFB5004A9606E24CD1382EE1 /* JobsView.swift in Sources */,
+				1E17DB728FD361C1D5C92C81 /* KeychainService.swift in Sources */,
+				66FD2DF119C1F9855A7CA81E /* LoginView.swift in Sources */,
+				FFB4512E3DC06F48767D9F8E /* MainTabView.swift in Sources */,
+				1B08381BDB4CC42E262D3ED1 /* ServiceDepartmentMobileApp.swift in Sources */,
+				C947CF2077E0161FE2062A09 /* SettingsView.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		85CCB0935EE5C3D9B701F2EE /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				1FE2F0E34A014EC692E97264 /* ServiceDepartmentMobileWatchApp.swift in Sources */,
+				76B694FCF9FFE7A3FA0FD8AE /* WatchHomeView.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		F22C09D48C2707CB6753D569 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 82A03B5DB7A12ECEE619416F /* ServiceDepartmentMobile Watch App */;
+			targetProxy = 4D4E3D7C2A344441C0FEAC77 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		264825AD0899370D26DDABCA /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+				WATCHOS_DEPLOYMENT_TARGET = 10.0;
+			};
+			name = Release;
+		};
+		45B1F3B38C97A9899C07C726 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGNING_ALLOWED = NO;
+				CODE_SIGNING_REQUIRED = NO;
+				CODE_SIGN_IDENTITY = "-";
+				DEVELOPMENT_TEAM = "";
+				INFOPLIST_FILE = ServiceDepartmentMobile/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.servicedepartment.mobile;
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 5.9;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		672AE32F3316BC9C8069A86B /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGNING_ALLOWED = NO;
+				CODE_SIGNING_REQUIRED = NO;
+				CODE_SIGN_IDENTITY = "-";
+				DEVELOPMENT_TEAM = "";
+				INFOPLIST_FILE = ServiceDepartmentMobile/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.servicedepartment.mobile;
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 5.9;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		876D27690077001160DB0BA8 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"DEBUG=1",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+				WATCHOS_DEPLOYMENT_TARGET = 10.0;
+			};
+			name = Debug;
+		};
+		BF38837D26F4E918FFDCE617 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGNING_ALLOWED = NO;
+				CODE_SIGNING_REQUIRED = NO;
+				CODE_SIGN_IDENTITY = "-";
+				DEVELOPMENT_TEAM = "";
+				INFOPLIST_FILE = "ServiceDepartmentMobile Watch App/Info.plist";
+				PRODUCT_BUNDLE_IDENTIFIER = com.servicedepartment.mobile.watchkitapp;
+				SDKROOT = watchos;
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 5.9;
+				TARGETED_DEVICE_FAMILY = 4;
+				WATCHOS_DEPLOYMENT_TARGET = 10.0;
+			};
+			name = Release;
+		};
+		C71386C1AD1AF1B8D4014A33 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGNING_ALLOWED = NO;
+				CODE_SIGNING_REQUIRED = NO;
+				CODE_SIGN_IDENTITY = "-";
+				DEVELOPMENT_TEAM = "";
+				INFOPLIST_FILE = "ServiceDepartmentMobile Watch App/Info.plist";
+				PRODUCT_BUNDLE_IDENTIFIER = com.servicedepartment.mobile.watchkitapp;
+				SDKROOT = watchos;
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 5.9;
+				TARGETED_DEVICE_FAMILY = 4;
+				WATCHOS_DEPLOYMENT_TARGET = 10.0;
+			};
+			name = Debug;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		302E290744094E6F85D77EC2 /* Build configuration list for PBXNativeTarget "ServiceDepartmentMobile Watch App" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				C71386C1AD1AF1B8D4014A33 /* Debug */,
+				BF38837D26F4E918FFDCE617 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		70028CA9BAA3FD45A6D1AF3D /* Build configuration list for PBXProject "ServiceDepartmentMobile" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				876D27690077001160DB0BA8 /* Debug */,
+				264825AD0899370D26DDABCA /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		B4BF108C3201D7F98BD78662 /* Build configuration list for PBXNativeTarget "ServiceDepartmentMobile" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				672AE32F3316BC9C8069A86B /* Debug */,
+				45B1F3B38C97A9899C07C726 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = FAEAB9A8DC0A71EE881044E4 /* Project object */;
+}

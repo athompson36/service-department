@@ -51,6 +51,37 @@ complianceRouter.get("/", asyncHandler(async (req: Request, res: Response) => {
 }));
 
 /**
+ * GET /api/compliance/items
+ * List all compliance items (alias for /compliance)
+ */
+complianceRouter.get("/items", asyncHandler(async (req: Request, res: Response) => {
+  const { type, includeExpired } = req.query;
+  
+  routeLogger.debug('Fetching compliance items', { type, includeExpired });
+
+  const where: any = {};
+  if (type) {
+    const sanitizedType = sanitizeString(type as string, 100);
+    where.type = sanitizedType;
+  }
+  if (includeExpired !== "true") {
+    where.expiresOn = {
+      gte: new Date(),
+    };
+  }
+
+  const items = await prisma.complianceItem.findMany({
+    where,
+    orderBy: {
+      expiresOn: "asc",
+    },
+  });
+
+  routeLogger.info(`Fetched ${items.length} compliance items`);
+  res.json({ data: items });
+}));
+
+/**
  * GET /api/compliance/upcoming
  * Get upcoming compliance items with reminders
  */

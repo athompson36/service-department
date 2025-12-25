@@ -1,0 +1,105 @@
+name: ServiceDepartmentMobile
+options:
+  bundleIdPrefix: com.servicedepartment
+  deploymentTarget:
+    iOS: "17.0"
+    watchOS: "10.0"
+  developmentLanguage: en
+  xcodeVersion: "15.0"
+targets:
+  ServiceDepartmentMobile:
+    type: application
+    platform: iOS
+    deploymentTarget: "17.0"
+    sources:
+      - path: ServiceDepartmentMobile
+        excludes:
+          - "**/*.plist"
+    settings:
+      PRODUCT_BUNDLE_IDENTIFIER: com.servicedepartment.mobile
+      INFOPLIST_FILE: ServiceDepartmentMobile/Info.plist
+      SWIFT_VERSION: "5.9"
+      TARGETED_DEVICE_FAMILY: "1,2" # iPhone and iPad
+      CODE_SIGN_IDENTITY: "-"
+      CODE_SIGNING_REQUIRED: NO
+      CODE_SIGNING_ALLOWED: NO
+      DEVELOPMENT_TEAM: ""
+    info:
+      path: ServiceDepartmentMobile/Info.plist
+      properties:
+        CFBundleName: Service Department Mobile
+        CFBundleDisplayName: Service Department Mobile
+        CFBundleIdentifier: com.servicedepartment.mobile
+        CFBundleVersion: "1"
+        CFBundleShortVersionString: "1.0"
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        UISupportedInterfaceOrientations~ipad:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationPortraitUpsideDown
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        NSAppTransportSecurity:
+          NSAllowsArbitraryLoadsInLocalNetworking: true
+          NSExceptionDomains:
+            "192.168.4.100":
+              NSExceptionAllowsInsecureHTTPLoads: true
+              NSExceptionRequiresForwardSecrecy: false
+              NSIncludesSubdomains: true
+        NSLocalNetworkUsageDescription: "This app needs local network access to connect to the service department backend server."
+        NSBonjourServices:
+          - "_http._tcp"
+          - "_https._tcp"
+    dependencies:
+      - target: ServiceDepartmentMobile Watch App
+
+  ServiceDepartmentMobile Watch App:
+    type: application
+    platform: watchOS
+    deploymentTarget: "10.0"
+    sources:
+      - path: "ServiceDepartmentMobile Watch App"
+    settings:
+      PRODUCT_BUNDLE_IDENTIFIER: com.servicedepartment.mobile.watchkitapp
+      INFOPLIST_FILE: "ServiceDepartmentMobile Watch App/Info.plist"
+      SWIFT_VERSION: "5.9"
+      CODE_SIGN_IDENTITY: "-"
+      CODE_SIGNING_REQUIRED: NO
+      CODE_SIGNING_ALLOWED: NO
+      DEVELOPMENT_TEAM: ""
+    info:
+      path: "ServiceDepartmentMobile Watch App/Info.plist"
+      properties:
+        CFBundleName: Service Department Mobile Watch
+        CFBundleDisplayName: Service Department Mobile Watch
+        CFBundleIdentifier: com.servicedepartment.mobile.watchkitapp
+        CFBundleVersion: "1"
+        CFBundleShortVersionString: "1.0"
+        WKApplication: true
+        WKCompanionAppBundleIdentifier: com.servicedepartment.mobile
+        WKWatchOnly: false
+
+schemes:
+  ServiceDepartmentMobile:
+    build:
+      targets:
+        ServiceDepartmentMobile: all
+        ServiceDepartmentMobile Watch App: all
+    run:
+      config: Debug
+      target: ServiceDepartmentMobile
+    test:
+      config: Debug
+      gatherCoverageData: false
+    profile:
+      config: Release
+      target: ServiceDepartmentMobile
+    analyze:
+      config: Debug
+      target: ServiceDepartmentMobile
+    archive:
+      config: Release
+      target: ServiceDepartmentMobile
+

@@ -530,6 +530,67 @@ export async function optionalAuthenticateApiKey(
   next: NextFunction
 ): Promise<void> {
   try {
+    // Try JWT token authentication first (same as authenticateApiKey)
+    const jwtToken = extractJWTToken(req);
+    if (jwtToken) {
+      const jwtUser = await verifyJWTToken(jwtToken);
+      if (jwtUser) {
+        // JWT authentication successful
+        // Get full user info
+        const user = await prisma.user.findUnique({
+          where: { id: jwtUser.userId },
+          select: {
+            id: true,
+            email: true,
+            name: true,
+            role: true,
+            isActive: true,
+            apiKeyId: true,
+          },
+        });
+
+        if (user && user.isActive) {
+          req.user = {
+            id: user.id,
+            email: user.email,
+            name: user.name,
+            role: user.role as 'admin' | 'staff',
+          };
+          
+          // Also set apiKey info if available
+          if (user.apiKeyId) {
+            try {
+              const apiKey = await prisma.apiKey.findUnique({
+                where: { id: user.apiKeyId },
+                select: {
+                  id: true,
+                  name: true,
+                  permissions: true,
+                  rateLimit: true,
+                },
+              });
+              
+              if (apiKey) {
+                req.apiKey = {
+                  id: apiKey.id,
+                  name: apiKey.name,
+                  userId: user.id,
+                  permissions: apiKey.permissions as any,
+                  rateLimit: apiKey.rateLimit,
+                };
+              }
+            } catch (apiKeyError) {
+              // Continue without apiKey info
+            }
+          }
+          
+          next();
+          return;
+        }
+      }
+    }
+    
+    // Fall back to API key authentication
     const apiKey = extractApiKey(req);
 
     if (!apiKey || !validateApiKeyFormat(apiKey)) {

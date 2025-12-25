@@ -1,0 +1,213 @@
+//
+//  HealthView.swift
+//  ServiceDepartmentAdmin
+//
+//  Created on 2025-01-20.
+//
+
+import SwiftUI
+
+struct HealthView: View {
+    @State private var health: SystemHealth?
+    @State private var endpoints: [EndpointHealth] = []
+    @State private var isLoading = true
+    @State private var errorMessage: String?
+    @State private var autoRefresh = true
+    
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 20) {
+                HStack {
+                    Text("Health Monitor")
+                        .font(.largeTitle)
+                        .fontWeight(.bold)
+                    Spacer()
+                    if autoRefresh {
+                        HStack {
+                            Circle()
+                                .fill(Color.green)
+                                .frame(width: 8, height: 8)
+                            Text("Live")
+                                .font(.caption)
+                                .foregroundColor(.secondary)
+                        }
+                    }
+                    Button("Reset Metrics") {
+                        resetMetrics()
+                    }
+                    .buttonStyle(.bordered)
+                }
+                .padding()
+                
+                if isLoading {
+                    ProgressView("Loading health data...")
+                        .frame(maxWidth: .infinity)
+                        .padding()
+                } else if let error = errorMessage {
+                    Text("Error: \(error)")
+                        .foregroundColor(.red)
+                        .padding()
+                } else if let health = health {
+                    // System Overview
+                    LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible()), GridItem(.flexible())], spacing: 16) {
+                        HealthCard(title: "System Status", status: health.overall ?? "Unknown", value: formatUptime(health.uptime))
+                        HealthCard(title: "Database", status: health.database?.status ?? "Unknown", value: "\(Int(health.database?.responseTime ?? 0))ms")
+                        HealthCard(title: "Memory", status: health.memory != nil ? "OK" : "Unknown", value: formatMemory(health.memory))
+                    }
+                    .padding(.horizontal)
+                    
+                    // Endpoints Section
+                    if !endpoints.isEmpty {
+                        VStack(alignment: .leading, spacing: 12) {
+                            Text("API Endpoints")
+                                .font(.headline)
+                                .padding(.horizontal)
+                            
+                            ForEach(endpoints.prefix(10)) { endpoint in
+                                EndpointRow(endpoint: endpoint)
+                                    .padding(.horizontal)
+                            }
+                        }
+                        .padding(.vertical)
+                    }
+                }
+            }
+            .padding(.vertical)
+        }
+        .refreshable {
+            await loadHealthData()
+        }
+        .task {
+            await loadHealthData()
+            if autoRefresh {
+                await startAutoRefresh()
+            }
+        }
+    }
+    
+    private func loadHealthData() async {
+        isLoading = true
+        errorMessage = nil
+        
+        do {
+            async let healthData = APIService.shared.getSystemHealth()
+            async let endpointsData = APIService.shared.getEndpointHealth()
+            
+            let (healthResult, endpointsResult) = try await (healthData, endpointsData)
+            
+            await MainActor.run {
+                self.health = healthResult
+                self.endpoints = endpointsResult
+                self.isLoading = false
+            }
+        } catch {
+            await MainActor.run {
+                self.errorMessage = error.localizedDescription
+                self.isLoading = false
+            }
+        }
+    }
+    
+    private func startAutoRefresh() async {
+        while autoRefresh {
+            try? await Task.sleep(nanoseconds: 10_000_000_000) // 10 seconds
+            await loadHealthData()
+        }
+    }
+    
+    private func resetMetrics() {
+        Task {
+            do {
+                try await APIService.shared.resetHealthMetrics()
+                await loadHealthData()
+            } catch {
+                await MainActor.run {
+                    self.errorMessage = "Failed to reset metrics: \(error.localizedDescription)"
+                }
+            }
+        }
+    }
+    
+    private func formatUptime(_ milliseconds: Double?) -> String {
+        guard let ms = milliseconds else { return "N/A" }
+        let hours = ms / 3600000
+        return String(format: "%.2f hours", hours)
+    }
+    
+    private func formatMemory(_ memory: MemoryHealth?) -> String {
+        guard let mem = memory else { return "N/A" }
+        let usedMB = Int((mem.used ?? 0) / 1024 / 1024)
+        let totalMB = Int((mem.total ?? 0) / 1024 / 1024)
+        let percentage = mem.percentage ?? 0
+        return "\(usedMB)MB / \(totalMB)MB (\(String(format: "%.1f", percentage))%)"
+    }
+}
+
+struct HealthCard: View {
+    let title: String
+    let status: String
+    let value: String
+    
+    var statusColor: Color {
+        switch status.lowercased() {
+        case "healthy", "ok", "up": return .green
+        case "degraded", "warning": return .orange
+        case "down", "error": return .red
+        default: return .gray
+        }
+    }
+    
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(title)
+                .font(.headline)
+            HStack {
+                Circle()
+                    .fill(statusColor)
+                    .frame(width: 12, height: 12)
+                Text(status.capitalized)
+                    .font(.subheadline)
+                    .foregroundColor(statusColor)
+            }
+            Text(value)
+                .font(.caption)
+                .foregroundColor(.secondary)
+        }
+        .padding()
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color(NSColor.controlBackgroundColor))
+        .cornerRadius(8)
+    }
+}
+
+struct EndpointRow: View {
+    let endpoint: EndpointHealth
+    
+    var body: some View {
+        HStack {
+            VStack(alignment: .leading, spacing: 4) {
+                Text("\(endpoint.method ?? "GET") \(endpoint.path ?? "")")
+                    .font(.headline)
+                if let status = endpoint.status {
+                    Text(status)
+                        .font(.caption)
+                        .foregroundColor(.secondary)
+                }
+            }
+            Spacer()
+            if let responseTime = endpoint.avgResponseTime {
+                Text("\(Int(responseTime))ms")
+                    .font(.caption)
+                    .foregroundColor(.secondary)
+            }
+        }
+        .padding()
+        .background(Color(NSColor.controlBackgroundColor))
+        .cornerRadius(8)
+    }
+}
+
+#Preview {
+    HealthView()
+}
+

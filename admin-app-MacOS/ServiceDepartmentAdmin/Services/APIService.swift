@@ -107,7 +107,12 @@ class APIService {
     func getEndpointHealth() async throws -> [EndpointHealth] {
         // Backend returns { data: [...], summary: {...} }
         // The data field is an array of EndpointHealth objects
-        let response: APIResponseWrapper<[EndpointHealth]> = try await request(endpoint: "/health/endpoints", method: "GET")
+        // Need to handle the case where endpoints might be in a different format
+        struct EndpointHealthResponse: Decodable {
+            let data: [EndpointHealth]
+            let summary: HealthSummary?
+        }
+        let response: EndpointHealthResponse = try await request(endpoint: "/health/endpoints", method: "GET")
         return response.data
     }
     
@@ -935,17 +940,56 @@ struct TaxSummary: Codable {
 
 struct ComplianceItem: Codable, Identifiable {
     let id: String
-    let name: String?
-    let status: String?
-    let dueDate: String?
-    let description: String?
+    let type: String?
+    let entityName: String?
+    let identifier: String?
+    let expiresOn: String?
+    let notes: String?
+    let createdAt: String?
+    let updatedAt: String?
     
     enum CodingKeys: String, CodingKey {
         case id
-        case name
-        case status
-        case dueDate = "due_date"
-        case description
+        case type
+        case entityName = "entity_name"
+        case identifier
+        case expiresOn = "expires_on"
+        case notes
+        case createdAt = "created_at"
+        case updatedAt = "updated_at"
+    }
+    
+    // Computed properties for backwards compatibility with view
+    var name: String? {
+        return entityName ?? type
+    }
+    
+    var dueDate: String? {
+        return expiresOn
+    }
+    
+    var description: String? {
+        return notes
+    }
+    
+    // Computed status based on expiration date
+    var status: String? {
+        guard let expiresOn = expiresOn else { return nil }
+        let formatter = ISO8601DateFormatter()
+        guard let expirationDate = formatter.date(from: expiresOn) else { return nil }
+        
+        let now = Date()
+        let daysUntilExpiration = Calendar.current.dateComponents([.day], from: now, to: expirationDate).day ?? 0
+        
+        if daysUntilExpiration < 0 {
+            return "Overdue"
+        } else if daysUntilExpiration <= 30 {
+            return "Expiring Soon"
+        } else if daysUntilExpiration <= 60 {
+            return "Warning"
+        } else {
+            return "Compliant"
+        }
     }
 }
 
@@ -1020,7 +1064,7 @@ struct SystemHealth: Codable {
     let timestamp: String?
     let uptime: Double?
     let memory: MemoryHealth?
-    let endpoints: [String: EndpointHealth]?
+    let endpoints: [EndpointHealth]?  // Backend returns array, not dictionary
     let cpu: CPUHealth?
 }
 
@@ -1046,23 +1090,48 @@ struct EndpointHealth: Codable, Identifiable {
     let method: String?
     let status: String?
     let requestCount: Int?
-    let averageResponseTime: Double?
-    let avgResponseTime: Double?
+    let responseTime: Double?  // Backend uses "responseTime", not "avgResponseTime"
     let errorRate: Double?
+    let successRate: Double?
+    let lastChecked: String?
+    let lastError: String?
     
     enum CodingKeys: String, CodingKey {
-        case id
         case path
         case method
         case status
         case requestCount = "request_count"
-        case averageResponseTime = "average_response_time"
-        case avgResponseTime = "avg_response_time"
+        case responseTime = "response_time"
         case errorRate = "error_rate"
+        case successRate = "success_rate"
+        case lastChecked = "last_checked"
+        case lastError = "last_error"
     }
     
-    var responseTime: Double? {
-        return avgResponseTime ?? averageResponseTime
+    // Custom initializer to generate id from path and method
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        path = try container.decodeIfPresent(String.self, forKey: .path)
+        method = try container.decodeIfPresent(String.self, forKey: .method)
+        status = try container.decodeIfPresent(String.self, forKey: .status)
+        requestCount = try container.decodeIfPresent(Int.self, forKey: .requestCount)
+        responseTime = try container.decodeIfPresent(Double.self, forKey: .responseTime)
+        errorRate = try container.decodeIfPresent(Double.self, forKey: .errorRate)
+        successRate = try container.decodeIfPresent(Double.self, forKey: .successRate)
+        lastChecked = try container.decodeIfPresent(String.self, forKey: .lastChecked)
+        lastError = try container.decodeIfPresent(String.self, forKey: .lastError)
+        
+        // Generate id from method and path
+        id = "\(method ?? "GET"):\(path ?? "")"
+    }
+    
+    // Computed property for backwards compatibility
+    var avgResponseTime: Double? {
+        return responseTime
+    }
+    
+    var averageResponseTime: Double? {
+        return responseTime
     }
 }
 

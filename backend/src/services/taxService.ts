@@ -33,13 +33,14 @@ export async function calculateSalesTax(
   city?: string
 ): Promise<TaxCalculation> {
   try {
-    // Get tax rate from AI or database
-    const result = await executeAgentTask({
-      agentId: 'tax-management',
-      messages: [
-        {
-          role: 'user',
-          content: `Calculate sales tax for an electrical contracting business:
+    // Try to use AI agent for tax calculation, but fall back to basic calculation if not available
+    try {
+      const result = await executeAgentTask({
+        agentId: 'tax-management',
+        messages: [
+          {
+            role: 'user',
+            content: `Calculate sales tax for an electrical contracting business:
 
 Amount: $${amount.toFixed(2)}
 State: ${state}
@@ -53,22 +54,45 @@ Return a JSON object with:
 - taxCategory: The tax category (e.g., "Services", "Materials", "Mixed")
 
 Use current tax rates for ${state}.`,
-        },
-      ],
-      responseFormat: 'json_object',
-    });
+          },
+        ],
+        responseFormat: 'json_object',
+      });
 
-    const parsed = JSON.parse(result);
-    const rate = parseFloat(parsed.salesTaxRate) || 0;
-    const taxAmount = (amount * rate) / 100;
+      const parsed = JSON.parse(result);
+      const rate = parseFloat(parsed.salesTaxRate) || 0;
+      const taxAmount = (amount * rate) / 100;
 
-    return {
-      salesTax: taxAmount,
-      salesTaxRate: rate,
-      taxableAmount: amount,
-      taxExempt: parsed.taxExempt === true,
-      taxCategory: parsed.taxCategory || 'Services',
-    };
+      return {
+        salesTax: taxAmount,
+        salesTaxRate: rate,
+        taxableAmount: amount,
+        taxExempt: parsed.taxExempt === true,
+        taxCategory: parsed.taxCategory || 'Services',
+      };
+    } catch (aiError: any) {
+      // If AI agent is not available, use basic state tax rates
+      if (aiError.message?.includes('LLM provider not available') || aiError.message?.includes('not available')) {
+        // Basic state sales tax rates (approximate)
+        const stateTaxRates: Record<string, number> = {
+          'CA': 7.25, 'TX': 6.25, 'FL': 6.0, 'NY': 8.0, 'IL': 6.25,
+          'PA': 6.0, 'OH': 5.75, 'GA': 4.0, 'NC': 4.75, 'MI': 6.0,
+        };
+        
+        const rate = stateTaxRates[state.toUpperCase()] || 6.0; // Default to 6% if state not found
+        const taxAmount = (amount * rate) / 100;
+
+        return {
+          salesTax: taxAmount,
+          salesTaxRate: rate,
+          taxableAmount: amount,
+          taxExempt: false,
+          taxCategory: 'Services',
+        };
+      }
+      // Re-throw other errors
+      throw aiError;
+    }
   } catch (error: any) {
     console.error('Error calculating sales tax:', error);
     // Default to 0% if calculation fails
@@ -91,12 +115,13 @@ export async function categorizeTaxExpense(expense: {
   category: string;
 }): Promise<{ taxDeductible: boolean; taxCategory: string; notes?: string }> {
   try {
-    const result = await executeAgentTask({
-      agentId: 'tax-management',
-      messages: [
-        {
-          role: 'user',
-          content: `Categorize this expense for tax purposes:
+    try {
+      const result = await executeAgentTask({
+        agentId: 'tax-management',
+        messages: [
+          {
+            role: 'user',
+            content: `Categorize this expense for tax purposes:
 
 Description: ${expense.description}
 Amount: $${expense.amount.toFixed(2)}
@@ -113,18 +138,38 @@ Be accurate and consider current tax laws.`,
       responseFormat: 'json_object',
     });
 
-    const parsed = JSON.parse(result);
-    return {
-      taxDeductible: parsed.taxDeductible !== false,
-      taxCategory: parsed.taxCategory || 'Business Expense',
-      notes: parsed.notes,
-    };
+      const parsed = JSON.parse(result);
+      return {
+        taxDeductible: parsed.taxDeductible !== false,
+        taxCategory: parsed.taxCategory || 'Business Expense',
+        notes: parsed.notes,
+      };
+    } catch (aiError: any) {
+      // If AI agent is not available, use basic categorization
+      if (aiError.message?.includes('LLM provider not available') || aiError.message?.includes('not available')) {
+        // Most business expenses are deductible
+        const commonDeductibleCategories = ['Materials', 'Supplies', 'Equipment', 'Tools', 'Vehicle', 'Office', 'Utilities', 'Rent', 'Insurance'];
+        const isDeductible = commonDeductibleCategories.some(cat => 
+          expense.category.toLowerCase().includes(cat.toLowerCase()) ||
+          expense.description.toLowerCase().includes(cat.toLowerCase())
+        );
+
+        return {
+          taxDeductible: isDeductible,
+          taxCategory: isDeductible ? 'Business Expense' : 'Other',
+          notes: 'Categorized without AI assistance. Please verify with tax professional.',
+        };
+      }
+      // Re-throw other errors
+      throw aiError;
+    }
   } catch (error: any) {
     console.error('Error categorizing tax expense:', error);
+    // Default to deductible business expense
     return {
       taxDeductible: true,
       taxCategory: 'Business Expense',
-      notes: `Error: ${error.message}`,
+      notes: 'Unable to categorize. Please verify with tax professional.',
     };
   }
 }
@@ -149,20 +194,43 @@ export async function generateTaxSummary(
       },
     });
 
-    const totalRevenue = invoices.reduce((sum: any, inv: any) => sum + parseFloat(inv.total.toString()), 0);
-    const totalExpenses = supplierInvoices.reduce((sum: any, inv: any) => sum + parseFloat(inv.totalCost.toString()), 0);
+    // Get payroll runs for the period
+    const payrollRuns = await prisma.payrollRun.findMany({
+      where: {
+        payDate: { gte: startDate, lte: endDate },
+        status: { in: ['approved', 'processing', 'paid'] },
+      },
+      include: {
+        entries: true,
+      },
+    });
+
+    const totalRevenue = invoices.reduce((sum: any, inv: any) => sum + parseFloat(inv.total?.toString() || '0'), 0);
+    const totalExpenses = supplierInvoices.reduce((sum: any, inv: any) => sum + parseFloat(inv.totalCost?.toString() || '0'), 0);
     const totalSalesTax = invoices.reduce((sum: any, inv: any) => {
       const tax = parseFloat(inv.tax?.toString() || '0');
       return sum + tax;
     }, 0);
 
-    const prompt = `Generate a tax summary for an electrical contracting business:
+    // Calculate payroll taxes
+    const totalPayrollTax = payrollRuns.reduce((sum, run) => {
+      return sum + run.entries.reduce((entrySum, entry) => {
+        return entrySum + parseFloat(entry.totalTaxes?.toString() || '0');
+      }, 0);
+    }, 0);
+
+    // Calculate net income
+    const netIncome = totalRevenue - totalExpenses;
+
+    // Try to use AI agent for enhanced calculations, but fall back to basic calculations if not available
+    try {
+      const prompt = `Generate a tax summary for an electrical contracting business:
 
 Period: ${startDate.toISOString().split('T')[0]} to ${endDate.toISOString().split('T')[0]}
 Total Revenue: $${totalRevenue.toFixed(2)}
 Total Expenses: $${totalExpenses.toFixed(2)}
 Total Sales Tax Collected: $${totalSalesTax.toFixed(2)}
-Net Income: $${(totalRevenue - totalExpenses).toFixed(2)}
+Net Income: $${netIncome.toFixed(2)}
 
 Calculate:
 - Estimated income tax liability
@@ -172,23 +240,53 @@ Calculate:
 
 Return a comprehensive tax summary in JSON format.`;
 
-    const result = await executeAgentTask({
-      agentId: 'tax-management',
-      messages: [{ role: 'user', content: prompt }],
-      responseFormat: 'json_object',
-    });
+      const result = await executeAgentTask({
+        agentId: 'tax-management',
+        messages: [{ role: 'user', content: prompt }],
+        responseFormat: 'json_object',
+      });
 
-    const parsed = JSON.parse(result);
+      const parsed = JSON.parse(result);
 
-    return {
-      period: { start: startDate, end: endDate },
-      totalSalesTax,
-      totalIncomeTax: parsed.totalIncomeTax || 0,
-      totalPayrollTax: parsed.totalPayrollTax || 0,
-      deductibleExpenses: parsed.deductibleExpenses || totalExpenses,
-      estimatedTaxLiability: parsed.estimatedTaxLiability || 0,
-      byCategory: parsed.byCategory || {},
-    };
+      return {
+        period: { start: startDate, end: endDate },
+        totalSalesTax,
+        totalIncomeTax: parsed.totalIncomeTax || 0,
+        totalPayrollTax: parsed.totalPayrollTax || totalPayrollTax,
+        deductibleExpenses: parsed.deductibleExpenses || totalExpenses,
+        estimatedTaxLiability: parsed.estimatedTaxLiability || 0,
+        byCategory: parsed.byCategory || {},
+      };
+    } catch (aiError: any) {
+      // If AI agent is not available, use basic calculations
+      if (aiError.message?.includes('LLM provider not available') || aiError.message?.includes('not available')) {
+        // Basic tax calculations without AI
+        // Estimate income tax at ~20% of net income (typical for small business)
+        const estimatedIncomeTax = Math.max(0, netIncome * 0.20);
+        
+        // All expenses are typically deductible for a service business
+        const deductibleExpenses = totalExpenses;
+        
+        // Basic tax categories
+        const byCategory: Record<string, number> = {
+          'Sales Tax': totalSalesTax,
+          'Payroll Tax': totalPayrollTax,
+          'Estimated Income Tax': estimatedIncomeTax,
+        };
+
+        return {
+          period: { start: startDate, end: endDate },
+          totalSalesTax,
+          totalIncomeTax: estimatedIncomeTax,
+          totalPayrollTax,
+          deductibleExpenses,
+          estimatedTaxLiability: estimatedIncomeTax + totalPayrollTax,
+          byCategory,
+        };
+      }
+      // Re-throw other errors
+      throw aiError;
+    }
   } catch (error: any) {
     console.error('Error generating tax summary:', error);
     throw error;
@@ -209,19 +307,46 @@ export async function prepareTaxDocument(
 
     const summary = await generateTaxSummary(startDate, endDate);
 
-    const prompt = `Prepare a ${documentType} for an electrical contracting business for tax year ${taxYear}:
+    // Try to use AI agent for document preparation, but fall back to basic format if not available
+    try {
+      const prompt = `Prepare a ${documentType} for an electrical contracting business for tax year ${taxYear}:
 
 ${JSON.stringify(summary, null, 2)}
 
 Return a properly formatted ${documentType} document in JSON format with all required fields and information.`;
 
-    const result = await executeAgentTask({
-      agentId: 'tax-management',
-      messages: [{ role: 'user', content: prompt }],
-      responseFormat: 'json_object',
-    });
+      const result = await executeAgentTask({
+        agentId: 'tax-management',
+        messages: [{ role: 'user', content: prompt }],
+        responseFormat: 'json_object',
+      });
 
-    return JSON.parse(result);
+      return JSON.parse(result);
+    } catch (aiError: any) {
+      // If AI agent is not available, return basic document structure
+      if (aiError.message?.includes('LLM provider not available') || aiError.message?.includes('not available')) {
+        // Return basic document structure without AI enhancement
+        return {
+          documentType,
+          taxYear,
+          period: summary.period,
+          summary: {
+            totalRevenue: summary.totalSalesTax + (summary.totalIncomeTax || 0),
+            totalExpenses: summary.deductibleExpenses,
+            totalTaxes: summary.totalSalesTax + (summary.totalIncomeTax || 0) + summary.totalPayrollTax,
+            netIncome: (summary.totalSalesTax + (summary.totalIncomeTax || 0)) - summary.deductibleExpenses,
+          },
+          taxes: {
+            salesTax: summary.totalSalesTax,
+            incomeTax: summary.totalIncomeTax || 0,
+            payrollTax: summary.totalPayrollTax,
+          },
+          note: 'Document prepared without AI assistance. Please verify with tax professional.',
+        };
+      }
+      // Re-throw other errors
+      throw aiError;
+    }
   } catch (error: any) {
     console.error(`Error preparing ${documentType}:`, error);
     throw error;

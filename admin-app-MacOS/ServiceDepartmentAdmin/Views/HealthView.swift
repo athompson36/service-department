@@ -13,6 +13,7 @@ struct HealthView: View {
     @State private var isLoading = true
     @State private var errorMessage: String?
     @State private var autoRefresh = true
+    @State private var refreshTask: Task<Void, Never>?
     
     var body: some View {
         ScrollView {
@@ -83,25 +84,42 @@ struct HealthView: View {
                 await startAutoRefresh()
             }
         }
+        .onDisappear {
+            // Cancel refresh task when view disappears
+            refreshTask?.cancel()
+            autoRefresh = false
+        }
     }
     
     private func loadHealthData() async {
-        isLoading = true
-        errorMessage = nil
+        // Don't show loading spinner if we're just refreshing
+        let isInitialLoad = isLoading
+        
+        if isInitialLoad {
+            await MainActor.run {
+                isLoading = true
+                errorMessage = nil
+            }
+        }
         
         do {
-            async let healthData = APIService.shared.getSystemHealth()
-            async let endpointsData = APIService.shared.getEndpointHealth()
-            
-            let (healthResult, endpointsResult) = try await (healthData, endpointsData)
+            // Load both endpoints sequentially to avoid too many concurrent requests
+            let healthResult = try await APIService.shared.getSystemHealth()
+            let endpointsResult = try await APIService.shared.getEndpointHealth()
             
             await MainActor.run {
                 self.health = healthResult
                 self.endpoints = endpointsResult
                 self.isLoading = false
+                self.errorMessage = nil
             }
         } catch {
             await MainActor.run {
+                // Only show error if it's not a cancellation
+                if let urlError = error as? URLError, urlError.code == .cancelled {
+                    // Silently ignore cancelled requests
+                    return
+                }
                 self.errorMessage = error.localizedDescription
                 self.isLoading = false
             }
@@ -109,9 +127,22 @@ struct HealthView: View {
     }
     
     private func startAutoRefresh() async {
-        while autoRefresh {
-            try? await Task.sleep(nanoseconds: 10_000_000_000) // 10 seconds
-            await loadHealthData()
+        // Cancel any existing refresh task
+        refreshTask?.cancel()
+        
+        // Create new refresh task
+        refreshTask = Task {
+            while !Task.isCancelled && autoRefresh {
+                // Wait 30 seconds between refreshes (less aggressive)
+                try? await Task.sleep(nanoseconds: 30_000_000_000)
+                
+                // Check if task was cancelled
+                if Task.isCancelled {
+                    break
+                }
+                
+                await loadHealthData()
+            }
         }
     }
     
