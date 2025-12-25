@@ -145,9 +145,6 @@ function MaterialsPage({ apiKey }) {
     event.target.value = ''; // Reset input
   };
 
-  const [uploadProgress, setUploadProgress] = useState(null);
-  const [uploadStatus, setUploadStatus] = useState('uploading');
-
   const handleImportConfirm = async () => {
     if (!pendingFile) return;
 

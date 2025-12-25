@@ -159,7 +159,7 @@ export async function getTrendAnalysis(metric, timeframe = '30d', intervals = 7)
 
       try {
         switch (metric) {
-          case 'revenue':
+          case 'revenue': {
             const revenueReport = await apiService.getRevenueReport({
               startDate: dateStr(intervalStart),
               endDate: dateStr(intervalEnd),
@@ -167,8 +167,9 @@ export async function getTrendAnalysis(metric, timeframe = '30d', intervals = 7)
             value = revenueReport?.totalRevenue || 0;
             label = intervalStart.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
             break;
+          }
             
-          case 'expenses':
+          case 'expenses': {
             const expenseReport = await apiService.getExpenseReport({
               startDate: dateStr(intervalStart),
               endDate: dateStr(intervalEnd),
@@ -176,8 +177,9 @@ export async function getTrendAnalysis(metric, timeframe = '30d', intervals = 7)
             value = expenseReport?.totalExpenses || 0;
             label = intervalStart.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
             break;
+          }
             
-          case 'jobs':
+          case 'jobs': {
             const jobs = await apiService.getJobs();
             const jobsInInterval = jobs?.filter(j => {
               const jobDate = new Date(j.createdAt || j.scheduledFor);
@@ -186,8 +188,9 @@ export async function getTrendAnalysis(metric, timeframe = '30d', intervals = 7)
             value = jobsInInterval.length;
             label = intervalStart.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
             break;
+          }
             
-          case 'customers':
+          case 'customers': {
             const customers = await apiService.getCustomers();
             const customersInInterval = customers?.filter(c => {
               const customerDate = new Date(c.createdAt);
@@ -196,8 +199,9 @@ export async function getTrendAnalysis(metric, timeframe = '30d', intervals = 7)
             value = customersInInterval.length;
             label = intervalStart.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
             break;
+          }
             
-          case 'invoices':
+          case 'invoices': {
             const invoices = await apiService.getInvoices();
             const invoicesInInterval = invoices?.filter(inv => {
               const invoiceDate = new Date(inv.createdAt);
@@ -206,6 +210,7 @@ export async function getTrendAnalysis(metric, timeframe = '30d', intervals = 7)
             value = invoicesInInterval.length;
             label = intervalStart.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
             break;
+          }
             
           default:
             value = 0;

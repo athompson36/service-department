@@ -7,7 +7,12 @@ import { validatePart, validateId, sanitizeString } from "../utils/validation";
 import { extractMaterialListFromImages } from "../services/openaiService";
 import { extractTextFromImage } from "../services/ocrService";
 import { authenticateApiKey } from "../middleware/auth";
-import ExcelJS from "exceljs";
+let ExcelJS: any = null;
+try {
+  ExcelJS = require("exceljs");
+} catch (error) {
+  console.warn('[PartsRoute] exceljs not installed. Excel export features will be unavailable.');
+}
 import { analyzeCSVStructure, mapCSVRowToPart } from "../services/csvAnalysisService";
 import { analyzeAndNormalizePartsBatch } from "../services/partsDatabaseMaintenanceService";
 import { logger } from "../utils/logger";

@@ -78,10 +78,14 @@ esbuild.build({
   },
   define: {
     'process.env.NODE_ENV': isProduction ? '"production"' : '"development"',
+    'import.meta.env': '{}', // Define as empty object for Electron compatibility
   },
-  inject: [],
+  inject: [path.join(__dirname, 'process-shim.js')], // Inject process polyfill
   legalComments: 'none', // Remove comments in production
   drop: isProduction ? ['console'] : [], // Remove console in production
+  // Help ESBuild handle circular dependencies
+  keepNames: true, // Keep function names for better debugging
+  preserveSymlinks: false, // Resolve symlinks
 }).then(() => {
   collectCSS();
   console.log('✅ Renderer bundle built successfully');

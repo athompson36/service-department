@@ -16,20 +16,8 @@ app.commandLine.appendSwitch('max-memory', '1024');
 
 // Increase tile memory limit for rendering (2048MB = 2GB)
 // Tile memory is used by Chromium's compositor for rendering tiles
-// Note: Tile memory limits may be hardcoded in Chromium and not easily configurable
-// We'll try multiple approaches to increase the effective limit
-const tileMemoryMB = 2048; // Doubled to 2GB
-const tileMemoryBytes = tileMemoryMB * 1024 * 1024; // Convert to bytes
-
-// Try various flag formats - some Electron/Chromium versions use different names
-// Format 1: Direct bytes
-app.commandLine.appendSwitch('tile-memory-limit', tileMemoryBytes.toString());
-// Format 2: MB value
-app.commandLine.appendSwitch('max-tile-memory', tileMemoryMB.toString());
-// Format 3: Alternative flag name
-app.commandLine.appendSwitch('tile-memory-limit-mb', tileMemoryMB.toString());
-// Format 4: Using js-flags (might work for some settings)
-app.commandLine.appendSwitch('js-flags', `--max-old-space-size=1024 --tile-memory-limit=${tileMemoryBytes}`);
+// Note: Tile memory limits are hardcoded in Chromium and not configurable via flags in Electron 28+
+// We'll use other performance optimizations instead
 
 // Additional flags to help with tile rendering and reduce memory pressure
 app.commandLine.appendSwitch('max-tiles-for-interest-area', '2048'); // Increased
@@ -49,9 +37,7 @@ app.commandLine.appendSwitch('disable-background-timer-throttling');
 app.commandLine.appendSwitch('disable-backgrounding-occluded-windows');
 app.commandLine.appendSwitch('disable-renderer-backgrounding');
 
-// Set via environment variable as fallback (some Chromium builds read this)
-process.env.CHROMIUM_FLAGS = `--tile-memory-limit=${tileMemoryBytes} --max-tile-memory=${tileMemoryMB}`;
-process.env.CHROME_FLAGS = `--tile-memory-limit=${tileMemoryBytes}`;
+// Note: Tile memory limits are managed internally by Chromium and cannot be set via flags
 
 let mainWindow;
 
@@ -91,13 +77,15 @@ function createWindow() {
       preload: fs.existsSync(preloadPath) ? preloadPath : undefined,
       // Increase memory limits for better performance
       v8CacheOptions: 'code',
-      enableBlinkFeatures: 'CSSColorSchemeUARendering',
+      // Removed enableBlinkFeatures for security (CSSColorSchemeUARendering is now standard)
       // Additional memory settings for tile rendering
       backgroundThrottling: false,
       // Enable hardware acceleration
       hardwareAcceleration: true,
       // Disable throttling
       offscreen: false,
+      // Security: Add Content Security Policy
+      webSecurity: true,
     },
   });
   
@@ -119,6 +107,8 @@ function createWindow() {
   } else {
     log.info('Loading index.html', { path: indexPath });
     mainWindow.loadFile(indexPath);
+    // Open DevTools by default to help debug issues
+    mainWindow.webContents.openDevTools();
   }
 
   // Create application menu

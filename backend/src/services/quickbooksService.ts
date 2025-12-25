@@ -8,10 +8,16 @@
  * The new package '@apigrate/quickbooks' uses OAuth 2.0 and requires authentication flow changes.
  */
 
-import QuickBooks from 'node-quickbooks';
+let QuickBooks: any = null;
+try {
+  QuickBooks = require('node-quickbooks');
+} catch (error) {
+  console.warn('[QuickBooksService] node-quickbooks not installed. QuickBooks features will be unavailable.');
+}
+
 import prisma from '../lib/prisma';
 
-let qbClient: QuickBooks | null = null;
+let qbClient: any = null;
 
 /**
  * Initialize QuickBooks client

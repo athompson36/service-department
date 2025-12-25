@@ -3,6 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self' data:; connect-src 'self' http://192.168.4.100:4000 http://localhost:4000 https:;">
   <title>Service Department Admin</title>
   <style>
     * {
@@ -25,6 +26,18 @@
     }
   </style>
   <link rel="stylesheet" href="./app.bundle.css">
+  <script>
+    // Polyfill process for browser/Electron renderer context
+    if (typeof process === 'undefined') {
+      window.process = {
+        env: {
+          NODE_ENV: 'production',
+          VITE_SENTRY_DSN: undefined,
+          VITE_APP_VERSION: '1.0.0'
+        }
+      };
+    }
+  </script>
 </head>
 <body>
   <div id="root"></div>

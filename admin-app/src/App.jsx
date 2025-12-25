@@ -15,6 +15,11 @@ import { keyboardShortcutsService } from './services/keyboardShortcutsService';
 import { getSecureItem, setSecureItem, removeSecureItem } from './services/secureStorage';
 import { setUserContext, clearUserContext } from './services/errorTracking';
 import { initAccessibility } from './utils/accessibility';
+import configService from './services/configService';
+import apiService, { setConfigServiceModule } from './services/apiService';
+
+// Set configService reference in apiService to avoid circular dependency
+setConfigServiceModule(configService);
 import './App.css';
 import './theme/glassTheme.css';
 import './theme/lightTheme.css';
@@ -89,13 +94,22 @@ function App() {
       },
     });
     
-    // Check for stored API key (using secure storage)
+    // Initialize config service and load stored credentials
     const loadStoredKey = async () => {
       try {
+        // Initialize config service first
+        await configService.init();
+        
+        // Update API service with the configured base URL
+        await apiService.updateApiBaseUrl(configService.getApiBaseUrl());
+        
+        // Load stored API key
         const storedKey = await getSecureItem('admin_api_key');
         if (storedKey) {
           setApiKey(storedKey);
           setIsAuthenticated(true);
+          // Set API key in apiService
+          apiService.setApiKey(storedKey);
         }
       } catch (error) {
         // Fallback to localStorage if secure storage fails
@@ -103,6 +117,7 @@ function App() {
         if (fallbackKey) {
           setApiKey(fallbackKey);
           setIsAuthenticated(true);
+          apiService.setApiKey(fallbackKey);
         }
       } finally {
         setLoading(false);
@@ -112,13 +127,27 @@ function App() {
     loadStoredKey();
   }, []);
 
-  const handleLogin = async (key) => {
+  const handleLogin = async (key, apiBaseUrl) => {
     setApiKey(key);
     setIsAuthenticated(true);
-    // Store using secure storage
+    
+    // Store API key using secure storage
     await setSecureItem('admin_api_key', key);
     // Also store in localStorage as fallback
     localStorage.setItem('admin_api_key', key);
+    
+    // Store and set API base URL
+    if (apiBaseUrl) {
+      await configService.setApiBaseUrl(apiBaseUrl);
+      await apiService.updateApiBaseUrl(apiBaseUrl);
+    } else {
+      // Initialize config service if not already done
+      await configService.init();
+      await apiService.updateApiBaseUrl(configService.getApiBaseUrl());
+    }
+    
+    // Set API key in apiService
+    apiService.setApiKey(key);
     
     // Set user context for error tracking (using API key as identifier)
     setUserContext({

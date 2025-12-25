@@ -396,6 +396,7 @@ function QuotesPage({ apiKey }) {
           </tbody>
         </table>
       </div>
+      )}
 
       <Modal
         isOpen={showModal}

@@ -115,7 +115,7 @@ export class EncryptionService {
 
       return combined.toString('base64');
     } catch (error) {
-      log.error('Encryption failed', error);
+      log.error('Encryption failed', error instanceof Error ? error : new Error(String(error)));
       throw new Error('Failed to encrypt data');
     }
   }
@@ -160,7 +160,7 @@ export class EncryptionService {
 
       return decrypted;
     } catch (error) {
-      log.error('Decryption failed', error);
+      log.error('Decryption failed', error instanceof Error ? error : new Error(String(error)));
       throw new Error('Failed to decrypt data. Data may be corrupted or key may be incorrect.');
     }
   }

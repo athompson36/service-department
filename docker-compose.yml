@@ -32,7 +32,7 @@ services:
     env_file:
       - backend/.env
     environment:
-      DATABASE_URL: postgresql://service_department:${DB_PASSWORD:-changeme}@postgres:5432/service_department?schema=public
+      DATABASE_URL: postgresql://service_department:service_department_secure_password_2024@192.168.4.100:5432/service_department?schema=public
       NODE_ENV: development
       PORT: 4000
       # OpenAI API Keys for AI Agents are loaded from backend/.env via env_file

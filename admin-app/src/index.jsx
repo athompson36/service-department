@@ -14,12 +14,35 @@ const log = logger.withContext('Index');
 
 // Initialize error tracking (Sentry)
 // Get DSN from environment variable or config
-const sentryDsn = import.meta.env?.VITE_SENTRY_DSN || process.env.VITE_SENTRY_DSN || window.__SENTRY_DSN__;
+// Note: import.meta.env is not available in Electron IIFE bundles
+let sentryDsn;
+try {
+  // Try to access import.meta if available (ESM only)
+  if (typeof import.meta !== 'undefined' && import.meta.env) {
+    sentryDsn = import.meta.env.VITE_SENTRY_DSN;
+  }
+} catch (e) {
+  // import.meta not available in IIFE format, use fallbacks
+}
+sentryDsn = sentryDsn || process.env.VITE_SENTRY_DSN || window.__SENTRY_DSN__ || window.__ENV__?.VITE_SENTRY_DSN;
+
 if (sentryDsn) {
+  let env, release;
+  try {
+    if (typeof import.meta !== 'undefined' && import.meta.env) {
+      env = import.meta.env.MODE;
+      release = import.meta.env.VITE_APP_VERSION;
+    }
+  } catch (e) {
+    // import.meta not available
+  }
+  env = env || process.env.NODE_ENV || window.__ENV__?.MODE || 'development';
+  release = release || process.env.VITE_APP_VERSION || window.__ENV__?.VITE_APP_VERSION || '1.0.0';
+  
   initializeErrorTracking({
     dsn: sentryDsn,
-    environment: import.meta.env?.MODE || process.env.NODE_ENV || 'development',
-    release: import.meta.env?.VITE_APP_VERSION || process.env.VITE_APP_VERSION || '1.0.0',
+    environment: env,
+    release: release,
   });
 } else {
   log.warn('Sentry DSN not configured. Error tracking disabled.');

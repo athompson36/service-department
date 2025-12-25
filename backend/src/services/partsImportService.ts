@@ -5,8 +5,21 @@
 
 import prisma from '../lib/prisma';
 import { logger } from '../utils/logger';
-import { parse as csvParse } from 'csv-parse/sync';
-import ExcelJS from 'exceljs';
+
+let csvParse: any = null;
+let ExcelJS: any = null;
+
+try {
+  csvParse = require('csv-parse/sync').parse;
+} catch (error) {
+  console.warn('[PartsImportService] csv-parse not installed. CSV import features will be unavailable.');
+}
+
+try {
+  ExcelJS = require('exceljs');
+} catch (error) {
+  console.warn('[PartsImportService] exceljs not installed. Excel import features will be unavailable.');
+}
 
 const importLogger = logger.withContext('PartsImportService');
 

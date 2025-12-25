@@ -22,6 +22,7 @@ import { emailsRouter } from "./routes/emails";
 import { transcriptionRouter } from "./routes/transcription";
 import { apiKeysRouter } from "./routes/api-keys";
 import { usersRouter } from "./routes/users";
+import { authRouter } from "./routes/auth";
 import { employeesRouter } from "./routes/employees";
 import { aiAgentsRouter } from "./routes/ai-agents";
 import { masterAIRouter } from "./routes/master-ai";
@@ -86,13 +87,20 @@ import customerPortalRouter from "./routes/customer-portal";
 import webhooksRouter from "./routes/webhooks";
 import apiVersioningRouter from "./routes/api-versioning";
 import { apiVersioningMiddleware } from "./middleware/apiVersioning";
-import graphqlRouter from "./routes/graphql";
+// GraphQL router - optional, only load if express-graphql is available
+let graphqlRouter: any = null;
+try {
+  graphqlRouter = require("./routes/graphql").default;
+} catch (error) {
+  console.warn('[Index] GraphQL router not available. GraphQL features will be unavailable.');
+}
 import multiTenancyRouter from "./routes/multi-tenancy";
 import { initializeErrorTracking } from "./utils/errorTracking";
 import { initializeLogRotation } from "./utils/logRotation";
 import { initializeCache } from "./services/cacheService";
 import { performanceMiddleware } from "./utils/performanceMonitor";
 import { validateConfigOrExit, getConfigSummary } from "./utils/configValidator";
+import { startApiKeyRotationJob } from "./services/apiKeyRotationService";
 
 dotenv.config();
 
@@ -107,6 +115,8 @@ initializeErrorTracking();
 initializeLogRotation();
 // Initialize cache service (Redis or in-memory)
 initializeCache(process.env.REDIS_URL);
+// Start API key rotation background job
+startApiKeyRotationJob();
 
 const app = express();
 app.use(cors());
@@ -180,6 +190,8 @@ app.get("/api-docs.json", (_req: express.Request, res: express.Response) => {
 // API versioning - mount v1 routes
 const v1Router = express.Router();
 
+// Mount /auth route FIRST (public endpoints)
+v1Router.use("/auth", authRouter);
 // Mount /users route FIRST before optionalAuthenticateApiKey
 // This ensures /users/me is accessible without optional auth interfering
 v1Router.use("/users", usersRouter);
@@ -257,7 +269,9 @@ v1Router.use("/employee-portal", employeePortalRouter);
 v1Router.use("/customer-portal", customerPortalRouter);
 v1Router.use("/webhooks", webhooksRouter);
 v1Router.use("/versioning", apiVersioningRouter);
-v1Router.use("/graphql", graphqlRouter);
+if (graphqlRouter) {
+  v1Router.use("/graphql", graphqlRouter);
+}
 v1Router.use("/", multiTenancyRouter);
 v1Router.use("/payroll", payrollRouter);
 v1Router.use("/employee-bank-accounts", employeeBankAccountsRouter);
@@ -331,6 +345,7 @@ app.use("/api/quickbooks", quickbooksRouter);
 app.use("/api/emails", emailsRouter);
 app.use("/api/transcription", transcriptionRouter);
 app.use("/api/api-keys", apiKeysRouter);
+app.use("/api/auth", authRouter);
 app.use("/api/users", usersRouter);
 app.use("/api/password-reset", passwordResetRouter);
 app.use("/api/employees", employeesRouter);

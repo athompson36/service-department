@@ -55,12 +55,13 @@ class ErrorBoundary extends React.Component {
             <h1>Something went wrong</h1>
             <p>We're sorry, but something unexpected happened.</p>
             
-            {process.env.NODE_ENV === 'development' && this.state.error && (
-              <details className="error-details">
-                <summary>Error Details (Development Only)</summary>
+            {this.state.error && (
+              <details className="error-details" open>
+                <summary>Error Details</summary>
                 <pre className="error-stack">
                   {this.state.error.toString()}
                   {this.state.errorInfo?.componentStack}
+                  {this.state.error?.stack && `\n\nStack:\n${this.state.error.stack}`}
                 </pre>
               </details>
             )}

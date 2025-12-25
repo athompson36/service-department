@@ -1,98 +1,111 @@
 /**
  * E2E Test for Authentication System
- * Tests the complete authentication flow including /users/me endpoint
+ * Tests the complete authentication flow with username/password and JWT tokens
  */
 
 import axios from 'axios';
 import prisma from '../src/lib/prisma';
-import { generateApiKey, hashApiKey, verifyApiKey } from '../src/middleware/auth';
+import { hashApiKey } from '../src/middleware/auth';
+import bcrypt from 'bcrypt';
 
 const API_BASE_URL = process.env.API_BASE_URL || 'http://localhost:4000';
 const API_V1_URL = `${API_BASE_URL}/api/v1`;
+const TEST_EMAIL = 'test-auth@servicedepartment.com';
+const TEST_PASSWORD = 'TestPassword123!';
 
 async function testAuthentication() {
   console.log('\n🔍 E2E Authentication Test\n');
   console.log('='.repeat(60));
 
   try {
-    // Step 1: Get or create a test user
+    // Step 1: Get or create a test user with password
     console.log('\n📝 Step 1: Setting up test user...');
     let user = await prisma.user.findFirst({
-      where: { email: 'test-auth@servicedepartment.com' },
+      where: { email: TEST_EMAIL },
       include: { apiKey: true },
     });
 
-    let apiKey: string;
-    if (user && user.apiKey) {
-      // Use existing API key (we'll need to verify it works)
-      console.log('   ✅ Found existing test user');
-      // We can't retrieve the plain key, so we'll create a new one
-      const newKey = await generateApiKey();
-      const hashedKey = await hashApiKey(newKey);
+    if (!user) {
+      // Create new user with password
+      const passwordHash = await bcrypt.hash(TEST_PASSWORD, 12);
       
-      // Create new API key for the user
-      const keyRecord = await prisma.apiKey.create({
-        data: {
-          key: hashedKey,
-          name: 'E2E Test Key',
-          userId: user.id,
-          rateLimit: 1000,
-          isActive: true,
-        },
-      });
-      
-      apiKey = newKey;
-      console.log(`   ✅ Created new API key for user`);
-    } else {
-      // Create new user and API key
-      const newKey = await generateApiKey();
-      const hashedKey = await hashApiKey(newKey);
-      
-      const keyRecord = await prisma.apiKey.create({
-        data: {
-          key: hashedKey,
-          name: 'E2E Test Key',
-          rateLimit: 1000,
-          isActive: true,
-        },
-      });
-
       user = await prisma.user.create({
         data: {
-          email: 'test-auth@servicedepartment.com',
+          email: TEST_EMAIL,
           name: 'E2E Test User',
           role: 'staff',
-          apiKeyId: keyRecord.id,
+          passwordHash: passwordHash,
           isActive: true,
         },
         include: { apiKey: true },
       });
-
-      apiKey = newKey;
-      console.log(`   ✅ Created new test user and API key`);
+      console.log(`   ✅ Created new test user`);
+    } else {
+      // Update existing user to ensure password is set
+      if (!user.passwordHash) {
+        const passwordHash = await bcrypt.hash(TEST_PASSWORD, 12);
+        user = await prisma.user.update({
+          where: { id: user.id },
+          data: { passwordHash },
+          include: { apiKey: true },
+        });
+        console.log(`   ✅ Updated existing user with password`);
+      } else {
+        console.log(`   ✅ Found existing test user`);
+      }
     }
 
     console.log(`   📋 User ID: ${user.id}`);
     console.log(`   📋 User Email: ${user.email}`);
     console.log(`   📋 User Role: ${user.role}`);
     console.log(`   📋 User Active: ${user.isActive}`);
-    console.log(`   🔑 API Key: ${apiKey.substring(0, 20)}...`);
 
-    // Step 2: Test API key verification
-    console.log('\n🔐 Step 2: Testing API key verification...');
-    const storedHash = user.apiKey!.key;
-    const isValid = await verifyApiKey(apiKey, storedHash);
-    console.log(`   ${isValid ? '✅' : '❌'} API key verification: ${isValid ? 'PASSED' : 'FAILED'}`);
+    // Step 2: Test login endpoint
+    console.log('\n🔐 Step 2: Testing login endpoint...`);
 
-    if (!isValid) {
-      throw new Error('API key verification failed');
+    // Test login with valid credentials
+    console.log('   Testing login with valid credentials...');
+    let jwtToken: string;
+    try {
+      const loginResponse = await axios.post(`${API_V1_URL}/auth/login`, {
+        email: TEST_EMAIL,
+        password: TEST_PASSWORD,
+      });
+      
+      if (loginResponse.status === 200 && loginResponse.data.data?.token) {
+        jwtToken = loginResponse.data.data.token;
+        console.log('   ✅ Login successful!');
+        console.log(`   📋 JWT Token: ${jwtToken.substring(0, 20)}...`);
+        console.log(`   📋 User: ${loginResponse.data.data.name} (${loginResponse.data.data.email})`);
+      } else {
+        throw new Error('Login response missing token');
+      }
+    } catch (error: any) {
+      console.log(`   ❌ Login failed:`, error.response?.data || error.message);
+      throw error;
     }
 
-    // Step 3: Test /users/me endpoint
-    console.log('\n🌐 Step 3: Testing /users/me endpoint...');
+    // Test login with invalid credentials
+    console.log('   Testing login with invalid credentials...');
+    try {
+      await axios.post(`${API_V1_URL}/auth/login`, {
+        email: TEST_EMAIL,
+        password: 'wrong-password',
+      });
+      console.log('   ❌ Should have failed but succeeded');
+    } catch (error: any) {
+      if (error.response?.status === 400 || error.response?.status === 401) {
+        console.log('   ✅ Correctly rejected invalid credentials');
+      } else {
+        console.log(`   ⚠️  Unexpected status: ${error.response?.status}`);
+      }
+    }
+
+    // Step 3: Test /users/me endpoint with JWT token
+    console.log('\n🌐 Step 3: Testing /users/me endpoint with JWT token...');
     
-    // Test without API key
-    console.log('   Testing without API key...');
+    // Test without token
+    console.log('   Testing without token...');
     try {
       const response = await axios.get(`${API_V1_URL}/users/me`);
       console.log('   ❌ Should have failed but got:', response.status);
@@ -104,11 +117,11 @@ async function testAuthentication() {
       }
     }
 
-    // Test with invalid API key
-    console.log('   Testing with invalid API key...');
+    // Test with invalid token
+    console.log('   Testing with invalid token...');
     try {
       const response = await axios.get(`${API_V1_URL}/users/me`, {
-        headers: { Authorization: 'Bearer invalid_key_12345' },
+        headers: { Authorization: 'Bearer invalid_token_12345' },
       });
       console.log('   ❌ Should have failed but got:', response.status);
     } catch (error: any) {
@@ -121,11 +134,11 @@ async function testAuthentication() {
       }
     }
 
-    // Test with valid API key
-    console.log('   Testing with valid API key...');
+    // Test with valid JWT token
+    console.log('   Testing with valid JWT token...');
     try {
       const response = await axios.get(`${API_V1_URL}/users/me`, {
-        headers: { Authorization: `Bearer ${apiKey}` },
+        headers: { Authorization: `Bearer ${jwtToken}` },
       });
       
       if (response.status === 200) {
@@ -154,7 +167,7 @@ async function testAuthentication() {
           console.log('      - Middleware not calling next()');
         } else if (error.response.status === 401) {
           console.log('\n   🔍 DIAGNOSIS: 401 error suggests:');
-          console.log('      - API key not matching');
+          console.log('      - JWT token invalid or expired');
           console.log('      - User not found or inactive');
         }
       } else {
@@ -167,12 +180,11 @@ async function testAuthentication() {
     console.log('   Testing if route exists by checking response headers...');
     try {
       const response = await axios.get(`${API_V1_URL}/users/me`, {
-        headers: { Authorization: `Bearer ${apiKey}` },
+        headers: { Authorization: `Bearer ${jwtToken}` },
         validateStatus: () => true, // Don't throw on any status
       });
       
       console.log(`   📋 Status Code: ${response.status}`);
-      console.log(`   📋 Headers:`, JSON.stringify(response.headers, null, 2));
       
       if (response.status === 404) {
         console.log('   ❌ Route returns 404 - route is NOT registered');
@@ -183,24 +195,6 @@ async function testAuthentication() {
       }
     } catch (error: any) {
       console.log(`   ❌ Error checking route:`, error.message);
-    }
-
-    // Step 5: Test with x-api-key header
-    console.log('\n🔍 Step 5: Testing with x-api-key header...');
-    try {
-      const response = await axios.get(`${API_V1_URL}/users/me`, {
-        headers: { 'x-api-key': apiKey },
-        validateStatus: () => true,
-      });
-      
-      console.log(`   📋 Status Code: ${response.status}`);
-      if (response.status === 200) {
-        console.log('   ✅ Success with x-api-key header!');
-      } else {
-        console.log(`   ⚠️  Status: ${response.status}`);
-      }
-    } catch (error: any) {
-      console.log(`   ❌ Error:`, error.message);
     }
 
     console.log('\n' + '='.repeat(60));

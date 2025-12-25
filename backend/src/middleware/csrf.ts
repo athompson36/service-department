@@ -84,6 +84,17 @@ export function csrfProtection(
     return next();
   }
 
+  // Skip CSRF for JWT authenticated requests (stateless)
+  const authHeader = req.headers.authorization;
+  if (authHeader && authHeader.startsWith('Bearer ')) {
+    return next();
+  }
+
+  // Skip CSRF for public auth endpoints (login, register) - they create new sessions
+  if (req.path.startsWith('/api/v1/auth/') || req.path.startsWith('/api/auth/')) {
+    return next();
+  }
+
   // Get token from header or body
   const token = req.headers['x-csrf-token'] as string || req.body?._csrf;
 

@@ -763,5 +763,48 @@ databaseUtilitiesRouter.post('/restore-full', async (req: AuthenticatedRequest, 
       },
     });
   }
-});
+}));
+
+/**
+ * POST /api/database-utilities/sync-schema
+ * Sync the database schema with Prisma schema (admin only)
+ * WARNING: This will modify the database structure
+ */
+databaseUtilitiesRouter.post('/sync-schema', asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
+  routeLogger.warn('Database schema sync requested', { userId: req.user?.id });
+  
+  try {
+    const backendPath = path.join(process.cwd(), '..');
+    
+    // Generate Prisma Client first
+    routeLogger.info('Generating Prisma Client...');
+    await execAsync('npx prisma generate', { 
+      cwd: backendPath,
+      maxBuffer: 10 * 1024 * 1024, // 10MB buffer
+    });
+    
+    // Push schema to database
+    routeLogger.info('Pushing schema to database...');
+    const { stdout, stderr } = await execAsync('npx prisma db push --accept-data-loss', { 
+      cwd: backendPath,
+      maxBuffer: 10 * 1024 * 1024, // 10MB buffer
+    });
+    
+    routeLogger.info('Database schema synced successfully');
+    res.json({
+      success: true,
+      message: 'Database schema synced successfully',
+      output: stdout,
+      warnings: stderr,
+    });
+  } catch (error: unknown) {
+    const errorMessage = error instanceof Error ? error.message : String(error);
+    routeLogger.error('Failed to sync database schema', { error: errorMessage });
+    res.status(500).json({
+      success: false,
+      error: 'Failed to sync database schema',
+      message: errorMessage,
+    });
+  }
+}));
 

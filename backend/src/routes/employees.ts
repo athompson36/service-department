@@ -47,31 +47,75 @@ employeesRouter.get('/', asyncHandler(async (req: AuthenticatedRequest, res: Res
     ];
   }
 
-  const employees = await prisma.user.findMany({
-    where,
-    include: {
-      apiKey: {
+  // Try to fetch with includes, but fall back to basic query if it fails
+  let employees;
+  try {
+    employees = await prisma.user.findMany({
+      where,
+      include: {
+        apiKey: {
+          select: {
+            id: true,
+            name: true,
+            lastUsedAt: true,
+            isActive: true,
+          },
+        },
+        licenses: {
+          where: { isActive: true },
+        },
+        _count: {
+          select: {
+            timeCards: true,
+            jobAssignments: true,
+          },
+        },
+      },
+      orderBy: {
+        name: 'asc',
+      },
+    });
+  } catch (error: unknown) {
+    // If the query fails (e.g., missing columns or relations), try a simpler query
+    const errorMessage = error instanceof Error ? error.message : String(error);
+    const errorCode = (error as any)?.code;
+    routeLogger.warn('Failed to fetch employees with includes, trying basic query', { 
+      error: errorMessage,
+      code: errorCode 
+    });
+    
+    try {
+      employees = await prisma.user.findMany({
+        where,
         select: {
           id: true,
+          email: true,
           name: true,
-          lastUsedAt: true,
+          phone: true,
+          role: true,
+          employeeId: true,
           isActive: true,
+          hireDate: true,
+          hourlyRate: true,
+          salary: true,
+          payType: true,
+          createdAt: true,
+          updatedAt: true,
         },
-      },
-      licenses: {
-        where: { isActive: true },
-      },
-      _count: {
-        select: {
-          timeCards: true,
-          jobAssignments: true,
+        orderBy: {
+          name: 'asc',
         },
-      },
-    },
-    orderBy: {
-      name: 'asc',
-    },
-  });
+      });
+    } catch (fallbackError: unknown) {
+      // If even the basic query fails, log the error and throw
+      const fallbackMessage = fallbackError instanceof Error ? fallbackError.message : String(fallbackError);
+      routeLogger.error('Both employee queries failed', { 
+        originalError: errorMessage,
+        fallbackError: fallbackMessage 
+      });
+      throw fallbackError;
+    }
+  }
 
   routeLogger.info(`Fetched ${employees.length} employees`);
   res.json({ data: employees });

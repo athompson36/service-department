@@ -427,7 +427,7 @@ function JobsPage({ apiKey }) {
                           <option value="">Status...</option>
                           {job.validNextStatuses.map(status => (
                             <option key={status} value={status}>{status}</option>
-                        ))}
+                          ))}
                       </select>
                     )}
                     <button onClick={() => handleDelete(job)} className="icon-button" title="Delete">
@@ -440,6 +440,7 @@ function JobsPage({ apiKey }) {
           </tbody>
         </table>
       </div>
+      )}
 
       <Modal
         isOpen={showModal}

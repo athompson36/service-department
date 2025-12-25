@@ -3,7 +3,26 @@
  * Provides polling and WebSocket/SSE support for real-time data updates
  */
 
-import { EventEmitter } from 'events';
+// EventEmitter polyfill for browser environment
+class EventEmitter {
+  constructor() {
+    this.listeners = {};
+  }
+  on(event, listener) {
+    if (!this.listeners[event]) this.listeners[event] = [];
+    this.listeners[event].push(listener);
+  }
+  emit(event, ...args) {
+    if (this.listeners[event]) {
+      this.listeners[event].forEach(listener => listener(...args));
+    }
+  }
+  off(event, listener) {
+    if (this.listeners[event]) {
+      this.listeners[event] = this.listeners[event].filter(l => l !== listener);
+    }
+  }
+}
 import apiService from './apiService';
 import logger from './logger';
 

@@ -1,16 +1,23 @@
 /**
  * E2E Test: Authentication Workflow
- * Tests login, logout, and session persistence
+ * Tests login, logout, and session persistence with username/password
  */
 
 const { test, expect } = require('@playwright/test');
 
+// Test credentials from environment or defaults
+const TEST_EMAIL = process.env.TEST_EMAIL || 'test@servicedepartment.com';
+const TEST_PASSWORD = process.env.TEST_PASSWORD || 'TestPassword123!';
+
 test.describe('Authentication Workflow', () => {
-  test('should login with API key', async ({ page }) => {
+  test('should login with email and password', async ({ page }) => {
     await page.goto('/');
 
-    // Enter API key
-    await page.fill('[data-testid="api-key-input"]', process.env.TEST_API_KEY || 'test-api-key');
+    // Enter email
+    await page.fill('[data-testid="email-input"]', TEST_EMAIL);
+
+    // Enter password
+    await page.fill('[data-testid="password-input"]', TEST_PASSWORD);
 
     // Click login button
     await page.click('[data-testid="login-button"]');
@@ -20,24 +27,26 @@ test.describe('Authentication Workflow', () => {
     await expect(page.locator('[data-testid="dashboard"]')).toBeVisible();
   });
 
-  test('should show error for invalid API key', async ({ page }) => {
+  test('should show error for invalid credentials', async ({ page }) => {
     await page.goto('/');
 
-    // Enter invalid API key
-    await page.fill('[data-testid="api-key-input"]', 'invalid-key');
+    // Enter invalid credentials
+    await page.fill('[data-testid="email-input"]', 'invalid@example.com');
+    await page.fill('[data-testid="password-input"]', 'wrong-password');
 
     // Click login button
     await page.click('[data-testid="login-button"]');
 
     // Verify error message
     await expect(page.locator('[data-testid="error-message"]')).toBeVisible();
-    await expect(page.locator('text=Invalid API key')).toBeVisible();
+    await expect(page.locator('text=/Invalid.*credentials/i')).toBeVisible();
   });
 
   test('should logout', async ({ page }) => {
     // Login first
     await page.goto('/');
-    await page.fill('[data-testid="api-key-input"]', process.env.TEST_API_KEY || 'test-api-key');
+    await page.fill('[data-testid="email-input"]', TEST_EMAIL);
+    await page.fill('[data-testid="password-input"]', TEST_PASSWORD);
     await page.click('[data-testid="login-button"]');
     await page.waitForURL('**/dashboard');
 
@@ -46,13 +55,14 @@ test.describe('Authentication Workflow', () => {
 
     // Verify navigation to login
     await page.waitForURL('/');
-    await expect(page.locator('[data-testid="api-key-input"]')).toBeVisible();
+    await expect(page.locator('[data-testid="email-input"]')).toBeVisible();
   });
 
   test('should persist session on page reload', async ({ page, context }) => {
     // Login first
     await page.goto('/');
-    await page.fill('[data-testid="api-key-input"]', process.env.TEST_API_KEY || 'test-api-key');
+    await page.fill('[data-testid="email-input"]', TEST_EMAIL);
+    await page.fill('[data-testid="password-input"]', TEST_PASSWORD);
     await page.click('[data-testid="login-button"]');
     await page.waitForURL('**/dashboard');
 

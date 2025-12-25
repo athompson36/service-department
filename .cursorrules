@@ -1,0 +1,46 @@
+# Cursor Rules for Service Department Project
+
+## Backend Deployment Protocol
+
+**CRITICAL**: Whenever backend code or database schema changes are made:
+
+1. **ALWAYS** update the remote server at `andrew@192.168.4.100`
+2. **ALWAYS** verify containers are running and healthy
+3. **ALWAYS** check logs for errors after deployment
+
+### Required Steps After Backend Changes:
+
+1. SSH into server: `ssh andrew@192.168.4.100`
+2. Navigate to backend: `cd /path/to/service-department/backend`
+3. Pull latest code (if using git): `git pull`
+4. Install dependencies (if changed): `npm install`
+5. Run database migrations (if schema changed): `npm run db:migrate:deploy`
+6. Rebuild container: `docker-compose build backend`
+7. Restart service: `docker-compose up -d backend`
+8. Wait 5-10 seconds for startup
+9. Verify health: `docker ps | grep backend && curl http://localhost:4000/health`
+10. Check logs: `docker-compose logs --tail=50 backend`
+
+### Reference Documentation:
+- Full procedures: `context-docs/BACKEND_SERVER_MANAGEMENT.md`
+- Server context: `cursor/server-context.md`
+
+### Quick Health Check:
+```bash
+ssh andrew@192.168.4.100 "docker ps && curl -s http://localhost:4000/health"
+```
+
+### Auto-Deploy Tool:
+```bash
+# Deploy once
+./scripts/auto-deploy-backend.sh --once
+
+# Watch for changes and auto-deploy
+./scripts/auto-deploy-backend.sh --watch
+
+# Setup git hooks for automatic deployment
+./scripts/setup-auto-deploy.sh
+```
+
+**After making backend changes, use the auto-deploy tool or manually follow the deployment steps above.**
+

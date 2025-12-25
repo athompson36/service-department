@@ -1,6 +1,6 @@
 /**
  * E2E Test for Authentication API
- * Tests the /users/me endpoint directly via HTTP
+ * Tests the authentication endpoints and /users/me endpoint with JWT tokens
  */
 
 import axios from 'axios';
@@ -8,8 +8,9 @@ import axios from 'axios';
 const API_BASE_URL = process.env.API_BASE_URL || 'http://192.168.4.100:4000';
 const API_V1_URL = `${API_BASE_URL}/api/v1`;
 
-// Use the actual API key from the database
-const TEST_API_KEY = '19efe84895c5e79f9d052d29923843f248ac6ead852279eb4a3169ba74c49956';
+// Test credentials
+const TEST_EMAIL = process.env.TEST_EMAIL || 'test@servicedepartment.com';
+const TEST_PASSWORD = process.env.TEST_PASSWORD || 'TestPassword123!';
 
 async function testAuthenticationAPI() {
   console.log('\n🔍 E2E Authentication API Test\n');
@@ -141,8 +142,8 @@ async function testAuthenticationAPI() {
     }
   }
 
-  // Test 6: Compare with working endpoint
-  console.log('\n📋 Test 6: Compare with working endpoint (/jobs)');
+  // Test 7: Compare with working endpoint
+  console.log('\n📋 Test 7: Compare with working endpoint (/jobs)');
   try {
     const response = await axios.get(`${API_V1_URL}/jobs`, {
       validateStatus: () => true,
@@ -158,8 +159,8 @@ async function testAuthenticationAPI() {
     console.log(`   ❌ Error:`, error.message);
   }
 
-  // Test 7: Check route registration by testing different paths
-  console.log('\n📋 Test 7: Testing route path variations');
+  // Test 8: Check route registration by testing different paths
+  console.log('\n📋 Test 8: Testing route path variations');
   const paths = [
     '/users/me',
     '/api/v1/users/me',
@@ -169,10 +170,11 @@ async function testAuthenticationAPI() {
   for (const path of paths) {
     try {
       const url = path.startsWith('http') ? path : `${API_BASE_URL}${path}`;
-      const response = await axios.get(url, {
-        headers: { Authorization: `Bearer ${TEST_API_KEY}` },
-        validateStatus: () => true,
-      });
+      const headers: any = { validateStatus: () => true };
+      if (jwtToken) {
+        headers.headers = { Authorization: `Bearer ${jwtToken}` };
+      }
+      const response = await axios.get(url, headers);
       console.log(`   ${path}: Status ${response.status}`);
     } catch (error: any) {
       if (error.response) {

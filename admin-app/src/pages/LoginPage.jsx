@@ -28,7 +28,7 @@ function LoginPage({ onLogin }) {
       if (response.ok) {
         const data = await response.json();
         if (data.data?.role === 'admin') {
-          onLogin(apiKey);
+          onLogin(apiKey, apiBaseUrl);
         } else {
           setError('Admin access required');
         }

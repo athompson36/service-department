@@ -8,6 +8,7 @@ import { Request, Response, NextFunction } from 'express';
 import prisma from '../lib/prisma';
 import crypto from 'crypto';
 import bcrypt from 'bcrypt';
+import jwt from 'jsonwebtoken';
 
 export interface AuthenticatedRequest extends Request {
   apiKey?: {
@@ -150,25 +151,86 @@ function clearFailedAttempts(ip: string): void {
 }
 
 /**
- * Extract API key from request
+ * Extract JWT token from request
  */
-function extractApiKey(req: Request): string | null {
-  // Priority 1: Authorization header (Bearer token)
+function extractJWTToken(req: Request): string | null {
   const authHeader = req.headers.authorization;
   if (authHeader) {
     const parts = authHeader.trim().split(/\s+/);
-    if (parts.length === 2 && (parts[0].toLowerCase() === 'bearer' || parts[0].toLowerCase() === 'apikey')) {
-      return parts[1];
+    if (parts.length === 2 && parts[0].toLowerCase() === 'bearer') {
+      const token = parts[1];
+      // If it doesn't look like an API key, treat as JWT
+      if (!token.startsWith(API_KEY_PREFIX)) {
+        return token;
+      }
     }
   }
+  return null;
+}
 
-  // Priority 2: x-api-key header
+/**
+ * Verify JWT token and get user info
+ */
+async function verifyJWTToken(token: string): Promise<{ userId: string; email: string; role: string; apiKeyId: string } | null> {
+  try {
+    const JWT_SECRET = process.env.JWT_SECRET || 'change-me-in-production';
+    const decoded = jwt.verify(token, JWT_SECRET) as any;
+    
+    // Verify user still exists and is active
+    const user = await prisma.user.findUnique({
+      where: { id: decoded.userId },
+      include: {
+        apiKey: {
+          select: {
+            id: true,
+            isActive: true,
+          },
+        },
+      },
+    });
+
+    if (!user || !user.isActive || !user.apiKey || !user.apiKey.isActive) {
+      return null;
+    }
+
+    return {
+      userId: user.id,
+      email: user.email,
+      role: user.role,
+      apiKeyId: user.apiKey.id,
+    };
+  } catch (error) {
+    return null;
+  }
+}
+
+/**
+ * Extract API key from request
+ */
+function extractApiKey(req: Request): string | null {
+  // Priority 1: x-api-key header (explicit API key)
   const apiKeyHeader = req.headers['x-api-key'];
   if (apiKeyHeader && typeof apiKeyHeader === 'string') {
     return apiKeyHeader.trim();
   }
 
-  // Query parameter removed for security (not recommended)
+  // Priority 2: Authorization header (Bearer token - could be JWT or API key)
+  const authHeader = req.headers.authorization;
+  if (authHeader) {
+    const parts = authHeader.trim().split(/\s+/);
+    if (parts.length === 2 && parts[0].toLowerCase() === 'apikey') {
+      return parts[1];
+    }
+    // If Bearer token, check if it's an API key format or JWT
+    if (parts.length === 2 && parts[0].toLowerCase() === 'bearer') {
+      const token = parts[1];
+      // Check if it looks like an API key (starts with tsd_)
+      if (token.startsWith(API_KEY_PREFIX)) {
+        return token;
+      }
+      // Otherwise, it's a JWT token - handled separately
+    }
+  }
 
   return null;
 }
@@ -209,6 +271,77 @@ export async function authenticateApiKey(
       return;
     }
 
+    // Try JWT token authentication first
+    const jwtToken = extractJWTToken(req);
+    if (jwtToken) {
+      const jwtUser = await verifyJWTToken(jwtToken);
+      if (jwtUser) {
+        // JWT authentication successful
+        clearFailedAttempts(clientIp);
+        
+        // Get full user info
+        const user = await prisma.user.findUnique({
+          where: { id: jwtUser.userId },
+          select: {
+            id: true,
+            email: true,
+            name: true,
+            role: true,
+            isActive: true,
+            apiKeyId: true,
+          },
+        });
+
+        if (user && user.isActive) {
+          req.user = {
+            id: user.id,
+            email: user.email,
+            name: user.name,
+            role: user.role as 'admin' | 'staff',
+          };
+
+          // Get API key info
+          if (user.apiKeyId) {
+            const apiKeyRecord = await prisma.apiKey.findUnique({
+              where: { id: user.apiKeyId },
+              select: {
+                id: true,
+                name: true,
+                userId: true,
+                permissions: true,
+                rateLimit: true,
+              },
+            });
+
+            if (apiKeyRecord) {
+              req.apiKey = {
+                id: apiKeyRecord.id,
+                name: apiKeyRecord.name,
+                userId: apiKeyRecord.userId || user.id,
+                permissions: apiKeyRecord.permissions as any,
+                rateLimit: apiKeyRecord.rateLimit,
+              };
+
+              // Update last used timestamp (non-blocking)
+              prisma.apiKey.update({
+                where: { id: apiKeyRecord.id },
+                data: { lastUsedAt: new Date() },
+              }).catch(() => {});
+            }
+          }
+
+          if (process.env.NODE_ENV === 'development') {
+            const duration = Date.now() - startTime;
+            console.log(`[AUTH] JWT Success: ${(req as Request).method} ${(req as Request).path} (${duration}ms)`);
+          }
+
+          next();
+          return;
+        }
+      }
+      // If JWT verification failed, fall through to API key authentication
+    }
+
     // Extract API key
     const apiKey = extractApiKey(req);
 
@@ -217,7 +350,7 @@ export async function authenticateApiKey(
       res.status(401).json({
         error: {
           code: 'UNAUTHORIZED',
-          message: 'API key is required. Provide it in Authorization header (Bearer <key>) or x-api-key header.',
+          message: 'Authentication required. Provide JWT token (Bearer <token>) or API key (x-api-key header).',
         },
       });
       return;

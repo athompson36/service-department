@@ -58,21 +58,43 @@ let quoteId: string | undefined = undefined;
 let invoiceId: string | undefined = undefined;
 let payrollRunId: string | undefined = undefined;
 let bankAccountId: string | undefined = undefined;
-let apiKey: string | undefined = TEST_API_KEY || undefined;
+let jwtToken: string | undefined = undefined;
+
+// Test credentials
+const TEST_EMAIL = process.env.TEST_EMAIL || 'test@servicedepartment.com';
+const TEST_PASSWORD = process.env.TEST_PASSWORD || 'TestPassword123!';
+
+// Helper function to login and get JWT token
+async function loginAndGetToken(): Promise<string | undefined> {
+  try {
+    const response = await axios.post(`${API_URL}/api/v1/auth/login`, {
+      email: TEST_EMAIL,
+      password: TEST_PASSWORD,
+    });
+    
+    if (response.data?.data?.token) {
+      return response.data.data.token;
+    }
+  } catch (error: any) {
+    console.log(`⚠️  Login failed: ${error.response?.data?.error?.message || error.message}`);
+    console.log('   Some tests may fail without authentication');
+  }
+  return undefined;
+}
 
 // Helper function to create axios instance with auth headers
-function createAxiosInstance() {
+function createAxiosInstance(token?: string) {
   const instance = axios.create({
     baseURL: API_URL,
-    headers: apiKey ? {
-      'Authorization': `Bearer ${apiKey}`,
-      'x-api-key': apiKey,
+    headers: token ? {
+      'Authorization': `Bearer ${token}`,
     } : {},
   });
   return instance;
 }
 
-const api = createAxiosInstance();
+// Initialize API instance (will be updated after login)
+let api = createAxiosInstance();
 
 // Helper function to try both /api/ and /api/v1/ paths
 async function tryApiPath(method: 'get' | 'post' | 'put' | 'delete', path: string, data?: any, useV1First = false) {
@@ -135,7 +157,7 @@ async function runE2ETests() {
   console.log('\n🧪 End-to-End System Test\n');
   console.log('='.repeat(60));
   console.log(`API URL: ${API_URL}`);
-  console.log(`API Key: ${apiKey ? '***' + apiKey.slice(-4) : 'Not provided (some tests may fail)'}\n`);
+  console.log(`JWT Token: ${jwtToken ? '***' + jwtToken.slice(-4) : 'Not available (some tests may fail)'}\n`);
 
   // ============================================
   // Phase 1: Health Check & API Status
@@ -164,13 +186,14 @@ async function runE2ETests() {
   });
 
   // ============================================
-  // Phase 2: Authentication & API Keys
+  // Phase 2: Authentication & JWT Tokens
   // ============================================
-  await test('Create API key (skipped - requires auth)', async () => {
-    // Note: This requires an existing API key to create a new one
-    // For e2e, we'll skip this test since we don't have an API key yet
-    console.log('   ⚠️  Skipping API key creation (requires existing API key for auth)');
-    // This test is expected to be skipped in a fresh environment
+  await test('Authentication with username/password', async () => {
+    if (!jwtToken) {
+      throw new Error('JWT token not available - login failed');
+    }
+    // Token is already obtained during initialization
+    console.log('   ✅ JWT token obtained from login');
   });
 
   // ============================================
@@ -591,9 +614,8 @@ async function runE2ETests() {
   if (payrollRunId) {
     console.log(`  Note: Payroll run ${payrollRunId} may require manual cleanup`);
   }
-  if (apiKey) {
-    console.log(`  DELETE ${API_URL}/api/api-keys/<key-id>`);
-  }
+  // Note: JWT tokens are stateless and don't require cleanup
+  // They expire automatically based on JWT_EXPIRES_IN setting
 
   process.exit(failed > 0 ? 1 : 0);
 }

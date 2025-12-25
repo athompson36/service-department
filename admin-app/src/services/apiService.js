@@ -17,33 +17,72 @@
  */
 
 import axios from 'axios';
-import configService from './configService';
 import logger from './logger';
 
 const log = logger.withContext('APIService');
 
-// Initialize API base URL from config service
-let API_BASE_URL = configService.getDefaultApiBaseUrl();
+// Default API base URL
+const DEFAULT_API_BASE_URL = 'http://192.168.4.100:4000/api/v1';
 
-// Initialize config service and set up API client
-configService.init().then(() => {
-  API_BASE_URL = configService.getApiBaseUrl();
-  apiClient.defaults.baseURL = API_BASE_URL;
-  log.debug('API client initialized with base URL:', API_BASE_URL);
-});
+let API_BASE_URL = DEFAULT_API_BASE_URL;
+let isInitialized = false;
+let initPromise = null;
+let configServiceModule = null; // Will be set by App.jsx after modules load
 
 // Create axios instance with interceptors for retry logic
+// Initialize with default URL, will be updated during initialization
 const apiClient = axios.create({
-  baseURL: API_BASE_URL,
+  baseURL: DEFAULT_API_BASE_URL,
   timeout: 30000, // Increased timeout for retries
   headers: {
     'Content-Type': 'application/json',
   },
 });
 
-// Request interceptor for retry logic
+// Set configService module reference (called from App.jsx after modules are loaded)
+function setConfigServiceModule(configService) {
+  configServiceModule = configService;
+}
+
+// Initialize config service and set up API client
+const initializeApiService = async () => {
+  if (isInitialized) return;
+  if (initPromise) return initPromise;
+  
+  initPromise = (async () => {
+    try {
+      // Try to use configService if available (set by App.jsx)
+      if (configServiceModule) {
+        await configServiceModule.init();
+        API_BASE_URL = configServiceModule.getApiBaseUrl();
+        apiClient.defaults.baseURL = API_BASE_URL;
+        isInitialized = true;
+        log.debug('API client initialized with base URL:', API_BASE_URL);
+      } else {
+        // Use default if configService not available yet
+        API_BASE_URL = DEFAULT_API_BASE_URL;
+        apiClient.defaults.baseURL = API_BASE_URL;
+        isInitialized = true;
+        log.debug('API client initialized with default URL:', API_BASE_URL);
+      }
+    } catch (error) {
+      log.error('Error initializing API service', error);
+      // Use default URL on error
+      API_BASE_URL = DEFAULT_API_BASE_URL;
+      apiClient.defaults.baseURL = API_BASE_URL;
+      isInitialized = true;
+    }
+  })();
+  
+  return initPromise;
+};
+
+// Request interceptor for retry logic and initialization check
 apiClient.interceptors.request.use(
-  (config) => {
+  async (config) => {
+    // Ensure service is initialized before making requests
+    await initializeApiService();
+    
     // Add retry count if not present
     if (!config.retryCount) {
       config.retryCount = 0;
@@ -88,12 +127,17 @@ apiClient.interceptors.response.use(
 // Store API key
 let apiKey = null;
 
-export const apiService = {
+// Create apiService object using a function to avoid initialization order issues
+function createApiService() {
+  return {
   /**
    * Set the API key for authentication
    * @param {string} key - The API key to use for authentication
    */
   setApiKey(key) {
+    // Ensure service is initialized (fire and forget)
+    initializeApiService().catch(err => log.error('Error initializing API service', err));
+    
     apiKey = key;
     if (apiKey) {
       apiClient.defaults.headers.common['Authorization'] = `Bearer ${apiKey}`;
@@ -1094,7 +1138,11 @@ export const apiService = {
    * Update API base URL
    */
   async updateApiBaseUrl(url) {
-    await configService.setApiBaseUrl(url);
+    await initializeApiService(); // Ensure initialized first
+    if (configServiceModule) {
+      await configServiceModule.setApiBaseUrl(url);
+    }
+    API_BASE_URL = url;
     apiClient.defaults.baseURL = url;
     log.debug('API base URL updated:', url);
   },
@@ -1103,7 +1151,9 @@ export const apiService = {
    * Get API base URL
    */
   getApiBaseUrl() {
-    return configService.getApiBaseUrl();
+    // Return current API_BASE_URL instead of accessing configService
+    // This avoids potential circular dependency issues
+    return API_BASE_URL;
   },
 
   // Reporting endpoints
@@ -1343,8 +1393,14 @@ export const apiService = {
     const response = await apiClient.get(`/api/v1/tax/payroll-tax-summary?${params}`);
     return response.data.data || response.data;
   },
-};
+  };
+}
 
-export { apiClient };
+// Create and export apiService instance
+const apiService = createApiService();
+
+// Export apiClient and apiService at the end to ensure everything is initialized
+export { apiClient, setConfigServiceModule };
+export { apiService };
 export default apiService;
 
