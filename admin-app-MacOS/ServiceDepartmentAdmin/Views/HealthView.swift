@@ -15,65 +15,63 @@ struct HealthView: View {
     @State private var autoRefresh = true
     @State private var refreshTask: Task<Void, Never>?
     
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.appTheme) private var theme
+    
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 20) {
-                HStack {
-                    Text("Health Monitor")
-                        .font(.largeTitle)
-                        .fontWeight(.bold)
-                    Spacer()
-                    if autoRefresh {
-                        HStack {
-                            Circle()
-                                .fill(Color.green)
-                                .frame(width: 8, height: 8)
-                            Text("Live")
-                                .font(.caption)
-                                .foregroundColor(.secondary)
-                        }
-                    }
-                    Button("Reset Metrics") {
-                        resetMetrics()
-                    }
-                    .buttonStyle(.bordered)
-                }
-                .padding()
-                
-                if isLoading {
-                    ProgressView("Loading health data...")
-                        .frame(maxWidth: .infinity)
-                        .padding()
-                } else if let error = errorMessage {
-                    Text("Error: \(error)")
-                        .foregroundColor(.red)
-                        .padding()
-                } else if let health = health {
-                    // System Overview
-                    LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible()), GridItem(.flexible())], spacing: 16) {
-                        HealthCard(title: "System Status", status: health.overall ?? "Unknown", value: formatUptime(health.uptime))
-                        HealthCard(title: "Database", status: health.database?.status ?? "Unknown", value: "\(Int(health.database?.responseTime ?? 0))ms")
-                        HealthCard(title: "Memory", status: health.memory != nil ? "OK" : "Unknown", value: formatMemory(health.memory))
-                    }
-                    .padding(.horizontal)
-                    
-                    // Endpoints Section
-                    if !endpoints.isEmpty {
-                        VStack(alignment: .leading, spacing: 12) {
-                            Text("API Endpoints")
-                                .font(.headline)
-                                .padding(.horizontal)
-                            
-                            ForEach(endpoints.prefix(10)) { endpoint in
-                                EndpointRow(endpoint: endpoint)
-                                    .padding(.horizontal)
+        ZStack {
+            theme.background(for: scheme).ignoresSafeArea()
+            ScrollView {
+                VStack(alignment: .leading, spacing: 20) {
+                    HStack {
+                        Text("Health Monitor")
+                            .font(.largeTitle)
+                            .fontWeight(.bold)
+                        Spacer()
+                        if autoRefresh {
+                            HStack {
+                                Circle().fill(Color.green).frame(width: 8, height: 8)
+                                Text("Live").font(.caption).foregroundColor(.secondary)
                             }
                         }
-                        .padding(.vertical)
+                        Button("Reset Metrics") { resetMetrics() }
+                            .buttonStyle(.bordered)
+                    }
+                    .padding()
+                    if isLoading {
+                        ProgressView("Loading health data...")
+                            .frame(maxWidth: .infinity)
+                            .padding()
+                    } else if let error = errorMessage {
+                        Text("Error: \(error)")
+                            .foregroundColor(.red)
+                            .padding()
+                            .background(theme.surface(for: scheme))
+                            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                            .shadow(color: .black.opacity(0.06), radius: 8, y: 4)
+                            .padding(.horizontal)
+                    } else if let health = health {
+                        LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible()), GridItem(.flexible())], spacing: 16) {
+                            HealthCard(title: "System Status", status: health.overall ?? "Unknown", value: formatUptime(health.uptime))
+                            HealthCard(title: "Database", status: health.database?.status ?? "Unknown", value: "\(Int(health.database?.responseTime ?? 0))ms")
+                            HealthCard(title: "Memory", status: health.memory != nil ? "OK" : "Unknown", value: formatMemory(health.memory))
+                        }
+                        .padding(.horizontal)
+                        if !endpoints.isEmpty {
+                            VStack(alignment: .leading, spacing: 12) {
+                                Text("API Endpoints").font(.headline).padding(.horizontal)
+                                ForEach(endpoints.prefix(10)) { endpoint in
+                                    EndpointRow(endpoint: endpoint)
+                                        .padding(.horizontal)
+                                }
+                            }
+                            .padding(.vertical)
+                        }
                     }
                 }
+                .padding(.vertical)
             }
-            .padding(.vertical)
+            .scrollIndicators(.hidden)
         }
         .refreshable {
             await loadHealthData()
@@ -179,6 +177,9 @@ struct HealthCard: View {
     let status: String
     let value: String
     
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.appTheme) private var theme
+    
     var statusColor: Color {
         switch status.lowercased() {
         case "healthy", "ok", "up": return .green
@@ -206,13 +207,16 @@ struct HealthCard: View {
         }
         .padding()
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color(NSColor.controlBackgroundColor))
+        .background(theme.surface(for: scheme))
         .cornerRadius(8)
     }
 }
 
 struct EndpointRow: View {
     let endpoint: EndpointHealth
+    
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.appTheme) private var theme
     
     var body: some View {
         HStack {
@@ -233,7 +237,7 @@ struct EndpointRow: View {
             }
         }
         .padding()
-        .background(Color(NSColor.controlBackgroundColor))
+        .background(theme.surface(for: scheme))
         .cornerRadius(8)
     }
 }

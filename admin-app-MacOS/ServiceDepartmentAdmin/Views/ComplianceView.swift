@@ -11,59 +11,64 @@ struct ComplianceView: View {
     @State private var complianceItems: [ComplianceItem] = []
     @State private var isLoading = false
     @State private var errorMessage: String?
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.appTheme) private var theme
     
     var body: some View {
-        VStack {
-            if isLoading {
-                ProgressView("Loading compliance items...")
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-            } else if let error = errorMessage {
-                VStack {
-                    Text("Error: \(error)")
-                        .foregroundColor(.red)
-                    Button("Retry") {
-                        Task {
-                            await loadComplianceItems()
+        ZStack {
+            theme.background(for: scheme).ignoresSafeArea()
+            VStack {
+                if isLoading {
+                    ProgressView("Loading compliance items...")
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                } else if let error = errorMessage {
+                    VStack {
+                        Text("Error: \(error)")
+                            .foregroundColor(.red)
+                        Button("Retry") {
+                            Task {
+                                await loadComplianceItems()
+                            }
                         }
+                        .buttonStyle(.bordered)
                     }
-                    .buttonStyle(.bordered)
-                }
-                .padding()
-            } else if complianceItems.isEmpty {
-                VStack(spacing: 16) {
-                    Image(systemName: "checkmark.shield")
-                        .font(.system(size: 48))
-                        .foregroundColor(.secondary)
-                    Text("No Compliance Items")
-                        .font(.headline)
-                        .foregroundColor(.secondary)
-                    Text("Compliance items will appear here when added to the system.")
-                        .font(.caption)
-                        .foregroundColor(.secondary)
-                        .multilineTextAlignment(.center)
-                }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .padding()
-            } else {
-                List(complianceItems) { item in
-                    NavigationLink(destination: ComplianceItemDetailView(item: item)) {
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(item.name ?? "Compliance Item")
-                                .font(.headline)
-                            if let identifier = item.identifier {
-                                Text(identifier)
-                                    .font(.caption)
-                                    .foregroundColor(.secondary)
-                            }
-                            if let status = item.status {
-                                Text(status)
-                                    .font(.caption)
-                                    .foregroundColor(statusColor(status))
-                            }
-                            if let dueDate = item.dueDate {
-                                Text("Expires: \(formatDate(dueDate))")
-                                    .font(.caption)
-                                    .foregroundColor(.secondary)
+                    .padding()
+                } else if complianceItems.isEmpty {
+                    VStack(spacing: 16) {
+                        Image(systemName: "checkmark.shield")
+                            .font(.system(size: 48))
+                            .foregroundColor(.secondary)
+                        Text("No Compliance Items")
+                            .font(.headline)
+                            .foregroundColor(.secondary)
+                        Text("Compliance items will appear here when added to the system.")
+                            .font(.caption)
+                            .foregroundColor(.secondary)
+                            .multilineTextAlignment(.center)
+                    }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .padding()
+                } else {
+                    List(complianceItems) { item in
+                        NavigationLink(destination: ComplianceItemDetailView(item: item)) {
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text(item.name ?? "Compliance Item")
+                                    .font(.headline)
+                                if let identifier = item.identifier {
+                                    Text(identifier)
+                                        .font(.caption)
+                                        .foregroundColor(.secondary)
+                                }
+                                if let status = item.status {
+                                    Text(status)
+                                        .font(.caption)
+                                        .foregroundColor(statusColor(status))
+                                }
+                                if let dueDate = item.dueDate {
+                                    Text("Expires: \(formatDate(dueDate))")
+                                        .font(.caption)
+                                        .foregroundColor(.secondary)
+                                }
                             }
                         }
                     }
@@ -130,52 +135,45 @@ struct ComplianceView: View {
 
 struct ComplianceItemDetailView: View {
     let item: ComplianceItem
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.appTheme) private var theme
     
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
-                Text(item.name ?? "Compliance Item")
-                    .font(.largeTitle)
-                    .fontWeight(.bold)
-                
-                if let type = item.type {
-                    Text("Type: \(type)")
-                        .font(.headline)
-                        .foregroundColor(.secondary)
-                }
-                
-                if let identifier = item.identifier {
-                    Text("Identifier: \(identifier)")
-                        .font(.body)
-                }
-                
-                if let status = item.status {
-                    HStack {
-                        Text("Status:")
-                            .font(.body)
-                        Text(status)
-                            .font(.body)
-                            .foregroundColor(statusColor(status))
-                            .fontWeight(.semibold)
+        ZStack {
+            theme.background(for: scheme).ignoresSafeArea()
+            ScrollView {
+                VStack(alignment: .leading, spacing: 16) {
+                    Text(item.name ?? "Compliance Item")
+                        .font(.largeTitle)
+                        .fontWeight(.bold)
+                    if let type = item.type {
+                        Text("Type: \(type)")
+                            .font(.headline)
+                            .foregroundColor(.secondary)
+                    }
+                    if let identifier = item.identifier { Text("Identifier: \(identifier)") }
+                    if let status = item.status {
+                        HStack {
+                            Text("Status:")
+                            Text(status)
+                                .foregroundColor(statusColor(status))
+                                .fontWeight(.semibold)
+                        }
+                    }
+                    if let dueDate = item.dueDate { Text("Expires: \(formatDate(dueDate))") }
+                    if let description = item.description {
+                        Text("Notes:").font(.headline).padding(.top)
+                        Text(description)
                     }
                 }
-                
-                if let dueDate = item.dueDate {
-                    Text("Expires: \(formatDate(dueDate))")
-                        .font(.body)
-                }
-                
-                if let description = item.description {
-                    Text("Notes:")
-                        .font(.headline)
-                        .padding(.top)
-                    Text(description)
-                        .font(.body)
-                }
+                .padding()
+                .background(theme.surface(for: scheme))
+                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .shadow(color: .black.opacity(0.06), radius: 8, y: 4)
             }
+            .scrollIndicators(.hidden)
             .padding()
         }
-        .navigationTitle("Compliance Item")
     }
     
     private func statusColor(_ status: String) -> Color {

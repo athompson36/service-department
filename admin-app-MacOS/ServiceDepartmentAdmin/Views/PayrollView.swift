@@ -13,50 +13,55 @@ struct PayrollView: View {
     @State private var errorMessage: String?
     @State private var selectedRun: PayrollRun? = nil
     @State private var showCreateModal = false
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.appTheme) private var theme
     
     var body: some View {
-        VStack {
-            HStack {
-                Button(action: { showCreateModal = true }) {
-                    Label("Create Payroll Run", systemImage: "plus")
+        ZStack {
+            theme.background(for: scheme).ignoresSafeArea()
+            VStack {
+                HStack {
+                    Button(action: { showCreateModal = true }) {
+                        Label("Create Payroll Run", systemImage: "plus")
+                    }
+                    Spacer()
                 }
-                Spacer()
-            }
-            .padding()
-            
-            if isLoading {
-                ProgressView("Loading payroll runs...")
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-            } else if let error = errorMessage {
-                Text("Error: \(error)")
-                    .foregroundColor(.red)
-                    .padding()
-            } else {
-                List(payrollRuns) { run in
-                    Button(action: {
-                        selectedRun = run
-                    }) {
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text("Pay Period: \(formatDateRange(run.periodStart, run.periodEnd))")
-                                .font(.headline)
-                            if let payDate = run.payDate {
-                                Text("Pay Date: \(formatDate(payDate))")
-                                    .font(.caption)
-                                    .foregroundColor(.secondary)
-                            }
-                            if let status = run.status {
-                                Text(status)
-                                    .font(.caption)
-                                    .foregroundColor(statusColor(status))
-                            }
-                            if let total = run.totalAmount {
-                                Text("Total: $\(String(format: "%.2f", total))")
-                                    .font(.subheadline)
-                                    .fontWeight(.semibold)
+                .padding()
+                
+                if isLoading {
+                    ProgressView("Loading payroll runs...")
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                } else if let error = errorMessage {
+                    Text("Error: \(error)")
+                        .foregroundColor(.red)
+                        .padding()
+                } else {
+                    List(payrollRuns) { run in
+                        Button(action: {
+                            selectedRun = run
+                        }) {
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text("Pay Period: \(formatDateRange(run.periodStart, run.periodEnd))")
+                                    .font(.headline)
+                                if let payDate = run.payDate {
+                                    Text("Pay Date: \(formatDate(payDate))")
+                                        .font(.caption)
+                                        .foregroundColor(.secondary)
+                                }
+                                if let status = run.status {
+                                    Text(status)
+                                        .font(.caption)
+                                        .foregroundColor(statusColor(status))
+                                }
+                                if let total = run.totalAmount {
+                                    Text("Total: $\(String(format: "%.2f", total))")
+                                        .font(.subheadline)
+                                        .fontWeight(.semibold)
+                                }
                             }
                         }
+                        .buttonStyle(.plain)
                     }
-                    .buttonStyle(.plain)
                 }
             }
         }
@@ -129,36 +134,42 @@ struct PayrollRunDetailView: View {
     @Environment(\.dismiss) var dismiss
     @State private var entries: [PayrollEntry] = []
     @State private var isLoading = false
-    
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.appTheme) private var theme
+
     var body: some View {
-        NavigationView {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
-                    Text("Payroll Run Details")
-                        .font(.largeTitle)
-                        .fontWeight(.bold)
-                    
-                    if let status = run.status {
-                        Text("Status: \(status)")
-                            .font(.headline)
-                    }
-                    
-                    if let total = run.totalAmount {
-                        Text("Total: $\(String(format: "%.2f", total))")
-                            .font(.headline)
-                    }
-                    
-                    if !entries.isEmpty {
-                        Text("Entries")
-                            .font(.headline)
-                            .padding(.top)
+        NavigationStack {
+            ZStack {
+                theme.background(for: scheme).ignoresSafeArea()
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 16) {
+                        Text("Payroll Run Details")
+                            .font(.largeTitle)
+                            .fontWeight(.bold)
                         
-                        ForEach(entries) { entry in
-                            PayrollEntryRow(entry: entry)
+                        if let status = run.status {
+                            Text("Status: \(status)")
+                                .font(.headline)
+                        }
+                        
+                        if let total = run.totalAmount {
+                            Text("Total: $\(String(format: "%.2f", total))")
+                                .font(.headline)
+                        }
+                        
+                        if !entries.isEmpty {
+                            Text("Entries")
+                                .font(.headline)
+                                .padding(.top)
+                            
+                            ForEach(entries) { entry in
+                                PayrollEntryRow(entry: entry)
+                            }
                         }
                     }
+                    .padding()
                 }
-                .padding()
+                .scrollIndicators(.hidden)
             }
             .navigationTitle("Payroll Run")
             .toolbar {
@@ -192,7 +203,9 @@ struct PayrollRunDetailView: View {
 
 struct PayrollEntryRow: View {
     let entry: PayrollEntry
-    
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.appTheme) private var theme
+
     var body: some View {
         HStack {
             VStack(alignment: .leading) {
@@ -210,7 +223,7 @@ struct PayrollEntryRow: View {
             }
         }
         .padding()
-        .background(Color(NSColor.controlBackgroundColor))
+        .background(theme.surface(for: scheme))
         .cornerRadius(8)
     }
 }
@@ -224,7 +237,7 @@ struct CreatePayrollRunView: View {
     @State private var isSaving = false
     
     var body: some View {
-        NavigationView {
+        NavigationStack {
             Form {
                 DatePicker("Period Start", selection: $periodStart, displayedComponents: .date)
                 DatePicker("Period End", selection: $periodEnd, displayedComponents: .date)
@@ -246,6 +259,10 @@ struct CreatePayrollRunView: View {
                     .disabled(isSaving)
                 }
             }
+            .formStyle(.grouped)
+            .scrollContentBackground(.hidden)
+            .presentationDetents([.medium, .large])
+            .presentationDragIndicator(.visible)
         }
     }
     

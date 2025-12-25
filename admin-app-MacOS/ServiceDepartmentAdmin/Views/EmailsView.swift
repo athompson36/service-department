@@ -13,6 +13,8 @@ struct EmailsView: View {
     @State private var errorMessage: String?
     @State private var selectedFolder: EmailFolder = .inbox
     @State private var searchText: String = ""
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.appTheme) private var theme
     
     enum EmailFolder: String, CaseIterable {
         case inbox = "Inbox"
@@ -32,46 +34,49 @@ struct EmailsView: View {
     }
     
     var body: some View {
-        VStack {
-            HStack {
-                Picker("Folder", selection: $selectedFolder) {
-                    ForEach(EmailFolder.allCases, id: \.self) { folder in
-                        Text(folder.rawValue).tag(folder)
+        ZStack {
+            theme.background(for: scheme).ignoresSafeArea()
+            VStack {
+                HStack {
+                    Picker("Folder", selection: $selectedFolder) {
+                        ForEach(EmailFolder.allCases, id: \.self) { folder in
+                            Text(folder.rawValue).tag(folder)
+                        }
                     }
-                }
-                .onChange(of: selectedFolder) { oldValue, newValue in
-                    Task {
-                        await loadEmails()
+                    .onChange(of: selectedFolder) { oldValue, newValue in
+                        Task {
+                            await loadEmails()
+                        }
                     }
+                    
+                    TextField("Search emails...", text: $searchText)
+                        .textFieldStyle(.roundedBorder)
                 }
+                .padding()
                 
-                TextField("Search emails...", text: $searchText)
-                    .textFieldStyle(.roundedBorder)
-            }
-            .padding()
-            
-            if isLoading {
-                ProgressView("Loading emails...")
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-            } else if let error = errorMessage {
-                Text("Error: \(error)")
-                    .foregroundColor(.red)
-                    .padding()
-            } else {
-                List(filteredEmails) { email in
-                    NavigationLink(destination: EmailDetailView(email: email)) {
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(email.subject ?? "No Subject")
-                                .font(.headline)
-                            if let from = email.from {
-                                Text("From: \(from)")
-                                    .font(.caption)
-                                    .foregroundColor(.secondary)
-                            }
-                            if let date = email.date {
-                                Text(formatDate(date))
-                                    .font(.caption)
-                                    .foregroundColor(.secondary)
+                if isLoading {
+                    ProgressView("Loading emails...")
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                } else if let error = errorMessage {
+                    Text("Error: \(error)")
+                        .foregroundColor(.red)
+                        .padding()
+                } else {
+                    List(filteredEmails) { email in
+                        NavigationLink(destination: EmailDetailView(email: email)) {
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text(email.subject ?? "No Subject")
+                                    .font(.headline)
+                                if let from = email.from {
+                                    Text("From: \(from)")
+                                        .font(.caption)
+                                        .foregroundColor(.secondary)
+                                }
+                                if let date = email.date {
+                                    Text(formatDate(date))
+                                        .font(.caption)
+                                        .foregroundColor(.secondary)
+                                }
                             }
                         }
                     }
@@ -121,37 +126,43 @@ struct EmailsView: View {
 struct EmailDetailView: View {
     let email: Email
     
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.appTheme) private var theme
+    
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
-                Text(email.subject ?? "Email")
-                    .font(.largeTitle)
-                    .fontWeight(.bold)
-                
-                if let from = email.from {
-                    Text("From: \(from)")
-                        .font(.body)
+        ZStack {
+            theme.background(for: scheme).ignoresSafeArea()
+            ScrollView {
+                VStack(alignment: .leading, spacing: 16) {
+                    Text(email.subject ?? "Email")
+                        .font(.largeTitle)
+                        .fontWeight(.bold)
+                    
+                    if let from = email.from {
+                        Text("From: \(from)")
+                    }
+                    
+                    if let to = email.to {
+                        Text("To: \(to)")
+                    }
+                    
+                    if let date = email.date {
+                        Text("Date: \(date)")
+                    }
+                    
+                    if let body = email.body {
+                        Text(body)
+                            .padding(.top)
+                    }
                 }
-                
-                if let to = email.to {
-                    Text("To: \(to)")
-                        .font(.body)
-                }
-                
-                if let date = email.date {
-                    Text("Date: \(date)")
-                        .font(.body)
-                }
-                
-                if let body = email.body {
-                    Text(body)
-                        .font(.body)
-                        .padding(.top)
-                }
+                .padding()
+                .background(theme.surface(for: scheme))
+                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .shadow(color: .black.opacity(0.06), radius: 8, y: 4)
             }
+            .scrollIndicators(.hidden)
             .padding()
         }
-        .navigationTitle("Email")
     }
 }
 

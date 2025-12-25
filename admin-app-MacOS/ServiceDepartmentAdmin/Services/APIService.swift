@@ -137,6 +137,15 @@ class APIService {
         return response.data
     }
     
+    func updateJob(id: String, data: [String: Any?]) async throws -> Job {
+        let response: APIResponseWrapper<Job> = try await request(endpoint: "/jobs/\(id)", method: "PUT", body: data)
+        return response.data
+    }
+    
+    func deleteJob(id: String) async throws {
+        _ = try await request(endpoint: "/jobs/\(id)", method: "DELETE", body: nil) as EmptyResponse
+    }
+    
     // MARK: - Customers
     
     func getCustomers() async throws -> [Customer] {
@@ -152,6 +161,15 @@ class APIService {
     func createCustomer(data: [String: Any?]) async throws -> Customer {
         let response: APIResponseWrapper<Customer> = try await request(endpoint: "/customers", method: "POST", body: data)
         return response.data
+    }
+    
+    func updateCustomer(id: String, data: [String: Any?]) async throws -> Customer {
+        let response: APIResponseWrapper<Customer> = try await request(endpoint: "/customers/\(id)", method: "PUT", body: data)
+        return response.data
+    }
+    
+    func deleteCustomer(id: String) async throws {
+        _ = try await request(endpoint: "/customers/\(id)", method: "DELETE", body: nil) as EmptyResponse
     }
     
     // MARK: - Employees
@@ -171,11 +189,35 @@ class APIService {
         return response.data
     }
     
+    func updateEmployee(id: String, data: [String: Any?]) async throws -> Employee {
+        let response: APIResponseWrapper<Employee> = try await request(endpoint: "/employees/\(id)", method: "PUT", body: data)
+        return response.data
+    }
+    
     // MARK: - Invoices
     
     func getInvoices() async throws -> [Invoice] {
         let response: PaginatedResponse<Invoice> = try await request(endpoint: "/invoices", method: "GET")
         return response.data
+    }
+    
+    func getInvoice(id: String) async throws -> Invoice {
+        let response: APIResponseWrapper<Invoice> = try await request(endpoint: "/invoices/\(id)", method: "GET")
+        return response.data
+    }
+    
+    func createInvoice(data: [String: Any?]) async throws -> Invoice {
+        let response: APIResponseWrapper<Invoice> = try await request(endpoint: "/invoices", method: "POST", body: data)
+        return response.data
+    }
+    
+    func updateInvoice(id: String, data: [String: Any?]) async throws -> Invoice {
+        let response: APIResponseWrapper<Invoice> = try await request(endpoint: "/invoices/\(id)", method: "PUT", body: data)
+        return response.data
+    }
+    
+    func deleteInvoice(id: String) async throws {
+        _ = try await request(endpoint: "/invoices/\(id)", method: "DELETE", body: nil) as EmptyResponse
     }
     
     // MARK: - Quotes
@@ -195,6 +237,15 @@ class APIService {
         return response.data
     }
     
+    func updateQuote(id: String, data: [String: Any?]) async throws -> Quote {
+        let response: APIResponseWrapper<Quote> = try await request(endpoint: "/quotes/\(id)", method: "PUT", body: data)
+        return response.data
+    }
+    
+    func deleteQuote(id: String) async throws {
+        _ = try await request(endpoint: "/quotes/\(id)", method: "DELETE", body: nil) as EmptyResponse
+    }
+    
     // MARK: - Parts/Materials
     
     func getParts() async throws -> [Part] {
@@ -210,6 +261,171 @@ class APIService {
     func createPart(data: [String: Any?]) async throws -> Part {
         let response: APIResponseWrapper<Part> = try await request(endpoint: "/parts", method: "POST", body: data)
         return response.data
+    }
+    
+    func updatePart(id: String, data: [String: Any?]) async throws -> Part {
+        let response: APIResponseWrapper<Part> = try await request(endpoint: "/parts/\(id)", method: "PUT", body: data)
+        return response.data
+    }
+    
+    func deletePart(id: String) async throws {
+        _ = try await request(endpoint: "/parts/\(id)", method: "DELETE", body: nil) as EmptyResponse
+    }
+    
+    // MARK: - Suppliers
+    
+    func getSuppliers() async throws -> [Supplier] {
+        let response: APIResponseWrapper<[Supplier]> = try await request(endpoint: "/suppliers", method: "GET")
+        return response.data
+    }
+    
+    func getSupplier(id: String) async throws -> Supplier {
+        let response: APIResponseWrapper<Supplier> = try await request(endpoint: "/suppliers/\(id)", method: "GET")
+        return response.data
+    }
+    
+    // MARK: - Vendor Material Import
+    
+    func importVendorMaterialList(
+        fileData: Data,
+        fileName: String,
+        supplierId: String,
+        skipHeader: Bool = false,
+        delimiter: String = ",",
+        sheetName: String? = nil,
+        autoResolveClarifications: Bool = false
+    ) async throws -> VendorImportResult {
+        guard let baseURL = baseURL else {
+            throw APIError.notConfigured
+        }
+        
+        guard let jwtToken = jwtToken else {
+            throw APIError.notConfigured
+        }
+        
+        let cleanBaseURL = baseURL.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+        let urlString = "\(cleanBaseURL)/vendor-material-import/import"
+        
+        guard let url = URL(string: urlString) else {
+            throw APIError.invalidURL
+        }
+        
+        var request = URLRequest(url: url)
+        request.httpMethod = "POST"
+        request.setValue("Bearer \(jwtToken)", forHTTPHeaderField: "Authorization")
+        
+        // Create multipart form data
+        let boundary = UUID().uuidString
+        request.setValue("multipart/form-data; boundary=\(boundary)", forHTTPHeaderField: "Content-Type")
+        
+        var body = Data()
+        
+        // Add file
+        body.append("--\(boundary)\r\n".data(using: .utf8)!)
+        body.append("Content-Disposition: form-data; name=\"file\"; filename=\"\(fileName)\"\r\n".data(using: .utf8)!)
+        body.append("Content-Type: application/octet-stream\r\n\r\n".data(using: .utf8)!)
+        body.append(fileData)
+        body.append("\r\n".data(using: .utf8)!)
+        
+        // Add supplierId
+        body.append("--\(boundary)\r\n".data(using: .utf8)!)
+        body.append("Content-Disposition: form-data; name=\"supplierId\"\r\n\r\n".data(using: .utf8)!)
+        body.append(supplierId.data(using: .utf8)!)
+        body.append("\r\n".data(using: .utf8)!)
+        
+        // Add skipHeader
+        body.append("--\(boundary)\r\n".data(using: .utf8)!)
+        body.append("Content-Disposition: form-data; name=\"skipHeader\"\r\n\r\n".data(using: .utf8)!)
+        body.append((skipHeader ? "true" : "false").data(using: .utf8)!)
+        body.append("\r\n".data(using: .utf8)!)
+        
+        // Add delimiter
+        body.append("--\(boundary)\r\n".data(using: .utf8)!)
+        body.append("Content-Disposition: form-data; name=\"delimiter\"\r\n\r\n".data(using: .utf8)!)
+        body.append(delimiter.data(using: .utf8)!)
+        body.append("\r\n".data(using: .utf8)!)
+        
+        // Add autoResolveClarifications
+        body.append("--\(boundary)\r\n".data(using: .utf8)!)
+        body.append("Content-Disposition: form-data; name=\"autoResolveClarifications\"\r\n\r\n".data(using: .utf8)!)
+        body.append((autoResolveClarifications ? "true" : "false").data(using: .utf8)!)
+        body.append("\r\n".data(using: .utf8)!)
+        
+        // Add sheetName if provided
+        if let sheetName = sheetName {
+            body.append("--\(boundary)\r\n".data(using: .utf8)!)
+            body.append("Content-Disposition: form-data; name=\"sheetName\"\r\n\r\n".data(using: .utf8)!)
+            body.append(sheetName.data(using: .utf8)!)
+            body.append("\r\n".data(using: .utf8)!)
+        }
+        
+        // Close boundary
+        body.append("--\(boundary)--\r\n".data(using: .utf8)!)
+        
+        request.httpBody = body
+        
+        let (data, response) = try await session.data(for: request)
+        
+        guard let httpResponse = response as? HTTPURLResponse else {
+            throw APIError.invalidResponse
+        }
+        
+        guard (200...299).contains(httpResponse.statusCode) else {
+            if let errorString = String(data: data, encoding: .utf8) {
+                print("❌ [API] Vendor import error: \(errorString)")
+            }
+            throw APIError.httpError(httpResponse.statusCode)
+        }
+        
+        let result: APIResponseWrapper<VendorImportResult> = try JSONDecoder().decode(APIResponseWrapper<VendorImportResult>.self, from: data)
+        return result.data
+    }
+    
+    func resolveClarifications(clarifications: [ClarificationRequest], mappings: [String: String]) async throws {
+        guard let baseURL = baseURL else {
+            throw APIError.notConfigured
+        }
+        
+        let cleanBaseURL = baseURL.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+        let urlString = "\(cleanBaseURL)/vendor-material-import/resolve-clarifications"
+        
+        guard let url = URL(string: urlString) else {
+            throw APIError.invalidURL
+        }
+        
+        let body: [String: Any] = [
+            "clarifications": clarifications.map { [
+                "column": $0.column,
+                "issue": $0.issue,
+                "sampleValues": $0.sampleValues,
+                "suggestedMappings": $0.suggestedMappings.map { [
+                    "field": $0.field,
+                    "confidence": $0.confidence,
+                    "reasoning": $0.reasoning
+                ]}
+            ]},
+            "mappings": mappings
+        ]
+        
+        var request = URLRequest(url: url)
+        request.httpMethod = "POST"
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        
+        if let jwtToken = jwtToken {
+            request.setValue("Bearer \(jwtToken)", forHTTPHeaderField: "Authorization")
+        }
+        
+        request.httpBody = try JSONSerialization.data(withJSONObject: body)
+        
+        let (_, response) = try await session.data(for: request)
+        
+        guard let httpResponse = response as? HTTPURLResponse else {
+            throw APIError.invalidResponse
+        }
+        
+        guard (200...299).contains(httpResponse.statusCode) else {
+            throw APIError.httpError(httpResponse.statusCode)
+        }
     }
     
     // MARK: - Time Cards
@@ -246,6 +462,25 @@ class APIService {
     func getPayments() async throws -> [Payment] {
         let response: APIResponseWrapper<[Payment]> = try await request(endpoint: "/payments", method: "GET")
         return response.data
+    }
+    
+    func getPayment(id: String) async throws -> Payment {
+        let response: APIResponseWrapper<Payment> = try await request(endpoint: "/payments/\(id)", method: "GET")
+        return response.data
+    }
+    
+    func createPayment(data: [String: Any?]) async throws -> Payment {
+        let response: APIResponseWrapper<Payment> = try await request(endpoint: "/payments", method: "POST", body: data)
+        return response.data
+    }
+    
+    func updatePayment(id: String, data: [String: Any?]) async throws -> Payment {
+        let response: APIResponseWrapper<Payment> = try await request(endpoint: "/payments/\(id)", method: "PUT", body: data)
+        return response.data
+    }
+    
+    func deletePayment(id: String) async throws {
+        _ = try await request(endpoint: "/payments/\(id)", method: "DELETE", body: nil) as EmptyResponse
     }
     
     // MARK: - Reports
@@ -309,13 +544,104 @@ class APIService {
     
     // MARK: - Bookkeeping
     
+    func getBookkeepingPayrollSummary(startDate: String, endDate: String) async throws -> BookkeepingPayrollSummary {
+        let params = "startDate=\(startDate)&endDate=\(endDate)"
+        return try await request(endpoint: "/bookkeeping/payroll-summary?\(params)", method: "GET")
+    }
+    
+    func categorizeTransaction(description: String, amount: Double, type: String, date: String) async throws -> TransactionCategory {
+        let body: [String: Any?] = [
+            "description": description,
+            "amount": amount,
+            "type": type,
+            "date": date
+        ]
+        struct Response: Decodable {
+            let success: Bool
+            let data: TransactionCategory
+        }
+        let response: Response = try await request(endpoint: "/bookkeeping/categorize", method: "POST", body: body)
+        return response.data
+    }
+    
+    func reconcileTransactions(startDate: String, endDate: String) async throws -> ReconciliationResult {
+        let body: [String: Any?] = [
+            "startDate": startDate,
+            "endDate": endDate
+        ]
+        struct Response: Decodable {
+            let success: Bool
+            let data: ReconciliationResult
+        }
+        let response: Response = try await request(endpoint: "/bookkeeping/reconcile", method: "POST", body: body)
+        return response.data
+    }
+    
+    func generateBookkeepingReport(startDate: String, endDate: String, reportType: String) async throws -> BookkeepingReport {
+        let body: [String: Any?] = [
+            "startDate": startDate,
+            "endDate": endDate,
+            "reportType": reportType
+        ]
+        struct Response: Decodable {
+            let success: Bool
+            let data: BookkeepingReport
+        }
+        let response: Response = try await request(endpoint: "/bookkeeping/report", method: "POST", body: body)
+        return response.data
+    }
+    
+    func getBookkeepingTrends(months: Int = 12) async throws -> BookkeepingTrends {
+        let params = "months=\(months)"
+        struct Response: Decodable {
+            let success: Bool
+            let data: BookkeepingTrends
+        }
+        let response: Response = try await request(endpoint: "/bookkeeping/trends?\(params)", method: "GET")
+        return response.data
+    }
+    
+    // Legacy methods for backward compatibility
     func getBookkeepingEntries(startDate: String, endDate: String) async throws -> [BookkeepingEntry] {
-        // Backend doesn't have /bookkeeping/entries endpoint
-        return []
+        // Use payroll summary and convert to entries format
+        let summary = try await getBookkeepingPayrollSummary(startDate: startDate, endDate: endDate)
+        // Convert payroll runs to entries
+        var entries: [BookkeepingEntry] = []
+        for run in summary.runs ?? [] {
+            entries.append(BookkeepingEntry(
+                id: run.id,
+                description: "Payroll Run #\(run.runNumber ?? "")",
+                amount: run.totalNet,
+                category: "Payroll",
+                date: run.payDate
+            ))
+        }
+        return entries
     }
     
     func createBookkeepingEntry(data: [String: Any?]) async throws -> BookkeepingEntry {
-        throw APIError.notConfigured
+        // Use categorize endpoint to create a categorized entry
+        guard let description = data["description"] as? String,
+              let amount = data["amount"] as? Double else {
+            throw APIError.invalidURL
+        }
+        let type = (data["type"] as? String) ?? "expense"
+        let date = (data["date"] as? String) ?? ISO8601DateFormatter().string(from: Date())
+        
+        let category = try await categorizeTransaction(
+            description: description,
+            amount: amount,
+            type: type,
+            date: date
+        )
+        
+        return BookkeepingEntry(
+            id: UUID().uuidString,
+            description: description,
+            amount: amount,
+            category: category.category,
+            date: date
+        )
     }
     
     // MARK: - Tax
@@ -361,11 +687,19 @@ class APIService {
     // MARK: - Sync
     
     func getSyncStatus() async throws -> SyncStatus {
-        throw APIError.notConfigured
+        struct Response: Decodable {
+            let data: SyncStatus
+        }
+        let response: Response = try await request(endpoint: "/sync/status", method: "GET")
+        return response.data
     }
     
     func performSync() async throws {
-        throw APIError.notConfigured
+        struct Response: Decodable {
+            let success: Bool
+            let message: String?
+        }
+        _ = try await request(endpoint: "/sync", method: "POST", body: nil) as Response
     }
     
     // MARK: - Bank Accounts
@@ -632,7 +966,31 @@ struct Employee: Codable, Identifiable {
     let phone: String?
     let role: String?
     let isActive: Bool?
+    let employeeId: String?
+    let hireDate: String?
+    let terminationDate: String?
+    let hourlyRate: Double?
+    let salary: Double?
+    let payType: String?
+    let addressLine1: String?
+    let addressLine2: String?
+    let city: String?
+    let state: String?
+    let postalCode: String?
+    let emergencyContactName: String?
+    let emergencyContactPhone: String?
+    let quickbooksEmployeeId: String?
+    let quickbooksSyncStatus: String?
+    let lastLoginAt: String?
     let createdAt: String?
+    let updatedAt: String?
+    
+    // Related data
+    let apiKey: EmployeeAPIKey?
+    let licenses: [EmployeeLicense]?
+    let jobAssignments: [JobAssignment]?
+    let timeCardsCount: Int?
+    let jobAssignmentsCount: Int?
     
     enum CodingKeys: String, CodingKey {
         case id
@@ -641,8 +999,156 @@ struct Employee: Codable, Identifiable {
         case phone
         case role
         case isActive = "is_active"
+        case employeeId = "employee_id"
+        case hireDate = "hire_date"
+        case terminationDate = "termination_date"
+        case hourlyRate = "hourly_rate"
+        case salary
+        case payType = "pay_type"
+        case addressLine1 = "address_line1"
+        case addressLine2 = "address_line2"
+        case city
+        case state
+        case postalCode = "postal_code"
+        case emergencyContactName = "emergency_contact_name"
+        case emergencyContactPhone = "emergency_contact_phone"
+        case quickbooksEmployeeId = "quickbooks_employee_id"
+        case quickbooksSyncStatus = "quickbooks_sync_status"
+        case lastLoginAt = "last_login_at"
         case createdAt = "created_at"
+        case updatedAt = "updated_at"
+        case apiKey
+        case licenses
+        case jobAssignments
+        case timeCardsCount = "_count"
     }
+    
+    // Handle nested _count structure
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        id = try container.decode(String.self, forKey: .id)
+        name = try container.decodeIfPresent(String.self, forKey: .name)
+        email = try container.decodeIfPresent(String.self, forKey: .email)
+        phone = try container.decodeIfPresent(String.self, forKey: .phone)
+        role = try container.decodeIfPresent(String.self, forKey: .role)
+        isActive = try container.decodeIfPresent(Bool.self, forKey: .isActive)
+        employeeId = try container.decodeIfPresent(String.self, forKey: .employeeId)
+        hireDate = try container.decodeIfPresent(String.self, forKey: .hireDate)
+        terminationDate = try container.decodeIfPresent(String.self, forKey: .terminationDate)
+        // Handle Decimal values that might come as String or Double
+        if let rateValue = try? container.decodeIfPresent(Double.self, forKey: .hourlyRate) {
+            hourlyRate = rateValue
+        } else if let rateString = try? container.decodeIfPresent(String.self, forKey: .hourlyRate), let rateValue = Double(rateString) {
+            hourlyRate = rateValue
+        } else {
+            hourlyRate = nil
+        }
+        
+        if let salValue = try? container.decodeIfPresent(Double.self, forKey: .salary) {
+            salary = salValue
+        } else if let salString = try? container.decodeIfPresent(String.self, forKey: .salary), let salValue = Double(salString) {
+            salary = salValue
+        } else {
+            salary = nil
+        }
+        payType = try container.decodeIfPresent(String.self, forKey: .payType)
+        addressLine1 = try container.decodeIfPresent(String.self, forKey: .addressLine1)
+        addressLine2 = try container.decodeIfPresent(String.self, forKey: .addressLine2)
+        city = try container.decodeIfPresent(String.self, forKey: .city)
+        state = try container.decodeIfPresent(String.self, forKey: .state)
+        postalCode = try container.decodeIfPresent(String.self, forKey: .postalCode)
+        emergencyContactName = try container.decodeIfPresent(String.self, forKey: .emergencyContactName)
+        emergencyContactPhone = try container.decodeIfPresent(String.self, forKey: .emergencyContactPhone)
+        quickbooksEmployeeId = try container.decodeIfPresent(String.self, forKey: .quickbooksEmployeeId)
+        quickbooksSyncStatus = try container.decodeIfPresent(String.self, forKey: .quickbooksSyncStatus)
+        lastLoginAt = try container.decodeIfPresent(String.self, forKey: .lastLoginAt)
+        createdAt = try container.decodeIfPresent(String.self, forKey: .createdAt)
+        updatedAt = try container.decodeIfPresent(String.self, forKey: .updatedAt)
+        apiKey = try container.decodeIfPresent(EmployeeAPIKey.self, forKey: .apiKey)
+        licenses = try container.decodeIfPresent([EmployeeLicense].self, forKey: .licenses)
+        jobAssignments = try container.decodeIfPresent([JobAssignment].self, forKey: .jobAssignments)
+        
+        // Handle _count nested structure
+        struct CountKeys: CodingKey {
+            var stringValue: String
+            var intValue: Int?
+            init?(stringValue: String) {
+                self.stringValue = stringValue
+            }
+            init?(intValue: Int) {
+                return nil
+            }
+        }
+        
+        if let countContainer = try? container.nestedContainer(keyedBy: CountKeys.self, forKey: .timeCardsCount) {
+            timeCardsCount = try? countContainer.decodeIfPresent(Int.self, forKey: CountKeys(stringValue: "timeCards")!)
+            jobAssignmentsCount = try? countContainer.decodeIfPresent(Int.self, forKey: CountKeys(stringValue: "jobAssignments")!)
+        } else {
+            timeCardsCount = nil
+            jobAssignmentsCount = nil
+        }
+    }
+}
+
+struct EmployeeAPIKey: Codable {
+    let id: String
+    let name: String?
+    let lastUsedAt: String?
+    let isActive: Bool?
+    
+    enum CodingKeys: String, CodingKey {
+        case id
+        case name
+        case lastUsedAt = "last_used_at"
+        case isActive = "is_active"
+    }
+}
+
+struct EmployeeLicense: Codable, Identifiable {
+    let id: String
+    let type: String?
+    let number: String?
+    let expirationDate: String?
+    let isActive: Bool?
+    
+    enum CodingKeys: String, CodingKey {
+        case id
+        case type
+        case number
+        case expirationDate = "expiration_date"
+        case isActive = "is_active"
+    }
+}
+
+struct JobAssignment: Codable, Identifiable {
+    let id: String
+    let job: JobAssignmentJob?
+    let assignedAt: String?
+    
+    enum CodingKeys: String, CodingKey {
+        case id
+        case job
+        case assignedAt = "assigned_at"
+    }
+}
+
+struct JobAssignmentJob: Codable {
+    let id: String
+    let jobNumber: String?
+    let status: String?
+    let customer: JobAssignmentCustomer?
+    
+    enum CodingKeys: String, CodingKey {
+        case id
+        case jobNumber = "job_number"
+        case status
+        case customer
+    }
+}
+
+struct JobAssignmentCustomer: Codable {
+    let id: String
+    let name: String?
 }
 
 // MARK: - Error Handling
@@ -794,6 +1300,86 @@ struct Part: Codable, Identifiable {
     }
 }
 
+struct Supplier: Codable, Identifiable {
+    let id: String
+    let name: String
+    let contactEmail: String?
+    let contactPhone: String?
+    let createdAt: String?
+    
+    enum CodingKeys: String, CodingKey {
+        case id
+        case name
+        case contactEmail = "contact_email"
+        case contactPhone = "contact_phone"
+        case createdAt = "created_at"
+    }
+}
+
+struct VendorImportResult: Codable {
+    let success: Bool
+    let imported: Int
+    let updated: Int
+    let errors: [ImportError]
+    let warnings: [ImportWarning]
+    let clarifications: [ClarificationRequest]
+    let analysisResult: ColumnAnalysisResult?
+    
+    enum CodingKeys: String, CodingKey {
+        case success
+        case imported
+        case updated
+        case errors
+        case warnings
+        case clarifications
+        case analysisResult = "analysis_result"
+    }
+}
+
+struct ImportError: Codable {
+    let row: Int
+    let error: String
+}
+
+struct ImportWarning: Codable {
+    let row: Int
+    let warning: String
+}
+
+struct ClarificationRequest: Codable {
+    let column: String
+    let issue: String
+    let sampleValues: [String]
+    let suggestedMappings: [SuggestedMapping]
+    
+    enum CodingKeys: String, CodingKey {
+        case column
+        case issue
+        case sampleValues = "sample_values"
+        case suggestedMappings = "suggested_mappings"
+    }
+}
+
+struct SuggestedMapping: Codable {
+    let field: String
+    let confidence: Double
+    let reasoning: String
+}
+
+struct ColumnAnalysisResult: Codable {
+    let mappings: [String: String]
+    let sampleRows: [[String: String]]?
+    let confidence: Double
+    let detectedFormat: String?
+    
+    enum CodingKeys: String, CodingKey {
+        case mappings
+        case sampleRows = "sample_rows"
+        case confidence
+        case detectedFormat = "detected_format"
+    }
+}
+
 struct TimeCard: Codable, Identifiable {
     let id: String
     let employeeId: String?
@@ -926,6 +1512,128 @@ struct BookkeepingEntry: Codable, Identifiable {
     }
 }
 
+struct BookkeepingPayrollSummary: Codable {
+    let totalRuns: Int?
+    let totalGross: Double?
+    let totalTaxes: Double?
+    let totalDeductions: Double?
+    let totalNet: Double?
+    let employeeCount: Int?
+    let runs: [PayrollRunSummary]?
+    
+    enum CodingKeys: String, CodingKey {
+        case totalRuns = "totalRuns"
+        case totalGross = "totalGross"
+        case totalTaxes = "totalTaxes"
+        case totalDeductions = "totalDeductions"
+        case totalNet = "totalNet"
+        case employeeCount = "employeeCount"
+        case runs
+    }
+}
+
+struct PayrollRunSummary: Codable, Identifiable {
+    let id: String
+    let runNumber: String?
+    let payDate: String?
+    let totalGross: Double?
+    let totalTaxes: Double?
+    let totalDeductions: Double?
+    let totalNet: Double?
+    let employeeCount: Int?
+    
+    enum CodingKeys: String, CodingKey {
+        case id
+        case runNumber = "runNumber"
+        case payDate = "payDate"
+        case totalGross = "totalGross"
+        case totalTaxes = "totalTaxes"
+        case totalDeductions = "totalDeductions"
+        case totalNet = "totalNet"
+        case employeeCount = "employeeCount"
+    }
+}
+
+struct TransactionCategory: Codable {
+    let category: String
+    let accountCode: String?
+    let taxDeductible: Bool?
+    let notes: String?
+}
+
+struct ReconciliationResult: Codable {
+    let matched: Int?
+    let unmatched: Int?
+    let discrepancies: [ReconciliationDiscrepancy]?
+}
+
+struct ReconciliationDiscrepancy: Codable {
+    let type: String?
+    let invoiceId: String?
+    let invoiceNumber: String?
+    let expected: Double?
+    let actual: Double?
+    let difference: Double?
+}
+
+struct BookkeepingReport: Codable {
+    let period: ReportPeriod?
+    let income: ReportIncome?
+    let expenses: ReportExpenses?
+    let profit: Double?
+    let transactions: [BookkeepingTransaction]?
+}
+
+struct ReportPeriod: Codable {
+    let start: String?
+    let end: String?
+}
+
+struct ReportIncome: Codable {
+    let total: Double?
+    let byCategory: [String: Double]?
+    let byCustomer: [String: Double]?
+}
+
+struct ReportExpenses: Codable {
+    let total: Double?
+    let byCategory: [String: Double]?
+    let bySupplier: [String: Double]?
+}
+
+struct BookkeepingTransaction: Codable, Identifiable {
+    let id: String
+    let date: String?
+    let description: String?
+    let amount: Double?
+    let type: String?
+    let category: String?
+    let accountCode: String?
+    let invoiceId: String?
+    let paymentId: String?
+    let notes: String?
+}
+
+struct BookkeepingTrends: Codable {
+    let months: Int?
+    let trends: [TrendData]?
+    let summary: TrendSummary?
+}
+
+struct TrendData: Codable {
+    let month: String?
+    let income: Double?
+    let expenses: Double?
+    let profit: Double?
+}
+
+struct TrendSummary: Codable {
+    let averageIncome: Double?
+    let averageExpenses: Double?
+    let averageProfit: Double?
+    let growthRate: Double?
+}
+
 struct TaxSummary: Codable {
     let totalTax: Double?
     let totalIncome: Double?
@@ -1012,11 +1720,24 @@ struct LegalDocument: Codable, Identifiable {
 struct SyncStatus: Codable {
     let status: String?
     let lastSync: String?
+    let services: SyncServices?
     
     enum CodingKeys: String, CodingKey {
         case status
-        case lastSync = "last_sync"
+        case lastSync = "lastSync"
+        case services
     }
+}
+
+struct SyncServices: Codable {
+    let jobs: SyncServiceStatus?
+    let customers: SyncServiceStatus?
+    let invoices: SyncServiceStatus?
+}
+
+struct SyncServiceStatus: Codable {
+    let lastSync: String?
+    let status: String?
 }
 
 struct BankAccount: Codable, Identifiable {

@@ -15,45 +15,51 @@ struct BookkeepingView: View {
     @State private var endDate = Date()
     @State private var showCreateModal = false
     
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.appTheme) private var theme
+    
     var body: some View {
-        VStack {
-            HStack {
-                DatePicker("Start", selection: $startDate, displayedComponents: .date)
-                DatePicker("End", selection: $endDate, displayedComponents: .date)
-                Button("Load") {
-                    Task {
-                        await loadEntries()
+        ZStack {
+            theme.background(for: scheme).ignoresSafeArea()
+            VStack {
+                HStack {
+                    DatePicker("Start", selection: $startDate, displayedComponents: .date)
+                    DatePicker("End", selection: $endDate, displayedComponents: .date)
+                    Button("Load") {
+                        Task {
+                            await loadEntries()
+                        }
+                    }
+                    Spacer()
+                    Button(action: { showCreateModal = true }) {
+                        Image(systemName: "plus")
                     }
                 }
-                Spacer()
-                Button(action: { showCreateModal = true }) {
-                    Image(systemName: "plus")
-                }
-            }
-            .padding()
-            
-            if isLoading {
-                ProgressView("Loading entries...")
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-            } else if let error = errorMessage {
-                Text("Error: \(error)")
-                    .foregroundColor(.red)
-                    .padding()
-            } else {
-                List(entries) { entry in
-                    NavigationLink(destination: BookkeepingEntryDetailView(entry: entry)) {
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(entry.description ?? "Entry")
-                                .font(.headline)
-                            if let amount = entry.amount {
-                                Text("$\(String(format: "%.2f", amount))")
-                                    .font(.subheadline)
-                                    .fontWeight(.semibold)
-                            }
-                            if let date = entry.date {
-                                Text(formatDate(date))
-                                    .font(.caption)
-                                    .foregroundColor(.secondary)
+                .padding()
+                
+                if isLoading {
+                    ProgressView("Loading entries...")
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                } else if let error = errorMessage {
+                    Text("Error: \(error)")
+                        .foregroundColor(.red)
+                        .padding()
+                } else {
+                    List(entries) { entry in
+                        NavigationLink(destination: BookkeepingEntryDetailView(entry: entry)) {
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text(entry.description ?? "Entry")
+                                    .font(.headline)
+                                if let amount = entry.amount {
+                                    Text("$\(String(format: "%.2f", amount))")
+                                        .font(.subheadline)
+                                        .fontWeight(.semibold)
+                                }
+                                if let date = entry.date {
+                                    Text(formatDate(date))
+                                        .font(.caption)
+                                        .foregroundColor(.secondary)
+                                }
                             }
                         }
                     }
@@ -112,31 +118,39 @@ struct BookkeepingView: View {
 struct BookkeepingEntryDetailView: View {
     let entry: BookkeepingEntry
     
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.appTheme) private var theme
+    
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
-                Text(entry.description ?? "Entry Details")
-                    .font(.largeTitle)
-                    .fontWeight(.bold)
-                
-                if let amount = entry.amount {
-                    Text("Amount: $\(String(format: "%.2f", amount))")
-                        .font(.headline)
+        ZStack {
+            theme.background(for: scheme).ignoresSafeArea()
+            ScrollView {
+                VStack(alignment: .leading, spacing: 16) {
+                    Text(entry.description ?? "Entry Details")
+                        .font(.largeTitle)
+                        .fontWeight(.bold)
+                    
+                    if let amount = entry.amount {
+                        Text("Amount: $\(String(format: "%.2f", amount))")
+                            .font(.headline)
+                    }
+                    
+                    if let category = entry.category {
+                        Text("Category: \(category)")
+                    }
+                    
+                    if let date = entry.date {
+                        Text("Date: \(date)")
+                    }
                 }
-                
-                if let category = entry.category {
-                    Text("Category: \(category)")
-                        .font(.body)
-                }
-                
-                if let date = entry.date {
-                    Text("Date: \(date)")
-                        .font(.body)
-                }
+                .padding()
+                .background(theme.surface(for: scheme))
+                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .shadow(color: .black.opacity(0.06), radius: 8, y: 4)
             }
+            .scrollIndicators(.hidden)
             .padding()
         }
-        .navigationTitle("Entry Details")
     }
 }
 
@@ -145,17 +159,39 @@ struct CreateBookkeepingEntryView: View {
     @Environment(\.dismiss) var dismiss
     @State private var description: String = ""
     @State private var amount: String = ""
-    @State private var category: String = ""
+    @State private var type: String = "expense"
+    @State private var date = Date()
     @State private var isSaving = false
+    @State private var categorizedCategory: String? = nil
+    @State private var isCategorizing = false
     
     var body: some View {
-        NavigationView {
+        NavigationStack {
             Form {
                 TextField("Description", text: $description)
                 TextField("Amount", text: $amount)
-                TextField("Category", text: $category)
+                Picker("Type", selection: $type) {
+                    Text("Expense").tag("expense")
+                    Text("Income").tag("income")
+                }
+                DatePicker("Date", selection: $date, displayedComponents: .date)
+                
+                if let category = categorizedCategory {
+                    HStack {
+                        Text("AI Category:")
+                        Text(category)
+                            .fontWeight(.semibold)
+                            .foregroundColor(.blue)
+                    }
+                }
+                
+                Button("Categorize with AI") {
+                    Task {
+                        await categorizeWithAI()
+                    }
+                }
+                .disabled(isCategorizing || description.isEmpty || amount.isEmpty)
             }
-            .navigationTitle("Create Entry")
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel") {
@@ -168,18 +204,55 @@ struct CreateBookkeepingEntryView: View {
                             await saveEntry()
                         }
                     }
-                    .disabled(isSaving || description.isEmpty)
+                    .disabled(isSaving || description.isEmpty || amount.isEmpty)
                 }
+            }
+            .formStyle(.grouped)
+            .scrollContentBackground(.hidden)
+            .presentationDetents([.medium, .large])
+            .presentationDragIndicator(.visible)
+        }
+    }
+    
+    private func categorizeWithAI() async {
+        guard let amountValue = Double(amount) else { return }
+        isCategorizing = true
+        
+        let formatter = ISO8601DateFormatter()
+        formatter.formatOptions = [.withFullDate]
+        let dateString = formatter.string(from: date)
+        
+        do {
+            let category = try await APIService.shared.categorizeTransaction(
+                description: description,
+                amount: amountValue,
+                type: type,
+                date: dateString
+            )
+            await MainActor.run {
+                self.categorizedCategory = category.category
+                self.isCategorizing = false
+            }
+        } catch {
+            await MainActor.run {
+                self.isCategorizing = false
             }
         }
     }
     
     private func saveEntry() async {
         isSaving = true
+        let formatter = ISO8601DateFormatter()
+        formatter.formatOptions = [.withFullDate]
+        let dateString = formatter.string(from: date)
+        
         do {
-            var data: [String: Any?] = ["description": description]
+            var data: [String: Any?] = [
+                "description": description,
+                "date": dateString,
+                "type": type
+            ]
             if let amountValue = Double(amount) { data["amount"] = amountValue }
-            if !category.isEmpty { data["category"] = category }
             
             _ = try await APIService.shared.createBookkeepingEntry(data: data)
             await MainActor.run {

@@ -48,6 +48,10 @@ services:
       - service-department-network
     restart: unless-stopped
     command: npm run dev
+    # Increased resources for AI processing
+    mem_limit: 4g
+    mem_reservation: 2g
+    cpus: 2.0
 
 volumes:
   postgres_data:

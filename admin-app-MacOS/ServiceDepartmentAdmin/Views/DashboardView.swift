@@ -15,69 +15,67 @@ struct DashboardView: View {
     @State private var customersCount: Int = 0
     @State private var employeesCount: Int = 0
     @State private var recentJobs: [Job] = []
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.appTheme) private var theme
     
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 20) {
-                Text("Dashboard")
-                    .font(.largeTitle)
-                    .fontWeight(.bold)
-                    .padding(.horizontal)
-                
-                if isLoading {
-                    ProgressView("Loading...")
+        ZStack {
+            theme.background(for: scheme).ignoresSafeArea()
+            ScrollView {
+                VStack(alignment: .leading, spacing: 20) {
+                    Text("Dashboard")
+                        .font(.largeTitle)
+                        .fontWeight(.bold)
+                        .padding(.horizontal)
+                    if isLoading {
+                        ProgressView("Loading...")
+                            .frame(maxWidth: .infinity)
+                            .padding()
+                    } else if let error = errorMessage {
+                        VStack(spacing: 16) {
+                            Image(systemName: "exclamationmark.triangle")
+                                .font(.largeTitle)
+                                .foregroundColor(.orange)
+                            Text("Unable to Load Dashboard")
+                                .font(.headline)
+                            Text(error)
+                                .font(.body)
+                                .foregroundColor(.secondary)
+                                .multilineTextAlignment(.center)
+                                .padding(.horizontal)
+                            Button("Retry") { Task { await loadDashboard() } }
+                                .buttonStyle(.borderedProminent)
+                        }
                         .frame(maxWidth: .infinity)
                         .padding()
-                } else if let error = errorMessage {
-                    VStack(spacing: 16) {
-                        Image(systemName: "exclamationmark.triangle")
-                            .font(.largeTitle)
-                            .foregroundColor(.orange)
-                        
-                        Text("Unable to Load Dashboard")
-                            .font(.headline)
-                        
-                        Text(error)
-                            .font(.body)
-                            .foregroundColor(.secondary)
-                            .multilineTextAlignment(.center)
-                            .padding(.horizontal)
-                        
-                        Button("Retry") {
-                            Task {
-                                await loadDashboard()
-                            }
+                        .background(theme.surface(for: scheme))
+                        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                        .shadow(color: .black.opacity(0.06), radius: 8, y: 4)
+                        .padding(.horizontal)
+                    } else {
+                        LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible()), GridItem(.flexible()), GridItem(.flexible())], spacing: 16) {
+                            MetricCard(title: "Jobs", value: "\(jobsCount)", icon: "wrench.and.screwdriver.fill", color: .blue)
+                            MetricCard(title: "Customers", value: "\(customersCount)", icon: "person.2.fill", color: .green)
+                            MetricCard(title: "Employees", value: "\(employeesCount)", icon: "person.3.fill", color: .orange)
+                            MetricCard(title: "System Status", value: healthData?.status ?? "Unknown", icon: "heart.fill", color: (healthData?.status == "ok" || healthData?.status == "healthy") ? .green : .red)
                         }
-                        .buttonStyle(.borderedProminent)
-                    }
-                    .frame(maxWidth: .infinity)
-                    .padding()
-                } else {
-                    // Key Metrics
-                    LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible()), GridItem(.flexible()), GridItem(.flexible())], spacing: 16) {
-                        MetricCard(title: "Jobs", value: "\(jobsCount)", icon: "wrench.and.screwdriver.fill", color: .blue)
-                        MetricCard(title: "Customers", value: "\(customersCount)", icon: "person.2.fill", color: .green)
-                        MetricCard(title: "Employees", value: "\(employeesCount)", icon: "person.3.fill", color: .orange)
-                        MetricCard(title: "System Status", value: healthData?.status ?? "Unknown", icon: "heart.fill", color: (healthData?.status == "ok" || healthData?.status == "healthy") ? .green : .red)
-                    }
-                    .padding(.horizontal)
-                    
-                    // Recent Jobs
-                    if !recentJobs.isEmpty {
-                        VStack(alignment: .leading, spacing: 12) {
-                            Text("Recent Jobs")
-                                .font(.headline)
-                                .padding(.horizontal)
-                            
-                            ForEach(recentJobs.prefix(5)) { job in
-                                JobRowView(job: job)
+                        .padding(.horizontal)
+                        if !recentJobs.isEmpty {
+                            VStack(alignment: .leading, spacing: 12) {
+                                Text("Recent Jobs")
+                                    .font(.headline)
                                     .padding(.horizontal)
+                                ForEach(recentJobs.prefix(5)) { job in
+                                    JobRowView(job: job)
+                                        .padding(.horizontal)
+                                }
                             }
                         }
                     }
                 }
+                .padding(.vertical)
             }
-            .padding(.vertical)
+            .scrollIndicators(.hidden)
         }
         .refreshable {
             await loadDashboard()
@@ -185,6 +183,9 @@ struct MetricCard: View {
     let icon: String
     let color: Color
     
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.appTheme) private var theme
+    
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
@@ -200,13 +201,16 @@ struct MetricCard: View {
                 .foregroundColor(.secondary)
         }
         .padding()
-        .background(Color(NSColor.controlBackgroundColor))
+        .background(theme.surface(for: scheme))
         .cornerRadius(8)
     }
 }
 
 struct JobRowView: View {
     let job: Job
+    
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.appTheme) private var theme
     
     var body: some View {
         HStack {
@@ -222,7 +226,7 @@ struct JobRowView: View {
             Spacer()
         }
         .padding()
-        .background(Color(NSColor.controlBackgroundColor))
+        .background(theme.surface(for: scheme))
         .cornerRadius(8)
     }
 }
