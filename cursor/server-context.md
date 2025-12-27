@@ -6,6 +6,17 @@
 
 See `context-docs/BACKEND_SERVER_MANAGEMENT.md` for complete procedures.
 
+## Server File Locations
+
+**Base Directory**: `/home/andrew/Documents/fs-tech/service-department`
+
+**Backend Directory**: `/home/andrew/Documents/fs-tech/service-department/backend`
+
+**Docker Compose**: `/home/andrew/Documents/fs-tech/service-department/docker-compose.yml`
+
+For complete file locations and Docker container information, see:
+- `context-docs/BACKEND_SERVER_CONTEXT.md` - Complete server context with all paths
+
 ### Quick Deployment Checklist:
 1. SSH: `ssh andrew@192.168.4.100`
 2. Pull code: `git pull` (if using git)

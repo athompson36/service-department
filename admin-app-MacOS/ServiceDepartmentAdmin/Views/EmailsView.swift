@@ -10,7 +10,7 @@ import SwiftUI
 struct EmailsView: View {
     @State private var emails: [Email] = []
     @State private var isLoading = false
-    @State private var errorMessage: String?
+    @State private var error: ErrorState?
     @State private var selectedFolder: EmailFolder = .inbox
     @State private var searchText: String = ""
     @Environment(\.colorScheme) private var scheme
@@ -57,10 +57,23 @@ struct EmailsView: View {
                 if isLoading {
                     ProgressView("Loading emails...")
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
-                } else if let error = errorMessage {
-                    Text("Error: \(error)")
-                        .foregroundColor(.red)
-                        .padding()
+                } else if let error = error {
+                    ErrorView(error: error) {
+                        Task {
+                            await loadEmails()
+                        }
+                    }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                } else if filteredEmails.isEmpty {
+                    EmptyStateView(
+                        icon: "envelope",
+                        title: "No Emails",
+                        message: searchText.isEmpty
+                            ? "No emails in \(selectedFolder.rawValue)"
+                            : "No emails found matching '\(searchText)'",
+                        actionTitle: nil,
+                        action: nil
+                    )
                 } else {
                     List(filteredEmails) { email in
                         NavigationLink(destination: EmailDetailView(email: email)) {
@@ -94,7 +107,7 @@ struct EmailsView: View {
     
     private func loadEmails() async {
         isLoading = true
-        errorMessage = nil
+        error = nil
         
         do {
             let emailsResult = try await APIService.shared.getEmails(folder: selectedFolder.rawValue.lowercased())
@@ -103,8 +116,10 @@ struct EmailsView: View {
                 self.isLoading = false
             }
         } catch {
+            let errorState = ErrorHandler.handle(error)
+            ErrorLoggingService.shared.log(error, context: "EmailsView")
             await MainActor.run {
-                self.errorMessage = error.localizedDescription
+                self.error = errorState
                 self.isLoading = false
             }
         }

@@ -8,6 +8,10 @@
 
 /* Begin PBXBuildFile section */
 		49428A932EFD283E00428F18 /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 49428A922EFD283E00428F18 /* Theme.swift */; };
+		497CA3BC2EFF56D2002597DE /* ErrorHandling.swift in Sources */ = {isa = PBXBuildFile; fileRef = 497CA3BB2EFF56D2002597DE /* ErrorHandling.swift */; };
+		497CA3BE2EFF56E3002597DE /* UIComponents.swift in Sources */ = {isa = PBXBuildFile; fileRef = 497CA3BD2EFF56E3002597DE /* UIComponents.swift */; };
+		497CA3C02EFF56ED002597DE /* ViewModifiers.swift in Sources */ = {isa = PBXBuildFile; fileRef = 497CA3BF2EFF56ED002597DE /* ViewModifiers.swift */; };
+		497CA3C22EFF5722002597DE /* BUILD_FIXES_SUMMARY.md in Resources */ = {isa = PBXBuildFile; fileRef = 497CA3C12EFF5722002597DE /* BUILD_FIXES_SUMMARY.md */; };
 		AA0001 /* ServiceDepartmentAdminApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000 /* ServiceDepartmentAdminApp.swift */; };
 		AA0003 /* LoginView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0002 /* LoginView.swift */; };
 		AA0005 /* MainView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0004 /* MainView.swift */; };
@@ -38,10 +42,20 @@
 		AA0055 /* APIService.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0054 /* APIService.swift */; };
 		AA0057 /* KeychainService.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0056 /* KeychainService.swift */; };
 		AA0077 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = AA0078 /* Assets.xcassets */; };
+		AA0085 /* ValidatedTextField.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0079 /* ValidatedTextField.swift */; };
+		AA0086 /* ExportMenu.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0080 /* ExportMenu.swift */; };
+		AA0087 /* ExportService.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0081 /* ExportService.swift */; };
+		AA0088 /* Validators.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0082 /* Validators.swift */; };
+		AA0089 /* ValidationRule.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0083 /* ValidationRule.swift */; };
+		AA0090 /* FormValidator.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0084 /* FormValidator.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
 		49428A922EFD283E00428F18 /* Theme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Theme.swift; sourceTree = "<group>"; };
+		497CA3BB2EFF56D2002597DE /* ErrorHandling.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ErrorHandling.swift; sourceTree = "<group>"; };
+		497CA3BD2EFF56E3002597DE /* UIComponents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UIComponents.swift; sourceTree = "<group>"; };
+		497CA3BF2EFF56ED002597DE /* ViewModifiers.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ViewModifiers.swift; sourceTree = "<group>"; };
+		497CA3C12EFF5722002597DE /* BUILD_FIXES_SUMMARY.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = BUILD_FIXES_SUMMARY.md; sourceTree = "<group>"; };
 		AA0000 /* ServiceDepartmentAdminApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ServiceDepartmentAdminApp.swift; sourceTree = "<group>"; };
 		AA0002 /* LoginView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LoginView.swift; sourceTree = "<group>"; };
 		AA0004 /* MainView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MainView.swift; sourceTree = "<group>"; };
@@ -73,6 +87,12 @@
 		AA0056 /* KeychainService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeychainService.swift; sourceTree = "<group>"; };
 		AA0058 /* ServiceDepartmentAdmin.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = ServiceDepartmentAdmin.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		AA0078 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		AA0079 /* ValidatedTextField.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ValidatedTextField.swift; sourceTree = "<group>"; };
+		AA0080 /* ExportMenu.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExportMenu.swift; sourceTree = "<group>"; };
+		AA0081 /* ExportService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExportService.swift; sourceTree = "<group>"; };
+		AA0082 /* Validators.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Validators.swift; sourceTree = "<group>"; };
+		AA0083 /* ValidationRule.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ValidationRule.swift; sourceTree = "<group>"; };
+		AA0084 /* FormValidator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FormValidator.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -100,6 +120,7 @@
 				AA0000 /* ServiceDepartmentAdminApp.swift */,
 				AA0078 /* Assets.xcassets */,
 				AA0063 /* Views */,
+				AA0091 /* Components */,
 				AA0064 /* Services */,
 				AA0065 /* Utils */,
 			);
@@ -142,6 +163,10 @@
 				AA0046 /* PaymentsView.swift */,
 				AA0048 /* ReportsView.swift */,
 				AA0050 /* SystemUtilitiesView.swift */,
+				497CA3BB2EFF56D2002597DE /* ErrorHandling.swift */,
+				497CA3BD2EFF56E3002597DE /* UIComponents.swift */,
+				497CA3BF2EFF56ED002597DE /* ViewModifiers.swift */,
+				497CA3C12EFF5722002597DE /* BUILD_FIXES_SUMMARY.md */,
 			);
 			path = Views;
 			sourceTree = "<group>";
@@ -151,6 +176,7 @@
 			children = (
 				AA0052 /* AuthenticationManager.swift */,
 				AA0054 /* APIService.swift */,
+				AA0081 /* ExportService.swift */,
 				49428A922EFD283E00428F18 /* Theme.swift */,
 			);
 			path = Services;
@@ -160,8 +186,28 @@
 			isa = PBXGroup;
 			children = (
 				AA0056 /* KeychainService.swift */,
+				AA0092 /* Validation */,
 			);
 			path = Utils;
+			sourceTree = "<group>";
+		};
+		AA0091 /* Components */ = {
+			isa = PBXGroup;
+			children = (
+				AA0079 /* ValidatedTextField.swift */,
+				AA0080 /* ExportMenu.swift */,
+			);
+			path = Components;
+			sourceTree = "<group>";
+		};
+		AA0092 /* Validation */ = {
+			isa = PBXGroup;
+			children = (
+				AA0082 /* Validators.swift */,
+				AA0083 /* ValidationRule.swift */,
+				AA0084 /* FormValidator.swift */,
+			);
+			path = Validation;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -217,6 +263,7 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				497CA3C22EFF5722002597DE /* BUILD_FIXES_SUMMARY.md in Resources */,
 				AA0077 /* Assets.xcassets in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -237,13 +284,16 @@
 				AA0013 /* EmployeesView.swift in Sources */,
 				AA0015 /* SettingsView.swift in Sources */,
 				AA0017 /* HealthView.swift in Sources */,
+				497CA3C02EFF56ED002597DE /* ViewModifiers.swift in Sources */,
 				AA0019 /* AIAgentsView.swift in Sources */,
 				AA0021 /* BookkeepingView.swift in Sources */,
 				AA0023 /* TaxView.swift in Sources */,
 				AA0025 /* ComplianceView.swift in Sources */,
+				497CA3BC2EFF56D2002597DE /* ErrorHandling.swift in Sources */,
 				AA0027 /* LegalAidView.swift in Sources */,
 				AA0029 /* SyncManagementView.swift in Sources */,
 				AA0031 /* MaterialsView.swift in Sources */,
+				497CA3BE2EFF56E3002597DE /* UIComponents.swift in Sources */,
 				AA0033 /* QuotesView.swift in Sources */,
 				AA0035 /* TimeCardsView.swift in Sources */,
 				AA0037 /* PayrollView.swift in Sources */,
@@ -258,6 +308,12 @@
 				49428A932EFD283E00428F18 /* Theme.swift in Sources */,
 				AA0055 /* APIService.swift in Sources */,
 				AA0057 /* KeychainService.swift in Sources */,
+				AA0085 /* ValidatedTextField.swift in Sources */,
+				AA0086 /* ExportMenu.swift in Sources */,
+				AA0087 /* ExportService.swift in Sources */,
+				AA0088 /* Validators.swift in Sources */,
+				AA0089 /* ValidationRule.swift in Sources */,
+				AA0090 /* FormValidator.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

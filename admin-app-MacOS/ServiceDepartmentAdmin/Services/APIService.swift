@@ -194,6 +194,10 @@ class APIService {
         return response.data
     }
     
+    func deleteEmployee(id: String) async throws {
+        _ = try await request(endpoint: "/employees/\(id)", method: "DELETE", body: nil) as EmptyResponse
+    }
+    
     // MARK: - Invoices
     
     func getInvoices() async throws -> [Invoice] {
@@ -282,6 +286,20 @@ class APIService {
     func getSupplier(id: String) async throws -> Supplier {
         let response: APIResponseWrapper<Supplier> = try await request(endpoint: "/suppliers/\(id)", method: "GET")
         return response.data
+    }
+    
+    func createSupplier(data: [String: Any?]) async throws -> Supplier {
+        let response: APIResponseWrapper<Supplier> = try await request(endpoint: "/suppliers", method: "POST", body: data)
+        return response.data
+    }
+    
+    func updateSupplier(id: String, data: [String: Any?]) async throws -> Supplier {
+        let response: APIResponseWrapper<Supplier> = try await request(endpoint: "/suppliers/\(id)", method: "PUT", body: data)
+        return response.data
+    }
+    
+    func deleteSupplier(id: String) async throws {
+        _ = try await request(endpoint: "/suppliers/\(id)", method: "DELETE", body: nil) as EmptyResponse
     }
     
     // MARK: - Vendor Material Import
@@ -437,8 +455,23 @@ class APIService {
     }
     
     func getAllTimeCards(startDate: String, endDate: String) async throws -> [TimeCard] {
-        // Backend doesn't have a standalone /time-cards endpoint
-        return []
+        let params = "startDate=\(startDate)&endDate=\(endDate)"
+        let response: APIResponseWrapper<[TimeCard]> = try await request(endpoint: "/time-cards?\(params)", method: "GET")
+        return response.data
+    }
+    
+    func createTimeCard(data: [String: Any?]) async throws -> TimeCard {
+        let response: APIResponseWrapper<TimeCard> = try await request(endpoint: "/time-cards", method: "POST", body: data)
+        return response.data
+    }
+    
+    func updateTimeCard(id: String, data: [String: Any?]) async throws -> TimeCard {
+        let response: APIResponseWrapper<TimeCard> = try await request(endpoint: "/time-cards/\(id)", method: "PUT", body: data)
+        return response.data
+    }
+    
+    func deleteTimeCard(id: String) async throws {
+        _ = try await request(endpoint: "/time-cards/\(id)", method: "DELETE", body: nil) as EmptyResponse
     }
     
     // MARK: - Payroll
@@ -532,6 +565,20 @@ class APIService {
         let queryString = params.isEmpty ? "" : "?\(params.joined(separator: "&"))"
         let response: APIResponseWrapper<[Schedule]> = try await request(endpoint: "/scheduling/upcoming\(queryString)", method: "GET")
         return response.data
+    }
+    
+    func createSchedule(data: [String: Any?]) async throws -> Schedule {
+        let response: APIResponseWrapper<Schedule> = try await request(endpoint: "/scheduling", method: "POST", body: data)
+        return response.data
+    }
+    
+    func updateSchedule(id: String, data: [String: Any?]) async throws -> Schedule {
+        let response: APIResponseWrapper<Schedule> = try await request(endpoint: "/scheduling/\(id)", method: "PUT", body: data)
+        return response.data
+    }
+    
+    func deleteSchedule(id: String) async throws {
+        _ = try await request(endpoint: "/scheduling/\(id)", method: "DELETE", body: nil) as EmptyResponse
     }
     
     // MARK: - Emails
@@ -677,11 +724,39 @@ class APIService {
         return response.data
     }
     
+    func createComplianceItem(data: [String: Any?]) async throws -> ComplianceItem {
+        let response: APIResponseWrapper<ComplianceItem> = try await request(endpoint: "/compliance/items", method: "POST", body: data)
+        return response.data
+    }
+    
+    func updateComplianceItem(id: String, data: [String: Any?]) async throws -> ComplianceItem {
+        let response: APIResponseWrapper<ComplianceItem> = try await request(endpoint: "/compliance/items/\(id)", method: "PUT", body: data)
+        return response.data
+    }
+    
+    func deleteComplianceItem(id: String) async throws {
+        _ = try await request(endpoint: "/compliance/items/\(id)", method: "DELETE", body: nil) as EmptyResponse
+    }
+    
     // MARK: - Legal
     
     func getLegalDocuments() async throws -> [LegalDocument] {
         let response: APIResponseWrapper<[LegalDocument]> = try await request(endpoint: "/legal/documents", method: "GET")
         return response.data
+    }
+    
+    func createLegalDocument(data: [String: Any?]) async throws -> LegalDocument {
+        let response: APIResponseWrapper<LegalDocument> = try await request(endpoint: "/legal/documents", method: "POST", body: data)
+        return response.data
+    }
+    
+    func updateLegalDocument(id: String, data: [String: Any?]) async throws -> LegalDocument {
+        let response: APIResponseWrapper<LegalDocument> = try await request(endpoint: "/legal/documents/\(id)", method: "PUT", body: data)
+        return response.data
+    }
+    
+    func deleteLegalDocument(id: String) async throws {
+        _ = try await request(endpoint: "/legal/documents/\(id)", method: "DELETE", body: nil) as EmptyResponse
     }
     
     // MARK: - Sync
@@ -709,11 +784,39 @@ class APIService {
         return response.data
     }
     
+    func createBankAccount(data: [String: Any?]) async throws -> BankAccount {
+        let response: APIResponseWrapper<BankAccount> = try await request(endpoint: "/bank-accounts", method: "POST", body: data)
+        return response.data
+    }
+    
+    func updateBankAccount(id: String, data: [String: Any?]) async throws -> BankAccount {
+        let response: APIResponseWrapper<BankAccount> = try await request(endpoint: "/bank-accounts/\(id)", method: "PUT", body: data)
+        return response.data
+    }
+    
+    func deleteBankAccount(id: String) async throws {
+        _ = try await request(endpoint: "/bank-accounts/\(id)", method: "DELETE", body: nil) as EmptyResponse
+    }
+    
     // MARK: - AI Agents
     
     func getAIAgents() async throws -> [AIAgent] {
         let response: APIResponseWrapper<[AIAgent]> = try await request(endpoint: "/ai-agents", method: "GET")
         return response.data
+    }
+    
+    func createAIAgent(data: [String: Any?]) async throws -> AIAgent {
+        let response: APIResponseWrapper<AIAgent> = try await request(endpoint: "/ai-agents", method: "POST", body: data)
+        return response.data
+    }
+    
+    func updateAIAgent(id: String, data: [String: Any?]) async throws -> AIAgent {
+        let response: APIResponseWrapper<AIAgent> = try await request(endpoint: "/ai-agents/\(id)", method: "PUT", body: data)
+        return response.data
+    }
+    
+    func deleteAIAgent(id: String) async throws {
+        _ = try await request(endpoint: "/ai-agents/\(id)", method: "DELETE", body: nil) as EmptyResponse
     }
     
     // MARK: - Generic Request
@@ -1245,7 +1348,9 @@ enum APIError: LocalizedError {
 struct Invoice: Codable, Identifiable {
     let id: String
     let invoiceNumber: String?
+    let customerId: String?
     let customerName: String?
+    let jobId: String?
     let total: Double?
     let status: String?
     let createdAt: String?
@@ -1253,7 +1358,9 @@ struct Invoice: Codable, Identifiable {
     enum CodingKeys: String, CodingKey {
         case id
         case invoiceNumber = "invoice_number"
+        case customerId = "customer_id"
         case customerName = "customer_name"
+        case jobId = "job_id"
         case total
         case status
         case createdAt = "created_at"
@@ -1400,6 +1507,7 @@ struct TimeCard: Codable, Identifiable {
 
 struct Payment: Codable, Identifiable {
     let id: String
+    let invoiceId: String?
     let amount: Double?
     let invoiceNumber: String?
     let customerName: String?
@@ -1409,6 +1517,7 @@ struct Payment: Codable, Identifiable {
     
     enum CodingKeys: String, CodingKey {
         case id
+        case invoiceId = "invoice_id"
         case amount
         case invoiceNumber = "invoice_number"
         case customerName = "customer_name"

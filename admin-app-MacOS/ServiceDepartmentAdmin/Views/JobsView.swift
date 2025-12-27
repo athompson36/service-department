@@ -10,7 +10,7 @@ import SwiftUI
 struct JobsView: View {
     @State private var jobs: [Job] = []
     @State private var isLoading = false
-    @State private var errorMessage: String?
+    @State private var error: ErrorState?
     @State private var searchText: String = ""
     @State private var showCreateModal = false
     @Environment(\.colorScheme) private var scheme
@@ -43,17 +43,23 @@ struct JobsView: View {
                 if isLoading {
                     ProgressView("Loading jobs...")
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
-                } else if let error = errorMessage {
-                    VStack {
-                        Text("Error: \(error)")
-                            .foregroundColor(.red)
-                        Button("Retry") {
-                            Task {
-                                await loadJobs()
-                            }
+                } else if let error = error {
+                    ErrorView(error: error) {
+                        Task {
+                            await loadJobs()
                         }
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
+                } else if filteredJobs.isEmpty {
+                    EmptyStateView(
+                        icon: "wrench.and.screwdriver",
+                        title: "No Jobs",
+                        message: searchText.isEmpty 
+                            ? "Get started by creating your first job"
+                            : "No jobs found matching '\(searchText)'",
+                        actionTitle: searchText.isEmpty ? "Create Job" : nil,
+                        action: searchText.isEmpty ? { showCreateModal = true } : nil
+                    )
                 } else {
                     List(filteredJobs) { job in
                         NavigationLink(destination: JobDetailView(job: job)) {
@@ -72,6 +78,15 @@ struct JobsView: View {
             }
         }
         .navigationTitle("Jobs")
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                ExportMenu(onExportCSV: {
+                    Task {
+                        await exportJobs()
+                    }
+                })
+            }
+        }
         .refreshable {
             await loadJobs()
         }
@@ -89,7 +104,7 @@ struct JobsView: View {
     
     private func loadJobs() async {
         isLoading = true
-        errorMessage = nil
+        error = nil
         
         do {
             let jobsResult = try await APIService.shared.getJobs()
@@ -98,9 +113,29 @@ struct JobsView: View {
                 self.isLoading = false
             }
         } catch {
+            let errorState = ErrorHandler.handle(error)
+            ErrorLoggingService.shared.log(error, context: "JobsView")
             await MainActor.run {
-                self.errorMessage = error.localizedDescription
+                self.error = errorState
                 self.isLoading = false
+            }
+        }
+    }
+    
+    private func exportJobs() async {
+        do {
+            let dataToExport = searchText.isEmpty ? jobs : filteredJobs
+            let fileURL = try ExportService.shared.exportJobs(dataToExport)
+            await MainActor.run {
+                ExportService.shared.presentSavePanel(fileURL: fileURL, fileName: "jobs_export") { _ in
+                    // Export completed
+                }
+            }
+        } catch {
+            let errorState = ErrorHandler.handle(error)
+            ErrorLoggingService.shared.log(error, context: "JobsView.exportJobs")
+            await MainActor.run {
+                self.error = errorState
             }
         }
     }
@@ -191,6 +226,7 @@ struct JobDetailView: View {
                 self.isLoading = false
             }
         } catch {
+            ErrorLoggingService.shared.log(error, context: "JobDetailView")
             await MainActor.run {
                 self.isLoading = false
             }
@@ -201,11 +237,15 @@ struct JobDetailView: View {
         isDeleting = true
         do {
             try await APIService.shared.deleteJob(id: job.id)
+            ErrorLoggingService.shared.logInfo("Deleted job: \(job.id)", context: "JobDetailView")
             await MainActor.run {
                 dismiss()
             }
         } catch {
+            _ = ErrorHandler.handle(error)
+            ErrorLoggingService.shared.log(error, context: "JobDetailView")
             await MainActor.run {
+                // Show error alert
                 isDeleting = false
             }
         }
@@ -219,11 +259,13 @@ struct CreateJobView: View {
     @State private var description: String = ""
     @State private var status: String = "pending"
     @State private var isSaving = false
+    @State private var error: ErrorState?
+    @State private var showSuccess = false
     
     var body: some View {
         NavigationStack {
             Form {
-                TextField("Title", text: $title)
+                ValidatedTextField("Title", text: $title, rules: [RequiredValidator()])
                 TextField("Description", text: $description, axis: .vertical)
                     .lineLimit(3...6)
                 Picker("Status", selection: $status) {
@@ -240,36 +282,53 @@ struct CreateJobView: View {
                     }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Save") {
-                        Task {
-                            await saveJob()
-                        }
-                    }
-                    .disabled(isSaving || title.isEmpty)
+                    AsyncButton("Save", action: {
+                        await saveJob()
+                    })
+                    .disabled(title.isEmpty)
                 }
             }
             .formStyle(.grouped)
             .scrollContentBackground(.hidden)
             .presentationDetents([.medium, .large])
             .presentationDragIndicator(.visible)
+            .errorAlert(error: $error)
+            .loadingOverlay(isLoading: isSaving, message: "Creating job...")
+            .alert("Success", isPresented: $showSuccess) {
+                Button("OK") {
+                    dismiss()
+                    onJobCreated()
+                }
+            } message: {
+                Text("Job created successfully")
+            }
         }
     }
     
     private func saveJob() async {
         isSaving = true
+        error = nil
+        
+        ErrorLoggingService.shared.logInfo("Creating job: \(title)", context: "CreateJobView")
+        
         do {
             _ = try await APIService.shared.createJob(data: [
                 "title": title,
-                "description": description,
+                "description": description.isEmpty ? nil : description,
                 "status": status
             ])
+            
             await MainActor.run {
-                dismiss()
-                onJobCreated()
+                isSaving = false
+                showSuccess = true
             }
         } catch {
-            // Handle error
-            isSaving = false
+            let errorState = ErrorHandler.handle(error)
+            ErrorLoggingService.shared.log(error, context: "CreateJobView")
+            await MainActor.run {
+                self.error = errorState
+                self.isSaving = false
+            }
         }
     }
 }
@@ -282,10 +341,12 @@ struct EditJobView: View {
     @State private var description: String = ""
     @State private var status: String = "pending"
     @State private var isSaving = false
+    @State private var error: ErrorState?
+    @State private var showSuccess = false
     
     var body: some View {
         Form {
-            TextField("Title", text: $title)
+            ValidatedTextField("Title", text: $title, rules: [RequiredValidator()])
             TextField("Description", text: $description, axis: .vertical)
                 .lineLimit(3...6)
             Picker("Status", selection: $status) {
@@ -302,16 +363,27 @@ struct EditJobView: View {
                 }
             }
             ToolbarItem(placement: .confirmationAction) {
-                Button("Save") {
-                    Task {
-                        await updateJob()
-                    }
-                }
-                .disabled(isSaving || title.isEmpty)
+                AsyncButton("Save", action: {
+                    await updateJob()
+                })
+                .disabled(title.isEmpty)
             }
         }
         .formStyle(.grouped)
         .scrollContentBackground(.hidden)
+        .errorAlert(error: $error, onRetry: {
+            Task {
+                await updateJob()
+            }
+        })
+        .loadingOverlay(isLoading: isSaving, message: "Updating job...")
+        .alert("Success", isPresented: $showSuccess) {
+            Button("OK") {
+                onJobUpdated()
+            }
+        } message: {
+            Text("Job updated successfully")
+        }
         .onAppear {
             title = job.title ?? ""
             description = job.description ?? ""
@@ -321,17 +393,28 @@ struct EditJobView: View {
     
     private func updateJob() async {
         isSaving = true
+        error = nil
+        
+        ErrorLoggingService.shared.logInfo("Updating job: \(job.id)", context: "EditJobView")
+        
         do {
             _ = try await APIService.shared.updateJob(id: job.id, data: [
                 "title": title,
-                "description": description,
+                "description": description.isEmpty ? nil : description,
                 "status": status
             ])
+            
             await MainActor.run {
-                onJobUpdated()
+                isSaving = false
+                showSuccess = true
             }
         } catch {
-            isSaving = false
+            let errorState = ErrorHandler.handle(error)
+            ErrorLoggingService.shared.log(error, context: "EditJobView")
+            await MainActor.run {
+                self.error = errorState
+                self.isSaving = false
+            }
         }
     }
 }

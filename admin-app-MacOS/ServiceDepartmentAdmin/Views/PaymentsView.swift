@@ -10,7 +10,7 @@ import SwiftUI
 struct PaymentsView: View {
     @State private var payments: [Payment] = []
     @State private var isLoading = false
-    @State private var errorMessage: String?
+    @State private var error: ErrorState?
     @State private var searchText: String = ""
     @State private var showCreateModal = false
     
@@ -44,10 +44,23 @@ struct PaymentsView: View {
                 if isLoading {
                     ProgressView("Loading payments...")
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
-                } else if let error = errorMessage {
-                    Text("Error: \(error)")
-                        .foregroundColor(.red)
-                        .padding()
+                } else if let error = error {
+                    ErrorView(error: error) {
+                        Task {
+                            await loadPayments()
+                        }
+                    }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                } else if filteredPayments.isEmpty {
+                    EmptyStateView(
+                        icon: "creditcard",
+                        title: "No Payments",
+                        message: searchText.isEmpty
+                            ? "Record your first payment to get started"
+                            : "No payments found matching '\(searchText)'",
+                        actionTitle: searchText.isEmpty ? "Record Payment" : nil,
+                        action: searchText.isEmpty ? { showCreateModal = true } : nil
+                    )
                 } else {
                     List(filteredPayments) { payment in
                         NavigationLink(destination: PaymentDetailView(payment: payment)) {
@@ -95,7 +108,7 @@ struct PaymentsView: View {
     
     private func loadPayments() async {
         isLoading = true
-        errorMessage = nil
+        error = nil
         
         do {
             let paymentsResult = try await APIService.shared.getPayments()
@@ -104,8 +117,10 @@ struct PaymentsView: View {
                 self.isLoading = false
             }
         } catch {
+            let errorState = ErrorHandler.handle(error)
+            ErrorLoggingService.shared.log(error, context: "PaymentsView")
             await MainActor.run {
-                self.errorMessage = error.localizedDescription
+                self.error = errorState
                 self.isLoading = false
             }
         }
@@ -215,6 +230,7 @@ struct PaymentDetailView: View {
                 self.isLoading = false
             }
         } catch {
+            ErrorLoggingService.shared.log(error, context: "PaymentDetailView")
             await MainActor.run {
                 self.isLoading = false
             }
@@ -225,10 +241,12 @@ struct PaymentDetailView: View {
         isDeleting = true
         do {
             try await APIService.shared.deletePayment(id: payment.id)
+            ErrorLoggingService.shared.logInfo("Deleted payment: \(payment.id)", context: "PaymentDetailView")
             await MainActor.run {
                 dismiss()
             }
         } catch {
+            ErrorLoggingService.shared.log(error, context: "PaymentDetailView")
             await MainActor.run {
                 isDeleting = false
             }
@@ -244,18 +262,30 @@ struct CreatePaymentView: View {
     @State private var paymentMethod: String = "cash"
     @State private var paymentDate = Date()
     @State private var isSaving = false
+    @State private var error: ErrorState?
+    @State private var showSuccess = false
+    @State private var invoices: [Invoice] = []
     
     var body: some View {
         NavigationStack {
             Form {
-                TextField("Invoice ID", text: $invoiceId)
-                TextField("Amount", text: $amount)
+                Picker("Invoice", selection: $invoiceId) {
+                    Text("Select Invoice").tag("")
+                    ForEach(invoices) { invoice in
+                        Text(invoice.invoiceNumber ?? "Invoice #\(invoice.id)").tag(invoice.id)
+                    }
+                }
+                .disabled(invoices.isEmpty)
+                
+                ValidatedTextField("Amount", text: $amount, rules: [RequiredValidator(), NumberValidator(min: 0.01)], placeholder: "0.00")
+                
                 Picker("Payment Method", selection: $paymentMethod) {
                     Text("Cash").tag("cash")
                     Text("Check").tag("check")
                     Text("Credit Card").tag("credit_card")
                     Text("Bank Transfer").tag("bank_transfer")
                 }
+                
                 DatePicker("Payment Date", selection: $paymentDate, displayedComponents: .date)
             }
             .navigationTitle("Create Payment")
@@ -266,21 +296,47 @@ struct CreatePaymentView: View {
                     }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Save") {
-                        Task {
-                            await savePayment()
-                        }
-                    }
-                    .disabled(isSaving || invoiceId.isEmpty || amount.isEmpty)
+                    AsyncButton("Save", action: {
+                        await savePayment()
+                    })
+                    .disabled(invoiceId.isEmpty || amount.isEmpty)
                 }
             }
             .formStyle(.grouped)
             .scrollContentBackground(.hidden)
+            .errorAlert(error: $error)
+            .loadingOverlay(isLoading: isSaving, message: "Recording payment...")
+            .alert("Success", isPresented: $showSuccess) {
+                Button("OK") {
+                    dismiss()
+                    onPaymentCreated()
+                }
+            } message: {
+                Text("Payment recorded successfully")
+            }
+            .task {
+                await loadInvoices()
+            }
+        }
+    }
+    
+    private func loadInvoices() async {
+        do {
+            let invoicesResult = try await APIService.shared.getInvoices()
+            await MainActor.run {
+                self.invoices = invoicesResult
+            }
+        } catch {
+            ErrorLoggingService.shared.log(error, context: "CreatePaymentView")
         }
     }
     
     private func savePayment() async {
         isSaving = true
+        error = nil
+        
+        ErrorLoggingService.shared.logInfo("Creating payment for invoice: \(invoiceId)", context: "CreatePaymentView")
+        
         let formatter = ISO8601DateFormatter()
         formatter.formatOptions = [.withFullDate]
         
@@ -293,12 +349,18 @@ struct CreatePaymentView: View {
             if let amountValue = Double(amount) { data["amount"] = amountValue }
             
             _ = try await APIService.shared.createPayment(data: data)
+            
             await MainActor.run {
-                dismiss()
-                onPaymentCreated()
+                isSaving = false
+                showSuccess = true
             }
         } catch {
-            isSaving = false
+            let errorState = ErrorHandler.handle(error)
+            ErrorLoggingService.shared.log(error, context: "CreatePaymentView")
+            await MainActor.run {
+                self.error = errorState
+                self.isSaving = false
+            }
         }
     }
 }
@@ -312,11 +374,21 @@ struct EditPaymentView: View {
     @State private var paymentMethod: String = "cash"
     @State private var paymentDate = Date()
     @State private var isSaving = false
+    @State private var error: ErrorState?
+    @State private var showSuccess = false
+    @State private var invoices: [Invoice] = []
     
     var body: some View {
-        Form {
-            TextField("Invoice ID", text: $invoiceId)
-            TextField("Amount", text: $amount)
+            Form {
+                Picker("Invoice", selection: $invoiceId) {
+                    Text("Select Invoice").tag("")
+                    ForEach(invoices) { invoice in
+                        Text("Invoice #\(invoice.invoiceNumber ?? invoice.id) - \(formatCurrency(invoice.total))").tag(invoice.id)
+                    }
+                }
+                .disabled(invoices.isEmpty)
+                
+                ValidatedTextField("Amount", text: $amount, rules: [RequiredValidator(), NumberValidator(min: 0.01)], placeholder: "0.00")
             Picker("Payment Method", selection: $paymentMethod) {
                 Text("Cash").tag("cash")
                 Text("Check").tag("check")
@@ -333,32 +405,68 @@ struct EditPaymentView: View {
                 }
             }
             ToolbarItem(placement: .confirmationAction) {
-                Button("Save") {
-                    Task {
-                        await updatePayment()
-                    }
-                }
-                .disabled(isSaving)
+                AsyncButton("Save", action: {
+                    await updatePayment()
+                })
             }
         }
         .formStyle(.grouped)
         .scrollContentBackground(.hidden)
-        .onAppear {
-            if let amountValue = payment.amount {
-                amount = String(format: "%.2f", amountValue)
+        .errorAlert(error: $error, onRetry: {
+            Task {
+                await updatePayment()
             }
-            paymentMethod = payment.paymentMethod ?? "cash"
-            if let dateString = payment.paymentDate {
-                let formatter = ISO8601DateFormatter()
-                if let date = formatter.date(from: dateString) {
-                    paymentDate = date
-                }
+        })
+        .loadingOverlay(isLoading: isSaving, message: "Updating payment...")
+        .alert("Success", isPresented: $showSuccess) {
+            Button("OK") {
+                onPaymentUpdated()
+            }
+        } message: {
+            Text("Payment updated successfully")
+        }
+        .task {
+            await loadInvoices()
+            populateFields()
+        }
+    }
+    
+    private func loadInvoices() async {
+        do {
+            let invoicesResult = try await APIService.shared.getInvoices()
+            await MainActor.run {
+                self.invoices = invoicesResult
+            }
+        } catch {
+            ErrorLoggingService.shared.log(error, context: "EditPaymentView")
+        }
+    }
+    
+    private func populateFields() {
+        invoiceId = payment.invoiceId ?? ""
+        if let amountValue = payment.amount {
+            amount = String(format: "%.2f", amountValue)
+        }
+        paymentMethod = payment.paymentMethod ?? "cash"
+        if let dateString = payment.paymentDate {
+            let formatter = ISO8601DateFormatter()
+            if let date = formatter.date(from: dateString) {
+                paymentDate = date
             }
         }
     }
     
+    private func formatCurrency(_ amount: Double?) -> String {
+        guard let amount = amount else { return "$0.00" }
+        return String(format: "$%.2f", amount)
+    }
+    
     private func updatePayment() async {
         isSaving = true
+        error = nil
+        
+        ErrorLoggingService.shared.logInfo("Updating payment: \(payment.id)", context: "EditPaymentView")
+        
         let formatter = ISO8601DateFormatter()
         formatter.formatOptions = [.withFullDate]
         
@@ -371,11 +479,18 @@ struct EditPaymentView: View {
             if let amountValue = Double(amount) { data["amount"] = amountValue }
             
             _ = try await APIService.shared.updatePayment(id: payment.id, data: data)
+            
             await MainActor.run {
-                onPaymentUpdated()
+                isSaving = false
+                showSuccess = true
             }
         } catch {
-            isSaving = false
+            let errorState = ErrorHandler.handle(error)
+            ErrorLoggingService.shared.log(error, context: "EditPaymentView")
+            await MainActor.run {
+                self.error = errorState
+                self.isSaving = false
+            }
         }
     }
 }

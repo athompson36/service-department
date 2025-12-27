@@ -9,7 +9,7 @@ import SwiftUI
 
 struct DashboardView: View {
     @State private var isLoading = true
-    @State private var errorMessage: String?
+    @State private var error: ErrorState?
     @State private var healthData: HealthResponse?
     @State private var jobsCount: Int = 0
     @State private var customersCount: Int = 0
@@ -31,27 +31,14 @@ struct DashboardView: View {
                         ProgressView("Loading...")
                             .frame(maxWidth: .infinity)
                             .padding()
-                    } else if let error = errorMessage {
-                        VStack(spacing: 16) {
-                            Image(systemName: "exclamationmark.triangle")
-                                .font(.largeTitle)
-                                .foregroundColor(.orange)
-                            Text("Unable to Load Dashboard")
-                                .font(.headline)
-                            Text(error)
-                                .font(.body)
-                                .foregroundColor(.secondary)
-                                .multilineTextAlignment(.center)
-                                .padding(.horizontal)
-                            Button("Retry") { Task { await loadDashboard() } }
-                                .buttonStyle(.borderedProminent)
+                    } else if let error = error {
+                        ErrorView(error: error) {
+                            Task {
+                                await loadDashboard()
+                            }
                         }
                         .frame(maxWidth: .infinity)
                         .padding()
-                        .background(theme.surface(for: scheme))
-                        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-                        .shadow(color: .black.opacity(0.06), radius: 8, y: 4)
-                        .padding(.horizontal)
                     } else {
                         LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible()), GridItem(.flexible()), GridItem(.flexible())], spacing: 16) {
                             MetricCard(title: "Jobs", value: "\(jobsCount)", icon: "wrench.and.screwdriver.fill", color: .blue)
@@ -87,84 +74,52 @@ struct DashboardView: View {
     
     private func loadDashboard() async {
         isLoading = true
-        errorMessage = nil
+        error = nil
         
         var healthResult: HealthResponse? = nil
         var jobsResult: [Job] = []
         var customersResult: [Customer] = []
         var employeesResult: [Employee] = []
+        var firstError: Error?
         
-         // Load each independently to handle errors gracefully
-         do {
-             healthResult = try await APIService.shared.getHealth()
-             print("✅ Health loaded successfully")
-         } catch let error {
-             print("❌ Error loading health: \(error.localizedDescription)")
-             if let apiError = error as? APIError {
-                 print("   API Error details: \(apiError)")
-             }
-             // Don't set error message for health, it's optional
-         }
-         
-            do {
-                jobsResult = try await APIService.shared.getJobs()
-                print("✅ Jobs loaded successfully: \(jobsResult.count) jobs")
-            } catch let error as APIError {
-                print("❌ Error loading jobs: \(error.friendlyMessage)")
-                await MainActor.run {
-                    if self.errorMessage == nil {
-                        self.errorMessage = error.friendlyMessage
-                    }
-                }
-            } catch let error {
-                print("❌ Error loading jobs: \(error.localizedDescription)")
-                await MainActor.run {
-                    if self.errorMessage == nil {
-                        self.errorMessage = "Failed to load jobs: \(error.localizedDescription)"
-                    }
-                }
+        // Load each independently to handle errors gracefully
+        do {
+            healthResult = try await APIService.shared.getHealth()
+            ErrorLoggingService.shared.logInfo("Health loaded successfully", context: "DashboardView")
+        } catch {
+            ErrorLoggingService.shared.log(error, context: "DashboardView.health")
+            // Don't set error for health, it's optional
+        }
+        
+        do {
+            jobsResult = try await APIService.shared.getJobs()
+            ErrorLoggingService.shared.logInfo("Jobs loaded: \(jobsResult.count)", context: "DashboardView")
+        } catch {
+            ErrorLoggingService.shared.log(error, context: "DashboardView.jobs")
+            if firstError == nil {
+                firstError = error
             }
-            
-            do {
-                customersResult = try await APIService.shared.getCustomers()
-                print("✅ Customers loaded successfully: \(customersResult.count) customers")
-            } catch let error as APIError {
-                print("❌ Error loading customers: \(error.friendlyMessage)")
-                await MainActor.run {
-                    if self.errorMessage == nil {
-                        self.errorMessage = error.friendlyMessage
-                    }
-                }
-            } catch let error {
-                print("❌ Error loading customers: \(error.localizedDescription)")
-                await MainActor.run {
-                    if self.errorMessage == nil {
-                        self.errorMessage = "Failed to load customers: \(error.localizedDescription)"
-                    }
-                }
+        }
+        
+        do {
+            customersResult = try await APIService.shared.getCustomers()
+            ErrorLoggingService.shared.logInfo("Customers loaded: \(customersResult.count)", context: "DashboardView")
+        } catch {
+            ErrorLoggingService.shared.log(error, context: "DashboardView.customers")
+            if firstError == nil {
+                firstError = error
             }
-            
-            do {
-                employeesResult = try await APIService.shared.getEmployees()
-                print("✅ Employees loaded successfully: \(employeesResult.count) employees")
-            } catch let error as APIError {
-                print("❌ Error loading employees: \(error.friendlyMessage)")
-                if error.isServerError {
-                    print("   This is a server error (5xx). The database may need to be synced.")
-                }
-                await MainActor.run {
-                    if self.errorMessage == nil {
-                        self.errorMessage = error.friendlyMessage
-                    }
-                }
-            } catch let error {
-                print("❌ Error loading employees: \(error.localizedDescription)")
-                await MainActor.run {
-                    if self.errorMessage == nil {
-                        self.errorMessage = "Failed to load employees: \(error.localizedDescription)"
-                    }
-                }
+        }
+        
+        do {
+            employeesResult = try await APIService.shared.getEmployees()
+            ErrorLoggingService.shared.logInfo("Employees loaded: \(employeesResult.count)", context: "DashboardView")
+        } catch {
+            ErrorLoggingService.shared.log(error, context: "DashboardView.employees")
+            if firstError == nil {
+                firstError = error
             }
+        }
         
         await MainActor.run {
             self.healthData = healthResult
@@ -172,6 +127,12 @@ struct DashboardView: View {
             self.customersCount = customersResult.count
             self.employeesCount = employeesResult.count
             self.recentJobs = Array(jobsResult.prefix(10))
+            
+            // Only show error if all critical data failed to load
+            if let firstError = firstError, jobsResult.isEmpty && customersResult.isEmpty && employeesResult.isEmpty {
+                self.error = ErrorHandler.handle(firstError)
+            }
+            
             self.isLoading = false
         }
     }

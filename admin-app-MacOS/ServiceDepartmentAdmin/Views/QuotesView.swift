@@ -10,7 +10,7 @@ import SwiftUI
 struct QuotesView: View {
     @State private var quotes: [Quote] = []
     @State private var isLoading = false
-    @State private var errorMessage: String?
+    @State private var error: ErrorState?
     @State private var searchText: String = ""
     @State private var showCreateModal = false
     @Environment(\.colorScheme) private var scheme
@@ -43,10 +43,23 @@ struct QuotesView: View {
                 if isLoading {
                     ProgressView("Loading quotes...")
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
-                } else if let error = errorMessage {
-                    Text("Error: \(error)")
-                        .foregroundColor(.red)
-                        .padding()
+                } else if let error = error {
+                    ErrorView(error: error) {
+                        Task {
+                            await loadQuotes()
+                        }
+                    }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                } else if filteredQuotes.isEmpty {
+                    EmptyStateView(
+                        icon: "doc.text",
+                        title: "No Quotes",
+                        message: searchText.isEmpty
+                            ? "Create your first quote to get started"
+                            : "No quotes found matching '\(searchText)'",
+                        actionTitle: searchText.isEmpty ? "Create Quote" : nil,
+                        action: searchText.isEmpty ? { showCreateModal = true } : nil
+                    )
                 } else {
                     List(filteredQuotes) { quote in
                         NavigationLink(destination: QuoteDetailView(quote: quote)) {
@@ -92,7 +105,7 @@ struct QuotesView: View {
     
     private func loadQuotes() async {
         isLoading = true
-        errorMessage = nil
+        error = nil
         
         do {
             let quotesResult = try await APIService.shared.getQuotes()
@@ -101,8 +114,10 @@ struct QuotesView: View {
                 self.isLoading = false
             }
         } catch {
+            let errorState = ErrorHandler.handle(error)
+            ErrorLoggingService.shared.log(error, context: "QuotesView")
             await MainActor.run {
-                self.errorMessage = error.localizedDescription
+                self.error = errorState
                 self.isLoading = false
             }
         }
@@ -205,6 +220,7 @@ struct QuoteDetailView: View {
                 self.isLoading = false
             }
         } catch {
+            ErrorLoggingService.shared.log(error, context: "QuoteDetailView")
             await MainActor.run {
                 self.isLoading = false
             }
@@ -215,10 +231,12 @@ struct QuoteDetailView: View {
         isDeleting = true
         do {
             try await APIService.shared.deleteQuote(id: quote.id)
+            ErrorLoggingService.shared.logInfo("Deleted quote: \(quote.id)", context: "QuoteDetailView")
             await MainActor.run {
                 dismiss()
             }
         } catch {
+            ErrorLoggingService.shared.log(error, context: "QuoteDetailView")
             await MainActor.run {
                 isDeleting = false
             }
@@ -233,13 +251,31 @@ struct CreateQuoteView: View {
     @State private var jobId: String = ""
     @State private var total: String = ""
     @State private var isSaving = false
+    @State private var error: ErrorState?
+    @State private var showSuccess = false
+    @State private var customers: [Customer] = []
+    @State private var jobs: [Job] = []
     
     var body: some View {
         NavigationStack {
             Form {
-                TextField("Customer ID", text: $customerId)
-                TextField("Job ID", text: $jobId)
-                TextField("Total", text: $total)
+                Picker("Customer", selection: $customerId) {
+                    Text("Select Customer").tag("")
+                    ForEach(customers) { customer in
+                        Text(customer.name ?? "Unknown").tag(customer.id)
+                    }
+                }
+                .disabled(customers.isEmpty)
+                
+                Picker("Job (Optional)", selection: $jobId) {
+                    Text("No Job").tag("")
+                    ForEach(jobs) { job in
+                        Text(job.title ?? "Untitled Job").tag(job.id)
+                    }
+                }
+                .disabled(jobs.isEmpty)
+                
+                ValidatedTextField("Total", text: $total, rules: [NumberValidator(min: 0, allowEmpty: true)], placeholder: "0.00")
             }
             .navigationTitle("Create Quote")
             .toolbar {
@@ -249,35 +285,79 @@ struct CreateQuoteView: View {
                     }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Save") {
-                        Task {
-                            await saveQuote()
-                        }
-                    }
-                    .disabled(isSaving || customerId.isEmpty)
+                    AsyncButton("Save", action: {
+                        await saveQuote()
+                    })
+                    .disabled(customerId.isEmpty)
                 }
             }
             .formStyle(.grouped)
             .scrollContentBackground(.hidden)
             .presentationDetents([.medium, .large])
             .presentationDragIndicator(.visible)
+            .errorAlert(error: $error)
+            .loadingOverlay(isLoading: isSaving, message: "Creating quote...")
+            .alert("Success", isPresented: $showSuccess) {
+                Button("OK") {
+                    dismiss()
+                    onQuoteCreated()
+                }
+            } message: {
+                Text("Quote created successfully")
+            }
+            .task {
+                await loadCustomers()
+                await loadJobs()
+            }
+        }
+    }
+    
+    private func loadCustomers() async {
+        do {
+            let customersResult = try await APIService.shared.getCustomers()
+            await MainActor.run {
+                self.customers = customersResult
+            }
+        } catch {
+            ErrorLoggingService.shared.log(error, context: "CreateQuoteView")
+        }
+    }
+    
+    private func loadJobs() async {
+        do {
+            let jobsResult = try await APIService.shared.getJobs()
+            await MainActor.run {
+                self.jobs = jobsResult
+            }
+        } catch {
+            ErrorLoggingService.shared.log(error, context: "CreateQuoteView")
         }
     }
     
     private func saveQuote() async {
         isSaving = true
+        error = nil
+        
+        ErrorLoggingService.shared.logInfo("Creating quote for customer: \(customerId)", context: "CreateQuoteView")
+        
         do {
             var data: [String: Any?] = ["customer_id": customerId]
             if !jobId.isEmpty { data["job_id"] = jobId }
             if let totalValue = Double(total) { data["total"] = totalValue }
             
             _ = try await APIService.shared.createQuote(data: data)
+            
             await MainActor.run {
-                dismiss()
-                onQuoteCreated()
+                isSaving = false
+                showSuccess = true
             }
         } catch {
-            isSaving = false
+            let errorState = ErrorHandler.handle(error)
+            ErrorLoggingService.shared.log(error, context: "CreateQuoteView")
+            await MainActor.run {
+                self.error = errorState
+                self.isSaving = false
+            }
         }
     }
 }
@@ -291,12 +371,30 @@ struct EditQuoteView: View {
     @State private var total: String = ""
     @State private var status: String = "pending"
     @State private var isSaving = false
+    @State private var error: ErrorState?
+    @State private var showSuccess = false
+    @State private var customers: [Customer] = []
+    @State private var jobs: [Job] = []
     
     var body: some View {
         Form {
-            TextField("Customer ID", text: $customerId)
-            TextField("Job ID", text: $jobId)
-            TextField("Total", text: $total)
+            Picker("Customer", selection: $customerId) {
+                Text("Select Customer").tag("")
+                ForEach(customers) { customer in
+                    Text(customer.name ?? "Unknown").tag(customer.id)
+                }
+            }
+            .disabled(customers.isEmpty)
+            
+            Picker("Job (Optional)", selection: $jobId) {
+                Text("No Job").tag("")
+                ForEach(jobs) { job in
+                    Text(job.title ?? "Untitled Job").tag(job.id)
+                }
+            }
+            .disabled(jobs.isEmpty)
+            
+            ValidatedTextField("Total", text: $total, rules: [NumberValidator(min: 0, allowEmpty: true)], placeholder: "0.00")
             Picker("Status", selection: $status) {
                 Text("Pending").tag("pending")
                 Text("Approved").tag("approved")
@@ -311,28 +409,34 @@ struct EditQuoteView: View {
                 }
             }
             ToolbarItem(placement: .confirmationAction) {
-                Button("Save") {
-                    Task {
-                        await updateQuote()
-                    }
-                }
-                .disabled(isSaving || customerId.isEmpty)
+                AsyncButton("Save", action: {
+                    await updateQuote()
+                })
             }
         }
         .formStyle(.grouped)
         .scrollContentBackground(.hidden)
-        .onAppear {
-            // Note: Quote model may not have all these fields directly accessible
-            // This is a simplified version - may need to adjust based on actual Quote model
-            if let totalValue = quote.total {
-                total = String(format: "%.2f", totalValue)
+        .errorAlert(error: $error, onRetry: {
+            Task {
+                await updateQuote()
             }
-            status = quote.status ?? "pending"
+        })
+        .loadingOverlay(isLoading: isSaving, message: "Updating quote...")
+        .alert("Success", isPresented: $showSuccess) {
+            Button("OK") {
+                onQuoteUpdated()
+            }
+        } message: {
+            Text("Quote updated successfully")
         }
     }
     
     private func updateQuote() async {
         isSaving = true
+        error = nil
+        
+        ErrorLoggingService.shared.logInfo("Updating quote: \(quote.id)", context: "EditQuoteView")
+        
         do {
             var data: [String: Any?] = [:]
             if !customerId.isEmpty { data["customer_id"] = customerId }
@@ -341,11 +445,18 @@ struct EditQuoteView: View {
             data["status"] = status
             
             _ = try await APIService.shared.updateQuote(id: quote.id, data: data)
+            
             await MainActor.run {
-                onQuoteUpdated()
+                isSaving = false
+                showSuccess = true
             }
         } catch {
-            isSaving = false
+            let errorState = ErrorHandler.handle(error)
+            ErrorLoggingService.shared.log(error, context: "EditQuoteView")
+            await MainActor.run {
+                self.error = errorState
+                self.isSaving = false
+            }
         }
     }
 }

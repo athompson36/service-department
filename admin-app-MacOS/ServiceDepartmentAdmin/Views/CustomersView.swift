@@ -10,7 +10,7 @@ import SwiftUI
 struct CustomersView: View {
     @State private var customers: [Customer] = []
     @State private var isLoading = false
-    @State private var errorMessage: String?
+    @State private var error: ErrorState?
     @State private var searchText: String = ""
     @State private var showCreateModal = false
     @Environment(\.colorScheme) private var scheme
@@ -44,17 +44,23 @@ struct CustomersView: View {
                 if isLoading {
                     ProgressView("Loading customers...")
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
-                } else if let error = errorMessage {
-                    VStack {
-                        Text("Error: \(error)")
-                            .foregroundColor(.red)
-                        Button("Retry") {
-                            Task {
-                                await loadCustomers()
-                            }
+                } else if let error = error {
+                    ErrorView(error: error) {
+                        Task {
+                            await loadCustomers()
                         }
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
+                } else if filteredCustomers.isEmpty {
+                    EmptyStateView(
+                        icon: "person.2",
+                        title: "No Customers",
+                        message: searchText.isEmpty
+                            ? "Add your first customer to get started"
+                            : "No customers found matching '\(searchText)'",
+                        actionTitle: searchText.isEmpty ? "Add Customer" : nil,
+                        action: searchText.isEmpty ? { showCreateModal = true } : nil
+                    )
                 } else {
                     List(filteredCustomers) { customer in
                         NavigationLink(destination: CustomerDetailView(customer: customer)) {
@@ -73,6 +79,15 @@ struct CustomersView: View {
             }
         }
         .navigationTitle("Customers")
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                ExportMenu(onExportCSV: {
+                    Task {
+                        await exportCustomers()
+                    }
+                })
+            }
+        }
         .refreshable {
             await loadCustomers()
         }
@@ -90,7 +105,7 @@ struct CustomersView: View {
     
     private func loadCustomers() async {
         isLoading = true
-        errorMessage = nil
+        error = nil
         
         do {
             let customersResult = try await APIService.shared.getCustomers()
@@ -99,9 +114,29 @@ struct CustomersView: View {
                 self.isLoading = false
             }
         } catch {
+            let errorState = ErrorHandler.handle(error)
+            ErrorLoggingService.shared.log(error, context: "CustomersView")
             await MainActor.run {
-                self.errorMessage = error.localizedDescription
+                self.error = errorState
                 self.isLoading = false
+            }
+        }
+    }
+    
+    private func exportCustomers() async {
+        do {
+            let dataToExport = searchText.isEmpty ? customers : filteredCustomers
+            let fileURL = try ExportService.shared.exportCustomers(dataToExport)
+            await MainActor.run {
+                ExportService.shared.presentSavePanel(fileURL: fileURL, fileName: "customers_export") { _ in
+                    // Export completed
+                }
+            }
+        } catch {
+            let errorState = ErrorHandler.handle(error)
+            ErrorLoggingService.shared.log(error, context: "CustomersView.exportCustomers")
+            await MainActor.run {
+                self.error = errorState
             }
         }
     }
@@ -200,6 +235,7 @@ struct CustomerDetailView: View {
                 self.isLoading = false
             }
         } catch {
+            ErrorLoggingService.shared.log(error, context: "CustomerDetailView")
             await MainActor.run {
                 self.isLoading = false
             }
@@ -210,10 +246,12 @@ struct CustomerDetailView: View {
         isDeleting = true
         do {
             try await APIService.shared.deleteCustomer(id: customer.id)
+            ErrorLoggingService.shared.logInfo("Deleted customer: \(customer.id)", context: "CustomerDetailView")
             await MainActor.run {
                 dismiss()
             }
         } catch {
+            ErrorLoggingService.shared.log(error, context: "CustomerDetailView")
             await MainActor.run {
                 isDeleting = false
             }
@@ -228,13 +266,15 @@ struct CreateCustomerView: View {
     @State private var email: String = ""
     @State private var phone: String = ""
     @State private var isSaving = false
+    @State private var error: ErrorState?
+    @State private var showSuccess = false
     
     var body: some View {
         NavigationStack {
             Form {
-                TextField("Name", text: $name)
-                TextField("Email", text: $email)
-                TextField("Phone", text: $phone)
+                ValidatedTextField("Name", text: $name, rules: [RequiredValidator()])
+                ValidatedTextField("Email", text: $email, rules: [EmailValidator()], placeholder: "customer@example.com")
+                ValidatedTextField("Phone", text: $phone, rules: [PhoneValidator()], placeholder: "(555) 123-4567")
             }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -243,36 +283,54 @@ struct CreateCustomerView: View {
                     }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Save") {
-                        Task {
-                            await saveCustomer()
-                        }
-                    }
-                    .disabled(isSaving || name.isEmpty)
+                    AsyncButton("Save", action: {
+                        await saveCustomer()
+                    })
+                    .disabled(name.isEmpty)
                 }
             }
             .formStyle(.grouped)
             .scrollContentBackground(.hidden)
             .presentationDetents([.medium, .large])
             .presentationDragIndicator(.visible)
+            .errorAlert(error: $error)
+            .loadingOverlay(isLoading: isSaving, message: "Saving customer...")
+            .alert("Success", isPresented: $showSuccess) {
+                Button("OK") {
+                    dismiss()
+                    onCustomerCreated()
+                }
+            } message: {
+                Text("Customer created successfully")
+            }
         }
     }
     
     private func saveCustomer() async {
         isSaving = true
+        error = nil
+        
+        // Log the operation
+        ErrorLoggingService.shared.logInfo("Creating customer: \(name)", context: "CreateCustomerView")
+        
         do {
             _ = try await APIService.shared.createCustomer(data: [
                 "name": name,
                 "email": email.isEmpty ? nil : email,
                 "phone": phone.isEmpty ? nil : phone
             ])
+            
             await MainActor.run {
-                dismiss()
-                onCustomerCreated()
+                isSaving = false
+                showSuccess = true
             }
         } catch {
-            // Handle error
-            isSaving = false
+            let errorState = ErrorHandler.handle(error)
+            ErrorLoggingService.shared.log(error, context: "CreateCustomerView")
+            await MainActor.run {
+                self.error = errorState
+                self.isSaving = false
+            }
         }
     }
 }
@@ -285,12 +343,14 @@ struct EditCustomerView: View {
     @State private var email: String = ""
     @State private var phone: String = ""
     @State private var isSaving = false
+    @State private var error: ErrorState?
+    @State private var showSuccess = false
     
     var body: some View {
         Form {
-            TextField("Name", text: $name)
-            TextField("Email", text: $email)
-            TextField("Phone", text: $phone)
+            ValidatedTextField("Name", text: $name, rules: [RequiredValidator()])
+            ValidatedTextField("Email", text: $email, rules: [EmailValidator()], placeholder: "customer@example.com")
+            ValidatedTextField("Phone", text: $phone, rules: [PhoneValidator()], placeholder: "(555) 123-4567")
         }
         .navigationTitle("Edit Customer")
         .toolbar {
@@ -300,16 +360,27 @@ struct EditCustomerView: View {
                 }
             }
             ToolbarItem(placement: .confirmationAction) {
-                Button("Save") {
-                    Task {
-                        await updateCustomer()
-                    }
-                }
-                .disabled(isSaving || name.isEmpty)
+                AsyncButton("Save", action: {
+                    await updateCustomer()
+                })
+                .disabled(name.isEmpty)
             }
         }
         .formStyle(.grouped)
         .scrollContentBackground(.hidden)
+        .errorAlert(error: $error, onRetry: {
+            Task {
+                await updateCustomer()
+            }
+        })
+        .loadingOverlay(isLoading: isSaving, message: "Updating customer...")
+        .alert("Success", isPresented: $showSuccess) {
+            Button("OK") {
+                onCustomerUpdated()
+            }
+        } message: {
+            Text("Customer updated successfully")
+        }
         .onAppear {
             name = customer.name ?? ""
             email = customer.email ?? ""
@@ -319,17 +390,28 @@ struct EditCustomerView: View {
     
     private func updateCustomer() async {
         isSaving = true
+        error = nil
+        
+        ErrorLoggingService.shared.logInfo("Updating customer: \(customer.id)", context: "EditCustomerView")
+        
         do {
             _ = try await APIService.shared.updateCustomer(id: customer.id, data: [
                 "name": name,
                 "email": email.isEmpty ? nil : email,
                 "phone": phone.isEmpty ? nil : phone
             ])
+            
             await MainActor.run {
-                onCustomerUpdated()
+                isSaving = false
+                showSuccess = true
             }
         } catch {
-            isSaving = false
+            let errorState = ErrorHandler.handle(error)
+            ErrorLoggingService.shared.log(error, context: "EditCustomerView")
+            await MainActor.run {
+                self.error = errorState
+                self.isSaving = false
+            }
         }
     }
 }

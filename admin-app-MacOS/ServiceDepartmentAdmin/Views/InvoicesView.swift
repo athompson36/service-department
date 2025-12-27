@@ -10,7 +10,7 @@ import SwiftUI
 struct InvoicesView: View {
     @State private var invoices: [Invoice] = []
     @State private var isLoading = false
-    @State private var errorMessage: String?
+    @State private var error: ErrorState?
     @State private var searchText: String = ""
     @State private var showCreateModal = false
     
@@ -43,10 +43,23 @@ struct InvoicesView: View {
                 if isLoading {
                     ProgressView("Loading invoices...")
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
-                } else if let error = errorMessage {
-                    Text("Error: \(error)")
-                        .foregroundColor(.red)
-                        .padding()
+                } else if let error = error {
+                    ErrorView(error: error) {
+                        Task {
+                            await loadInvoices()
+                        }
+                    }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                } else if filteredInvoices.isEmpty {
+                    EmptyStateView(
+                        icon: "doc.text",
+                        title: "No Invoices",
+                        message: searchText.isEmpty
+                            ? "Create your first invoice to get started"
+                            : "No invoices found matching '\(searchText)'",
+                        actionTitle: searchText.isEmpty ? "Create Invoice" : nil,
+                        action: searchText.isEmpty ? { showCreateModal = true } : nil
+                    )
                 } else {
                     List(filteredInvoices) { invoice in
                         NavigationLink(destination: InvoiceDetailView(invoice: invoice)) {
@@ -70,6 +83,15 @@ struct InvoicesView: View {
             }
         }
         .navigationTitle("Invoices")
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                ExportMenu(onExportCSV: {
+                    Task {
+                        await exportInvoices()
+                    }
+                })
+            }
+        }
         .refreshable {
             await loadInvoices()
         }
@@ -87,7 +109,7 @@ struct InvoicesView: View {
     
     private func loadInvoices() async {
         isLoading = true
-        errorMessage = nil
+        error = nil
         
         do {
             let invoicesResult = try await APIService.shared.getInvoices()
@@ -96,9 +118,29 @@ struct InvoicesView: View {
                 self.isLoading = false
             }
         } catch {
+            let errorState = ErrorHandler.handle(error)
+            ErrorLoggingService.shared.log(error, context: "InvoicesView")
             await MainActor.run {
-                self.errorMessage = error.localizedDescription
+                self.error = errorState
                 self.isLoading = false
+            }
+        }
+    }
+    
+    private func exportInvoices() async {
+        do {
+            let dataToExport = searchText.isEmpty ? invoices : filteredInvoices
+            let fileURL = try ExportService.shared.exportInvoices(dataToExport)
+            await MainActor.run {
+                ExportService.shared.presentSavePanel(fileURL: fileURL, fileName: "invoices_export") { _ in
+                    // Export completed
+                }
+            }
+        } catch {
+            let errorState = ErrorHandler.handle(error)
+            ErrorLoggingService.shared.log(error, context: "InvoicesView.exportInvoices")
+            await MainActor.run {
+                self.error = errorState
             }
         }
     }
@@ -191,6 +233,7 @@ struct InvoiceDetailView: View {
                 self.isLoading = false
             }
         } catch {
+            ErrorLoggingService.shared.log(error, context: "InvoiceDetailView")
             await MainActor.run {
                 self.isLoading = false
             }
@@ -201,10 +244,12 @@ struct InvoiceDetailView: View {
         isDeleting = true
         do {
             try await APIService.shared.deleteInvoice(id: invoice.id)
+            ErrorLoggingService.shared.logInfo("Deleted invoice: \(invoice.id)", context: "InvoiceDetailView")
             await MainActor.run {
                 dismiss()
             }
         } catch {
+            ErrorLoggingService.shared.log(error, context: "InvoiceDetailView")
             await MainActor.run {
                 isDeleting = false
             }
@@ -220,13 +265,32 @@ struct CreateInvoiceView: View {
     @State private var total: String = ""
     @State private var status: String = "draft"
     @State private var isSaving = false
+    @State private var error: ErrorState?
+    @State private var showSuccess = false
+    @State private var customers: [Customer] = []
+    @State private var jobs: [Job] = []
     
     var body: some View {
         NavigationStack {
             Form {
-                TextField("Customer ID", text: $customerId)
-                TextField("Job ID", text: $jobId)
-                TextField("Total", text: $total)
+                Picker("Customer", selection: $customerId) {
+                    Text("Select Customer").tag("")
+                    ForEach(customers) { customer in
+                        Text(customer.name ?? "Unknown").tag(customer.id)
+                    }
+                }
+                .disabled(customers.isEmpty)
+                
+                Picker("Job (Optional)", selection: $jobId) {
+                    Text("No Job").tag("")
+                    ForEach(jobs) { job in
+                        Text(job.title ?? "Untitled Job").tag(job.id)
+                    }
+                }
+                .disabled(jobs.isEmpty)
+                
+                ValidatedTextField("Total", text: $total, rules: [NumberValidator(min: 0, allowEmpty: true)], placeholder: "0.00")
+                
                 Picker("Status", selection: $status) {
                     Text("Draft").tag("draft")
                     Text("Sent").tag("sent")
@@ -241,23 +305,61 @@ struct CreateInvoiceView: View {
                     }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Save") {
-                        Task {
-                            await saveInvoice()
-                        }
-                    }
-                    .disabled(isSaving || customerId.isEmpty)
+                    AsyncButton("Save", action: {
+                        await saveInvoice()
+                    })
+                    .disabled(customerId.isEmpty)
                 }
             }
             .formStyle(.grouped)
             .scrollContentBackground(.hidden)
             .presentationDetents([.medium, .large])
             .presentationDragIndicator(.visible)
+            .errorAlert(error: $error)
+            .loadingOverlay(isLoading: isSaving, message: "Creating invoice...")
+            .alert("Success", isPresented: $showSuccess) {
+                Button("OK") {
+                    dismiss()
+                    onInvoiceCreated()
+                }
+            } message: {
+                Text("Invoice created successfully")
+            }
+            .task {
+                await loadCustomers()
+                await loadJobs()
+            }
+        }
+    }
+    
+    private func loadCustomers() async {
+        do {
+            let customersResult = try await APIService.shared.getCustomers()
+            await MainActor.run {
+                self.customers = customersResult
+            }
+        } catch {
+            ErrorLoggingService.shared.log(error, context: "CreateInvoiceView")
+        }
+    }
+    
+    private func loadJobs() async {
+        do {
+            let jobsResult = try await APIService.shared.getJobs()
+            await MainActor.run {
+                self.jobs = jobsResult
+            }
+        } catch {
+            ErrorLoggingService.shared.log(error, context: "CreateInvoiceView")
         }
     }
     
     private func saveInvoice() async {
         isSaving = true
+        error = nil
+        
+        ErrorLoggingService.shared.logInfo("Creating invoice for customer: \(customerId)", context: "CreateInvoiceView")
+        
         do {
             var data: [String: Any?] = ["customer_id": customerId]
             if !jobId.isEmpty { data["job_id"] = jobId }
@@ -265,12 +367,18 @@ struct CreateInvoiceView: View {
             data["status"] = status
             
             _ = try await APIService.shared.createInvoice(data: data)
+            
             await MainActor.run {
-                dismiss()
-                onInvoiceCreated()
+                isSaving = false
+                showSuccess = true
             }
         } catch {
-            isSaving = false
+            let errorState = ErrorHandler.handle(error)
+            ErrorLoggingService.shared.log(error, context: "CreateInvoiceView")
+            await MainActor.run {
+                self.error = errorState
+                self.isSaving = false
+            }
         }
     }
 }
@@ -284,12 +392,30 @@ struct EditInvoiceView: View {
     @State private var total: String = ""
     @State private var status: String = "draft"
     @State private var isSaving = false
+    @State private var error: ErrorState?
+    @State private var showSuccess = false
+    @State private var customers: [Customer] = []
+    @State private var jobs: [Job] = []
     
     var body: some View {
         Form {
-            TextField("Customer ID", text: $customerId)
-            TextField("Job ID", text: $jobId)
-            TextField("Total", text: $total)
+            Picker("Customer", selection: $customerId) {
+                Text("Select Customer").tag("")
+                ForEach(customers) { customer in
+                    Text(customer.name ?? "Unknown").tag(customer.id)
+                }
+            }
+            .disabled(customers.isEmpty)
+            
+            Picker("Job (Optional)", selection: $jobId) {
+                Text("No Job").tag("")
+                ForEach(jobs) { job in
+                    Text(job.title ?? "Untitled Job").tag(job.id)
+                }
+            }
+            .disabled(jobs.isEmpty)
+            
+            ValidatedTextField("Total", text: $total, rules: [NumberValidator(min: 0, allowEmpty: true)], placeholder: "0.00")
             Picker("Status", selection: $status) {
                 Text("Draft").tag("draft")
                 Text("Sent").tag("sent")
@@ -304,26 +430,70 @@ struct EditInvoiceView: View {
                 }
             }
             ToolbarItem(placement: .confirmationAction) {
-                Button("Save") {
-                    Task {
-                        await updateInvoice()
-                    }
-                }
-                .disabled(isSaving)
+                AsyncButton("Save", action: {
+                    await updateInvoice()
+                })
             }
         }
         .formStyle(.grouped)
         .scrollContentBackground(.hidden)
-        .onAppear {
-            if let totalValue = invoice.total {
-                total = String(format: "%.2f", totalValue)
+        .errorAlert(error: $error, onRetry: {
+            Task {
+                await updateInvoice()
             }
-            status = invoice.status ?? "draft"
+        })
+        .loadingOverlay(isLoading: isSaving, message: "Updating invoice...")
+        .alert("Success", isPresented: $showSuccess) {
+            Button("OK") {
+                onInvoiceUpdated()
+            }
+        } message: {
+            Text("Invoice updated successfully")
+        }
+        .task {
+            await loadCustomers()
+            await loadJobs()
+            populateFields()
+        }
+    }
+    
+    private func loadCustomers() async {
+        do {
+            let customersResult = try await APIService.shared.getCustomers()
+            await MainActor.run {
+                self.customers = customersResult
+            }
+        } catch {
+            ErrorLoggingService.shared.log(error, context: "EditInvoiceView")
+        }
+    }
+    
+    private func loadJobs() async {
+        do {
+            let jobsResult = try await APIService.shared.getJobs()
+            await MainActor.run {
+                self.jobs = jobsResult
+            }
+        } catch {
+            ErrorLoggingService.shared.log(error, context: "EditInvoiceView")
+        }
+    }
+    
+    private func populateFields() {
+        customerId = invoice.customerId ?? ""
+        jobId = invoice.jobId ?? ""
+        status = invoice.status ?? "draft"
+        if let totalValue = invoice.total {
+            total = String(format: "%.2f", totalValue)
         }
     }
     
     private func updateInvoice() async {
         isSaving = true
+        error = nil
+        
+        ErrorLoggingService.shared.logInfo("Updating invoice: \(invoice.id)", context: "EditInvoiceView")
+        
         do {
             var data: [String: Any?] = [:]
             if !customerId.isEmpty { data["customer_id"] = customerId }
@@ -332,11 +502,18 @@ struct EditInvoiceView: View {
             data["status"] = status
             
             _ = try await APIService.shared.updateInvoice(id: invoice.id, data: data)
+            
             await MainActor.run {
-                onInvoiceUpdated()
+                isSaving = false
+                showSuccess = true
             }
         } catch {
-            isSaving = false
+            let errorState = ErrorHandler.handle(error)
+            ErrorLoggingService.shared.log(error, context: "EditInvoiceView")
+            await MainActor.run {
+                self.error = errorState
+                self.isSaving = false
+            }
         }
     }
 }

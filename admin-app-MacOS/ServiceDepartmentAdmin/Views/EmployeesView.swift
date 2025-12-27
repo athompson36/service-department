@@ -10,7 +10,7 @@ import SwiftUI
 struct EmployeesView: View {
     @State private var employees: [Employee] = []
     @State private var isLoading = false
-    @State private var errorMessage: String?
+    @State private var error: ErrorState?
     @State private var searchText: String = ""
     @State private var showCreateModal = false
     
@@ -45,17 +45,23 @@ struct EmployeesView: View {
                     if isLoading {
                         ProgressView("Loading employees...")
                             .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    } else if let error = errorMessage {
-                        VStack {
-                            Text("Error: \(error)")
-                                .foregroundColor(.red)
-                            Button("Retry") {
-                                Task {
-                                    await loadEmployees()
-                                }
+                    } else if let error = error {
+                        ErrorView(error: error) {
+                            Task {
+                                await loadEmployees()
                             }
                         }
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    } else if filteredEmployees.isEmpty {
+                        EmptyStateView(
+                            icon: "person.3",
+                            title: "No Employees",
+                            message: searchText.isEmpty
+                                ? "Add your first employee to get started"
+                                : "No employees found matching '\(searchText)'",
+                            actionTitle: searchText.isEmpty ? "Add Employee" : nil,
+                            action: searchText.isEmpty ? { showCreateModal = true } : nil
+                        )
                     } else {
                         List(filteredEmployees) { employee in
                             NavigationLink(destination: EmployeeDetailView(employee: employee)) {
@@ -74,6 +80,15 @@ struct EmployeesView: View {
                 }
             }
             .navigationTitle("Employees")
+            .toolbar {
+                ToolbarItem(placement: .primaryAction) {
+                    ExportMenu(onExportCSV: {
+                        Task {
+                            await exportEmployees()
+                        }
+                    })
+                }
+            }
             .refreshable {
                 await loadEmployees()
             }
@@ -94,7 +109,7 @@ struct EmployeesView: View {
     
     private func loadEmployees() async {
         isLoading = true
-        errorMessage = nil
+        error = nil
         
         do {
             let employeesResult = try await APIService.shared.getEmployees()
@@ -103,9 +118,29 @@ struct EmployeesView: View {
                 self.isLoading = false
             }
         } catch {
+            let errorState = ErrorHandler.handle(error)
+            ErrorLoggingService.shared.log(error, context: "EmployeesView")
             await MainActor.run {
-                self.errorMessage = error.localizedDescription
+                self.error = errorState
                 self.isLoading = false
+            }
+        }
+    }
+    
+    private func exportEmployees() async {
+        do {
+            let dataToExport = searchText.isEmpty ? employees : filteredEmployees
+            let fileURL = try ExportService.shared.exportEmployees(dataToExport)
+            await MainActor.run {
+                ExportService.shared.presentSavePanel(fileURL: fileURL, fileName: "employees_export") { _ in
+                    // Export completed
+                }
+            }
+        } catch {
+            let errorState = ErrorHandler.handle(error)
+            ErrorLoggingService.shared.log(error, context: "EmployeesView.exportEmployees")
+            await MainActor.run {
+                self.error = errorState
             }
         }
     }
@@ -116,7 +151,7 @@ struct EmployeeDetailView: View {
     @State private var isLoading = false
     @State private var fullEmployee: Employee?
     @State private var isEditing = false
-    @State private var errorMessage: String?
+    @State private var error: ErrorState?
     @State private var showSuccessAlert = false
     
     @Environment(\.colorScheme) private var scheme
@@ -199,15 +234,11 @@ struct EmployeeDetailView: View {
                 }
             }
         }
-        .alert("Error", isPresented: .constant(errorMessage != nil)) {
-            Button("OK") {
-                errorMessage = nil
+        .errorAlert(error: $error, onRetry: {
+            Task {
+                await saveEmployee()
             }
-        } message: {
-            if let error = errorMessage {
-                Text(error)
-            }
-        }
+        })
         .alert("Success", isPresented: $showSuccessAlert) {
             Button("OK") { }
         } message: {
@@ -404,7 +435,7 @@ struct EmployeeDetailView: View {
     
     @MainActor private func loadEmployeeDetails() async {
         isLoading = true
-        errorMessage = nil
+        error = nil
         do {
             let employeeDetails = try await APIService.shared.getEmployee(id: employee.id)
             await MainActor.run {
@@ -413,8 +444,10 @@ struct EmployeeDetailView: View {
                 self.isLoading = false
             }
         } catch {
+            let errorState = ErrorHandler.handle(error)
+            ErrorLoggingService.shared.log(error, context: "EmployeeDetailView")
             await MainActor.run {
-                self.errorMessage = error.localizedDescription
+                self.error = errorState
                 self.isLoading = false
             }
         }
@@ -458,12 +491,12 @@ struct EmployeeDetailView: View {
             populateFields(from: fullEmployee)
         }
         isEditing = false
-        errorMessage = nil
+        error = nil
     }
     
     private func saveEmployee() async {
         isSaving = true
-        errorMessage = nil
+        error = nil
         
         var updateData: [String: Any?] = [:]
         updateData["name"] = name.isEmpty ? nil : name
@@ -507,6 +540,7 @@ struct EmployeeDetailView: View {
         
         do {
             let updatedEmployee = try await APIService.shared.updateEmployee(id: employee.id, data: updateData)
+            ErrorLoggingService.shared.logInfo("Updated employee: \(employee.id)", context: "EmployeeDetailView")
             await MainActor.run {
                 self.fullEmployee = updatedEmployee
                 self.isEditing = false
@@ -514,8 +548,10 @@ struct EmployeeDetailView: View {
                 self.showSuccessAlert = true
             }
         } catch {
+            let errorState = ErrorHandler.handle(error)
+            ErrorLoggingService.shared.log(error, context: "EmployeeDetailView")
             await MainActor.run {
-                self.errorMessage = error.localizedDescription
+                self.error = errorState
                 self.isSaving = false
             }
         }
@@ -578,14 +614,77 @@ struct CreateEmployeeView: View {
     @State private var name: String = ""
     @State private var email: String = ""
     @State private var phone: String = ""
+    @State private var employeeId: String = ""
+    @State private var role: String = "staff"
+    @State private var isActive: Bool = true
+    @State private var hireDate: Date?
+    @State private var terminationDate: Date?
+    @State private var hourlyRate: String = ""
+    @State private var salary: String = ""
+    @State private var payType: String = ""
+    @State private var addressLine1: String = ""
+    @State private var addressLine2: String = ""
+    @State private var city: String = ""
+    @State private var state: String = ""
+    @State private var postalCode: String = ""
+    @State private var emergencyContactName: String = ""
+    @State private var emergencyContactPhone: String = ""
     @State private var isSaving = false
+    @State private var error: ErrorState?
+    @State private var showSuccess = false
     
     var body: some View {
         NavigationStack {
             Form {
-                TextField("Name", text: $name)
-                TextField("Email", text: $email)
-                TextField("Phone", text: $phone)
+                Section("Basic Information") {
+                    ValidatedTextField("Name", text: $name, rules: [RequiredValidator()])
+                    ValidatedTextField("Email", text: $email, rules: [EmailValidator()], placeholder: "employee@example.com")
+                    ValidatedTextField("Phone", text: $phone, rules: [PhoneValidator()], placeholder: "(555) 123-4567")
+                    TextField("Employee ID", text: $employeeId, placeholder: "Optional")
+                }
+                
+                Section("Employment Information") {
+                    Picker("Role", selection: $role) {
+                        Text("Staff").tag("staff")
+                        Text("Manager").tag("manager")
+                        Text("Admin").tag("admin")
+                        Text("Other").tag("other")
+                    }
+                    
+                    Toggle("Active", isOn: $isActive)
+                    
+                    DatePicker("Hire Date", selection: Binding(
+                        get: { hireDate ?? Date() },
+                        set: { hireDate = $0 }
+                    ), displayedComponents: .date)
+                    
+                    DatePicker("Termination Date (Optional)", selection: Binding(
+                        get: { terminationDate ?? Date() },
+                        set: { terminationDate = $0 }
+                    ), displayedComponents: .date)
+                    
+                    Picker("Pay Type", selection: $payType) {
+                        Text("Hourly").tag("hourly")
+                        Text("Salary").tag("salary")
+                        Text("Contract").tag("contract")
+                    }
+                    
+                    ValidatedTextField("Hourly Rate", text: $hourlyRate, rules: [NumberValidator(min: 0, allowEmpty: true)], placeholder: "0.00")
+                    ValidatedTextField("Salary", text: $salary, rules: [NumberValidator(min: 0, allowEmpty: true)], placeholder: "0.00")
+                }
+                
+                Section("Address") {
+                    TextField("Address Line 1", text: $addressLine1)
+                    TextField("Address Line 2", text: $addressLine2)
+                    TextField("City", text: $city)
+                    TextField("State", text: $state)
+                    TextField("Postal Code", text: $postalCode)
+                }
+                
+                Section("Emergency Contact") {
+                    TextField("Contact Name", text: $emergencyContactName)
+                    ValidatedTextField("Contact Phone", text: $emergencyContactPhone, rules: [PhoneValidator()], placeholder: "(555) 123-4567")
+                }
             }
             .navigationTitle("Create Employee")
             .toolbar {
@@ -595,31 +694,85 @@ struct CreateEmployeeView: View {
                     }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Save") {
-                        Task {
-                            await saveEmployee()
-                        }
-                    }
-                    .disabled(isSaving || name.isEmpty)
+                    AsyncButton("Save", action: {
+                        await saveEmployee()
+                    })
+                    .disabled(name.isEmpty)
                 }
+            }
+            .formStyle(.grouped)
+            .scrollContentBackground(.hidden)
+            .presentationDetents([.large])
+            .presentationDragIndicator(.visible)
+            .errorAlert(error: $error)
+            .loadingOverlay(isLoading: isSaving, message: "Creating employee...")
+            .alert("Success", isPresented: $showSuccess) {
+                Button("OK") {
+                    dismiss()
+                    onEmployeeCreated()
+                }
+            } message: {
+                Text("Employee created successfully")
             }
         }
     }
     
     private func saveEmployee() async {
         isSaving = true
+        error = nil
+        
+        ErrorLoggingService.shared.logInfo("Creating employee: \(name)", context: "CreateEmployeeView")
+        
+        let formatter = ISO8601DateFormatter()
+        formatter.formatOptions = [.withFullDate]
+        
         do {
-            _ = try await APIService.shared.createEmployee(data: [
+            var data: [String: Any?] = [
                 "name": name,
                 "email": email.isEmpty ? nil : email,
-                "phone": phone.isEmpty ? nil : phone
-            ])
+                "phone": phone.isEmpty ? nil : phone,
+                "employeeId": employeeId.isEmpty ? nil : employeeId,
+                "role": role,
+                "isActive": isActive,
+                "payType": payType.isEmpty ? nil : payType
+            ]
+            
+            if let hireDate = hireDate {
+                data["hireDate"] = formatter.string(from: hireDate)
+            }
+            if let terminationDate = terminationDate {
+                data["terminationDate"] = formatter.string(from: terminationDate)
+            }
+            
+            if let rate = Double(hourlyRate) {
+                data["hourlyRate"] = rate
+            }
+            if let sal = Double(salary) {
+                data["salary"] = sal
+            }
+            
+            if !addressLine1.isEmpty { data["addressLine1"] = addressLine1 }
+            if !addressLine2.isEmpty { data["addressLine2"] = addressLine2 }
+            if !city.isEmpty { data["city"] = city }
+            if !state.isEmpty { data["state"] = state }
+            if !postalCode.isEmpty { data["postalCode"] = postalCode }
+            
+            if !emergencyContactName.isEmpty { data["emergencyContactName"] = emergencyContactName }
+            if !emergencyContactPhone.isEmpty { data["emergencyContactPhone"] = emergencyContactPhone }
+            
+            _ = try await APIService.shared.createEmployee(data: data)
+            
             await MainActor.run {
-                dismiss()
-                onEmployeeCreated()
+                isSaving = false
+                showSuccess = true
             }
         } catch {
-            isSaving = false
+            let errorState = ErrorHandler.handle(error)
+            ErrorLoggingService.shared.log(error, context: "CreateEmployeeView")
+            await MainActor.run {
+                self.error = errorState
+                self.isSaving = false
+            }
         }
     }
 }

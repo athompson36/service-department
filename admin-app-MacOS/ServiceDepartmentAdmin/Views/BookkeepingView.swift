@@ -10,7 +10,7 @@ import SwiftUI
 struct BookkeepingView: View {
     @State private var entries: [BookkeepingEntry] = []
     @State private var isLoading = false
-    @State private var errorMessage: String?
+    @State private var error: ErrorState?
     @State private var startDate = Calendar.current.date(byAdding: .month, value: -1, to: Date()) ?? Date()
     @State private var endDate = Date()
     @State private var showCreateModal = false
@@ -40,10 +40,21 @@ struct BookkeepingView: View {
                 if isLoading {
                     ProgressView("Loading entries...")
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
-                } else if let error = errorMessage {
-                    Text("Error: \(error)")
-                        .foregroundColor(.red)
-                        .padding()
+                } else if let error = error {
+                    ErrorView(error: error) {
+                        Task {
+                            await loadEntries()
+                        }
+                    }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                } else if entries.isEmpty {
+                    EmptyStateView(
+                        icon: "book",
+                        title: "No Entries",
+                        message: "No bookkeeping entries found for the selected date range",
+                        actionTitle: "Create Entry",
+                        action: { showCreateModal = true }
+                    )
                 } else {
                     List(entries) { entry in
                         NavigationLink(destination: BookkeepingEntryDetailView(entry: entry)) {
@@ -81,7 +92,7 @@ struct BookkeepingView: View {
     
     private func loadEntries() async {
         isLoading = true
-        errorMessage = nil
+        error = nil
         
         let formatter = ISO8601DateFormatter()
         formatter.formatOptions = [.withFullDate]
@@ -96,8 +107,10 @@ struct BookkeepingView: View {
                 self.isLoading = false
             }
         } catch {
+            let errorState = ErrorHandler.handle(error)
+            ErrorLoggingService.shared.log(error, context: "BookkeepingView")
             await MainActor.run {
-                self.errorMessage = error.localizedDescription
+                self.error = errorState
                 self.isLoading = false
             }
         }

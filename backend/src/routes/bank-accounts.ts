@@ -72,6 +72,56 @@ bankAccountsRouter.post("/exchange-token", asyncHandler(async (req: Request, res
 }));
 
 /**
+ * POST /api/bank-accounts
+ * Create a bank account directly (manual entry, not via Plaid)
+ */
+bankAccountsRouter.post("/", asyncHandler(async (req: Request, res: Response) => {
+  const { name, institutionName, accountType, accountSubtype, mask, isActive } = req.body;
+  
+  routeLogger.debug('Creating bank account', { name, institutionName, accountType });
+
+  if (!name) {
+    throw new ValidationError('name is required');
+  }
+
+  // Sanitize inputs
+  const sanitizedName = sanitizeString(name, 255);
+  const sanitizedInstitutionName = institutionName ? sanitizeString(institutionName, 255) : null;
+  const sanitizedAccountType = accountType ? sanitizeString(accountType, 50) : null;
+  const sanitizedAccountSubtype = accountSubtype ? sanitizeString(accountSubtype, 50) : null;
+  const sanitizedMask = mask ? sanitizeString(mask, 10) : null;
+
+  // Create bank account
+  const bankAccount = await prisma.bankAccount.create({
+    data: {
+      name: sanitizedName,
+      institutionName: sanitizedInstitutionName,
+      accountType: sanitizedAccountType,
+      accountSubtype: sanitizedAccountSubtype,
+      mask: sanitizedMask,
+      isActive: isActive !== undefined ? Boolean(isActive) : true,
+      // Plaid fields remain null for manually created accounts
+      plaidItemId: null,
+      plaidAccountId: null,
+      plaidAccessToken: null,
+    },
+    include: {
+      _count: {
+        select: {
+          transactions: true,
+        },
+      },
+    },
+  });
+
+  routeLogger.info('Bank account created', { accountId: bankAccount.id });
+  res.status(201).json({
+    data: bankAccount,
+    message: "Bank account created successfully",
+  });
+}));
+
+/**
  * GET /api/bank-accounts
  * List all bank accounts
  */

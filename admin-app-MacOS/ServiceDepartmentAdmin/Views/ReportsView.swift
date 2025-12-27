@@ -13,7 +13,7 @@ struct ReportsView: View {
     @State private var endDate = Date()
     @State private var reportData: ReportData? = nil
     @State private var isLoading = false
-    @State private var errorMessage: String?
+    @State private var error: ErrorState?
     
     @Environment(\.colorScheme) private var scheme
     @Environment(\.appTheme) private var theme
@@ -56,10 +56,13 @@ struct ReportsView: View {
                 if isLoading {
                     ProgressView("Generating report...")
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
-                } else if let error = errorMessage {
-                    Text("Error: \(error)")
-                        .foregroundColor(.red)
-                        .padding()
+                } else if let error = error {
+                    ErrorView(error: error) {
+                        Task {
+                            await generateReport()
+                        }
+                    }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else if let data = reportData {
                     ScrollView {
                         VStack(alignment: .leading, spacing: 16) {
@@ -93,11 +96,13 @@ struct ReportsView: View {
     
     private func generateReport() async {
         isLoading = true
-        errorMessage = nil
+        error = nil
         reportData = nil
         
         let formatter = ISO8601DateFormatter()
         formatter.formatOptions = [.withFullDate]
+        
+        ErrorLoggingService.shared.logInfo("Generating \(reportType.rawValue) report", context: "ReportsView")
         
         do {
             let data = try await APIService.shared.generateReport(
@@ -111,8 +116,10 @@ struct ReportsView: View {
                 self.isLoading = false
             }
         } catch {
+            let errorState = ErrorHandler.handle(error)
+            ErrorLoggingService.shared.log(error, context: "ReportsView")
             await MainActor.run {
-                self.errorMessage = error.localizedDescription
+                self.error = errorState
                 self.isLoading = false
             }
         }

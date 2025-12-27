@@ -10,17 +10,20 @@ import SwiftUI
 struct SyncManagementView: View {
     @State private var syncStatus: SyncStatus? = nil
     @State private var isLoading = false
-    @State private var errorMessage: String?
+    @State private var error: ErrorState?
     
     var body: some View {
         VStack {
             if isLoading {
                 ProgressView("Loading sync status...")
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
-            } else if let error = errorMessage {
-                Text("Error: \(error)")
-                    .foregroundColor(.red)
-                    .padding()
+            } else if let error = error {
+                ErrorView(error: error) {
+                    Task {
+                        await loadSyncStatus()
+                    }
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else if let status = syncStatus {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 16) {
@@ -60,7 +63,7 @@ struct SyncManagementView: View {
     
     private func loadSyncStatus() async {
         isLoading = true
-        errorMessage = nil
+        error = nil
         
         do {
             let status = try await APIService.shared.getSyncStatus()
@@ -69,8 +72,10 @@ struct SyncManagementView: View {
                 self.isLoading = false
             }
         } catch {
+            let errorState = ErrorHandler.handle(error)
+            ErrorLoggingService.shared.log(error, context: "SyncManagementView")
             await MainActor.run {
-                self.errorMessage = error.localizedDescription
+                self.error = errorState
                 self.isLoading = false
             }
         }
@@ -78,12 +83,19 @@ struct SyncManagementView: View {
     
     private func performSync() async {
         isLoading = true
+        error = nil
+        
+        ErrorLoggingService.shared.logInfo("Performing sync", context: "SyncManagementView")
+        
         do {
             try await APIService.shared.performSync()
+            ErrorLoggingService.shared.logInfo("Sync completed successfully", context: "SyncManagementView")
             await loadSyncStatus()
         } catch {
+            let errorState = ErrorHandler.handle(error)
+            ErrorLoggingService.shared.log(error, context: "SyncManagementView.performSync")
             await MainActor.run {
-                self.errorMessage = error.localizedDescription
+                self.error = errorState
                 self.isLoading = false
             }
         }

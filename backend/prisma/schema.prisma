@@ -90,6 +90,7 @@ model Job {
   files          JobFile[]
   assignments    JobAssignment[]
   timeCards      TimeCard[]
+  schedules     Schedule[]
   receipts       Receipt[]       @relation("ReceiptJobs")
   laborRate      Decimal?        @map("labor_rate") @db.Decimal(10, 2) // Adjustable labor rate for this job
   laborRateOverride Boolean      @default(false) @map("labor_rate_override") // If true, use job rate instead of employee rate
@@ -476,6 +477,7 @@ model User {
   licenses       EmployeeLicense[]
   timeCards      TimeCard[]
   jobAssignments JobAssignment[]
+  schedules     Schedule[]
   notifications  Notification[]
   payrollEntries PayrollEntry[]
   bankAccounts   EmployeeBankAccount[]
@@ -822,4 +824,71 @@ model EmployeeBankAccount {
   @@index([userId])
   @@index([isPrimary])
   @@map("employee_bank_accounts")
+}
+
+// ============================================
+// Scheduling
+// ============================================
+
+model Schedule {
+  id            String    @id @default(cuid())
+  jobId         String?   @map("job_id")
+  userId        String?   @map("user_id") // Employee ID
+  scheduledTime DateTime  @map("scheduled_time")
+  status        String    @default("scheduled") // "scheduled", "completed", "cancelled", "in_progress"
+  notes         String?   @db.Text
+  createdAt     DateTime  @default(now()) @map("created_at")
+  updatedAt     DateTime  @updatedAt @map("updated_at")
+
+  job  Job?  @relation(fields: [jobId], references: [id], onDelete: SetNull)
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([jobId])
+  @@index([userId])
+  @@index([scheduledTime])
+  @@map("schedules")
+}
+
+// ============================================
+// Legal Documents
+// ============================================
+
+model LegalDocument {
+  id        String    @id @default(cuid())
+  title     String
+  type      String? // "contract", "agreement", "policy", "license", "other"
+  content   String?  @db.Text
+  date      DateTime? // Document date
+  notes     String?  @db.Text
+  createdAt DateTime  @default(now()) @map("created_at")
+  updatedAt DateTime  @updatedAt @map("updated_at")
+
+  @@index([type])
+  @@index([date])
+  @@map("legal_documents")
+}
+
+// ============================================
+// AI Agents
+// ============================================
+
+model AIAgent {
+  id            String    @id @default(cuid())
+  name          String
+  description   String?   @db.Text
+  model         String?   // Default model to use
+  defaultModel  String?   @map("default_model") // Alias for model
+  status        String    @default("active") // "active", "inactive", "error"
+  enabled       Boolean   @default(true)
+  context       String?   @db.Text // Custom context/instructions
+  maxTokens     Int?      @map("max_tokens")
+  temperature   Decimal?  @db.Decimal(3, 2)
+  apiKeyEnvVar  String?   @map("api_key_env_var") // Custom API key env var
+  metadataJson  Json?     @map("metadata_json") // Additional configuration
+  createdAt     DateTime  @default(now()) @map("created_at")
+  updatedAt     DateTime  @updatedAt @map("updated_at")
+
+  @@index([status])
+  @@index([enabled])
+  @@map("ai_agents")
 }

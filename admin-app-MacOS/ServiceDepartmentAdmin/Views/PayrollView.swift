@@ -10,7 +10,7 @@ import SwiftUI
 struct PayrollView: View {
     @State private var payrollRuns: [PayrollRun] = []
     @State private var isLoading = false
-    @State private var errorMessage: String?
+    @State private var error: ErrorState?
     @State private var selectedRun: PayrollRun? = nil
     @State private var showCreateModal = false
     @Environment(\.colorScheme) private var scheme
@@ -31,10 +31,21 @@ struct PayrollView: View {
                 if isLoading {
                     ProgressView("Loading payroll runs...")
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
-                } else if let error = errorMessage {
-                    Text("Error: \(error)")
-                        .foregroundColor(.red)
-                        .padding()
+                } else if let error = error {
+                    ErrorView(error: error) {
+                        Task {
+                            await loadPayrollRuns()
+                        }
+                    }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                } else if payrollRuns.isEmpty {
+                    EmptyStateView(
+                        icon: "dollarsign.circle",
+                        title: "No Payroll Runs",
+                        message: "Create your first payroll run to get started",
+                        actionTitle: "Create Payroll Run",
+                        action: { showCreateModal = true }
+                    )
                 } else {
                     List(payrollRuns) { run in
                         Button(action: {
@@ -86,7 +97,7 @@ struct PayrollView: View {
     
     private func loadPayrollRuns() async {
         isLoading = true
-        errorMessage = nil
+        error = nil
         
         do {
             let runsResult = try await APIService.shared.getPayrollRuns()
@@ -95,8 +106,10 @@ struct PayrollView: View {
                 self.isLoading = false
             }
         } catch {
+            let errorState = ErrorHandler.handle(error)
+            ErrorLoggingService.shared.log(error, context: "PayrollView")
             await MainActor.run {
-                self.errorMessage = error.localizedDescription
+                self.error = errorState
                 self.isLoading = false
             }
         }
@@ -194,6 +207,7 @@ struct PayrollRunDetailView: View {
                 self.isLoading = false
             }
         } catch {
+            ErrorLoggingService.shared.log(error, context: "PayrollRunDetailView")
             await MainActor.run {
                 self.isLoading = false
             }
@@ -271,6 +285,8 @@ struct CreatePayrollRunView: View {
         let formatter = ISO8601DateFormatter()
         formatter.formatOptions = [.withFullDate]
         
+        ErrorLoggingService.shared.logInfo("Creating payroll run", context: "CreatePayrollRunView")
+        
         do {
             _ = try await APIService.shared.createPayrollRun(data: [
                 "period_start": formatter.string(from: periodStart),
@@ -278,11 +294,15 @@ struct CreatePayrollRunView: View {
                 "pay_date": formatter.string(from: payDate)
             ])
             await MainActor.run {
+                isSaving = false
                 dismiss()
                 onRunCreated()
             }
         } catch {
-            isSaving = false
+            ErrorLoggingService.shared.log(error, context: "CreatePayrollRunView")
+            await MainActor.run {
+                isSaving = false
+            }
         }
     }
 }

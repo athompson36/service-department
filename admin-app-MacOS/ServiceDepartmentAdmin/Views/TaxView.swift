@@ -10,7 +10,7 @@ import SwiftUI
 struct TaxView: View {
     @State private var taxSummary: TaxSummary? = nil
     @State private var isLoading = false
-    @State private var errorMessage: String?
+    @State private var error: ErrorState?
     @State private var year = Calendar.current.component(.year, from: Date())
     @State private var quarter: Int? = nil
     
@@ -46,10 +46,13 @@ struct TaxView: View {
             if isLoading {
                 ProgressView("Loading tax summary...")
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
-            } else if let error = errorMessage {
-                Text("Error: \(error)")
-                    .foregroundColor(.red)
-                    .padding()
+            } else if let error = error {
+                ErrorView(error: error) {
+                    Task {
+                        await loadTaxSummary()
+                    }
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else if let summary = taxSummary {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 16) {
@@ -87,7 +90,7 @@ struct TaxView: View {
     
     private func loadTaxSummary() async {
         isLoading = true
-        errorMessage = nil
+        error = nil
         
         do {
             let summary = try await APIService.shared.getTaxSummary(year: year, quarter: quarter)
@@ -96,8 +99,10 @@ struct TaxView: View {
                 self.isLoading = false
             }
         } catch {
+            let errorState = ErrorHandler.handle(error)
+            ErrorLoggingService.shared.log(error, context: "TaxView")
             await MainActor.run {
-                self.errorMessage = error.localizedDescription
+                self.error = errorState
                 self.isLoading = false
             }
         }

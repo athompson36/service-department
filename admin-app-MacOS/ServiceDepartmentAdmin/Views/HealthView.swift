@@ -11,7 +11,7 @@ struct HealthView: View {
     @State private var health: SystemHealth?
     @State private var endpoints: [EndpointHealth] = []
     @State private var isLoading = true
-    @State private var errorMessage: String?
+    @State private var error: ErrorState?
     @State private var autoRefresh = true
     @State private var refreshTask: Task<Void, Never>?
     
@@ -42,14 +42,14 @@ struct HealthView: View {
                         ProgressView("Loading health data...")
                             .frame(maxWidth: .infinity)
                             .padding()
-                    } else if let error = errorMessage {
-                        Text("Error: \(error)")
-                            .foregroundColor(.red)
-                            .padding()
-                            .background(theme.surface(for: scheme))
-                            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-                            .shadow(color: .black.opacity(0.06), radius: 8, y: 4)
-                            .padding(.horizontal)
+                    } else if let error = error {
+                        ErrorView(error: error) {
+                            Task {
+                                await loadHealthData()
+                            }
+                        }
+                        .frame(maxWidth: .infinity)
+                        .padding()
                     } else if let health = health {
                         LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible()), GridItem(.flexible())], spacing: 16) {
                             HealthCard(title: "System Status", status: health.overall ?? "Unknown", value: formatUptime(health.uptime))
@@ -96,7 +96,7 @@ struct HealthView: View {
         if isInitialLoad {
             await MainActor.run {
                 isLoading = true
-                errorMessage = nil
+                error = nil
             }
         }
         
@@ -109,16 +109,20 @@ struct HealthView: View {
                 self.health = healthResult
                 self.endpoints = endpointsResult
                 self.isLoading = false
-                self.errorMessage = nil
+                self.error = nil
             }
         } catch {
+            // Only show error if it's not a cancellation
+            if let urlError = error as? URLError, urlError.code == .cancelled {
+                // Silently ignore cancelled requests
+                return
+            }
+            
+            let errorState = ErrorHandler.handle(error)
+            ErrorLoggingService.shared.log(error, context: "HealthView")
+            
             await MainActor.run {
-                // Only show error if it's not a cancellation
-                if let urlError = error as? URLError, urlError.code == .cancelled {
-                    // Silently ignore cancelled requests
-                    return
-                }
-                self.errorMessage = error.localizedDescription
+                self.error = errorState
                 self.isLoading = false
             }
         }
@@ -148,10 +152,13 @@ struct HealthView: View {
         Task {
             do {
                 try await APIService.shared.resetHealthMetrics()
+                ErrorLoggingService.shared.logInfo("Health metrics reset", context: "HealthView")
                 await loadHealthData()
             } catch {
+                let errorState = ErrorHandler.handle(error)
+                ErrorLoggingService.shared.log(error, context: "HealthView.resetMetrics")
                 await MainActor.run {
-                    self.errorMessage = "Failed to reset metrics: \(error.localizedDescription)"
+                    self.error = errorState
                 }
             }
         }

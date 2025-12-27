@@ -452,7 +452,7 @@ emailsRouter.post("/:id/send", async (req: Request, res: Response) => {
  */
 emailsRouter.get("/", async (req: Request, res: Response) => {
   try {
-    const { status, templateType, relatedJobId, relatedQuoteId, relatedInvoiceId } = req.query;
+    const { status, templateType, relatedJobId, relatedQuoteId, relatedInvoiceId, folder } = req.query;
 
     const where: any = {};
     if (status) where.status = status;
@@ -460,6 +460,37 @@ emailsRouter.get("/", async (req: Request, res: Response) => {
     if (relatedJobId) where.relatedJobId = relatedJobId;
     if (relatedQuoteId) where.relatedQuoteId = relatedQuoteId;
     if (relatedInvoiceId) where.relatedInvoiceId = relatedInvoiceId;
+    
+    // Handle folder parameter - map to appropriate filter
+    // Common folders: "inbox", "sent", "drafts", "archived"
+    if (folder) {
+      const folderValue = sanitizeString(folder as string, 50).toLowerCase();
+      switch (folderValue) {
+        case 'inbox':
+          // Inbox typically means received emails (not sent by us)
+          // This would need a 'direction' or 'from' field in the Email model
+          // For now, we'll filter by status or use a different approach
+          // If no direction field exists, we can use status or other criteria
+          where.status = where.status || { not: 'draft' };
+          break;
+        case 'sent':
+          // Sent emails - typically have status 'sent' or 'delivered'
+          where.status = 'sent';
+          break;
+        case 'drafts':
+          // Draft emails
+          where.status = 'draft';
+          break;
+        case 'archived':
+          // Archived emails - would need an 'archived' field
+          // For now, we can use status or a different approach
+          where.status = 'archived';
+          break;
+        default:
+          // If folder doesn't match known values, try to use it as a status
+          where.status = folderValue;
+      }
+    }
 
     const emails = await prisma.email.findMany({
       where,

@@ -1,0 +1,487 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 56;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		49428A932EFD283E00428F18 /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 49428A922EFD283E00428F18 /* Theme.swift */; };
+		497CA3BC2EFF56D2002597DE /* ErrorHandling.swift in Sources */ = {isa = PBXBuildFile; fileRef = 497CA3BB2EFF56D2002597DE /* ErrorHandling.swift */; };
+		497CA3BE2EFF56E3002597DE /* UIComponents.swift in Sources */ = {isa = PBXBuildFile; fileRef = 497CA3BD2EFF56E3002597DE /* UIComponents.swift */; };
+		497CA3C02EFF56ED002597DE /* ViewModifiers.swift in Sources */ = {isa = PBXBuildFile; fileRef = 497CA3BF2EFF56ED002597DE /* ViewModifiers.swift */; };
+		497CA3C22EFF5722002597DE /* BUILD_FIXES_SUMMARY.md in Resources */ = {isa = PBXBuildFile; fileRef = 497CA3C12EFF5722002597DE /* BUILD_FIXES_SUMMARY.md */; };
+		AA0001 /* ServiceDepartmentAdminApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000 /* ServiceDepartmentAdminApp.swift */; };
+		AA0003 /* LoginView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0002 /* LoginView.swift */; };
+		AA0005 /* MainView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0004 /* MainView.swift */; };
+		AA0007 /* DashboardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0006 /* DashboardView.swift */; };
+		AA0009 /* JobsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0008 /* JobsView.swift */; };
+		AA0011 /* CustomersView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0010 /* CustomersView.swift */; };
+		AA0013 /* EmployeesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0012 /* EmployeesView.swift */; };
+		AA0015 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0014 /* SettingsView.swift */; };
+		AA0017 /* HealthView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0016 /* HealthView.swift */; };
+		AA0019 /* AIAgentsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0018 /* AIAgentsView.swift */; };
+		AA0021 /* BookkeepingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0020 /* BookkeepingView.swift */; };
+		AA0023 /* TaxView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0022 /* TaxView.swift */; };
+		AA0025 /* ComplianceView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0024 /* ComplianceView.swift */; };
+		AA0027 /* LegalAidView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0026 /* LegalAidView.swift */; };
+		AA0029 /* SyncManagementView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0028 /* SyncManagementView.swift */; };
+		AA0031 /* MaterialsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0030 /* MaterialsView.swift */; };
+		AA0033 /* QuotesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0032 /* QuotesView.swift */; };
+		AA0035 /* TimeCardsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0034 /* TimeCardsView.swift */; };
+		AA0037 /* PayrollView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0036 /* PayrollView.swift */; };
+		AA0039 /* EmployeeBankAccountsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0038 /* EmployeeBankAccountsView.swift */; };
+		AA0041 /* EmailsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0040 /* EmailsView.swift */; };
+		AA0043 /* SchedulingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0042 /* SchedulingView.swift */; };
+		AA0045 /* InvoicesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0044 /* InvoicesView.swift */; };
+		AA0047 /* PaymentsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0046 /* PaymentsView.swift */; };
+		AA0049 /* ReportsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0048 /* ReportsView.swift */; };
+		AA0051 /* SystemUtilitiesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0050 /* SystemUtilitiesView.swift */; };
+		AA0053 /* AuthenticationManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0052 /* AuthenticationManager.swift */; };
+		AA0055 /* APIService.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0054 /* APIService.swift */; };
+		AA0057 /* KeychainService.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0056 /* KeychainService.swift */; };
+		AA0077 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = AA0078 /* Assets.xcassets */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+		49428A922EFD283E00428F18 /* Theme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Theme.swift; sourceTree = "<group>"; };
+		497CA3BB2EFF56D2002597DE /* ErrorHandling.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ErrorHandling.swift; sourceTree = "<group>"; };
+		497CA3BD2EFF56E3002597DE /* UIComponents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UIComponents.swift; sourceTree = "<group>"; };
+		497CA3BF2EFF56ED002597DE /* ViewModifiers.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ViewModifiers.swift; sourceTree = "<group>"; };
+		497CA3C12EFF5722002597DE /* BUILD_FIXES_SUMMARY.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = BUILD_FIXES_SUMMARY.md; sourceTree = "<group>"; };
+		AA0000 /* ServiceDepartmentAdminApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ServiceDepartmentAdminApp.swift; sourceTree = "<group>"; };
+		AA0002 /* LoginView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LoginView.swift; sourceTree = "<group>"; };
+		AA0004 /* MainView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MainView.swift; sourceTree = "<group>"; };
+		AA0006 /* DashboardView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DashboardView.swift; sourceTree = "<group>"; };
+		AA0008 /* JobsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JobsView.swift; sourceTree = "<group>"; };
+		AA0010 /* CustomersView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CustomersView.swift; sourceTree = "<group>"; };
+		AA0012 /* EmployeesView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EmployeesView.swift; sourceTree = "<group>"; };
+		AA0014 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
+		AA0016 /* HealthView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HealthView.swift; sourceTree = "<group>"; };
+		AA0018 /* AIAgentsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AIAgentsView.swift; sourceTree = "<group>"; };
+		AA0020 /* BookkeepingView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BookkeepingView.swift; sourceTree = "<group>"; };
+		AA0022 /* TaxView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TaxView.swift; sourceTree = "<group>"; };
+		AA0024 /* ComplianceView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ComplianceView.swift; sourceTree = "<group>"; };
+		AA0026 /* LegalAidView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LegalAidView.swift; sourceTree = "<group>"; };
+		AA0028 /* SyncManagementView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SyncManagementView.swift; sourceTree = "<group>"; };
+		AA0030 /* MaterialsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MaterialsView.swift; sourceTree = "<group>"; };
+		AA0032 /* QuotesView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QuotesView.swift; sourceTree = "<group>"; };
+		AA0034 /* TimeCardsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TimeCardsView.swift; sourceTree = "<group>"; };
+		AA0036 /* PayrollView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PayrollView.swift; sourceTree = "<group>"; };
+		AA0038 /* EmployeeBankAccountsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EmployeeBankAccountsView.swift; sourceTree = "<group>"; };
+		AA0040 /* EmailsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EmailsView.swift; sourceTree = "<group>"; };
+		AA0042 /* SchedulingView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SchedulingView.swift; sourceTree = "<group>"; };
+		AA0044 /* InvoicesView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InvoicesView.swift; sourceTree = "<group>"; };
+		AA0046 /* PaymentsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PaymentsView.swift; sourceTree = "<group>"; };
+		AA0048 /* ReportsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReportsView.swift; sourceTree = "<group>"; };
+		AA0050 /* SystemUtilitiesView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SystemUtilitiesView.swift; sourceTree = "<group>"; };
+		AA0052 /* AuthenticationManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AuthenticationManager.swift; sourceTree = "<group>"; };
+		AA0054 /* APIService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = APIService.swift; sourceTree = "<group>"; };
+		AA0056 /* KeychainService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeychainService.swift; sourceTree = "<group>"; };
+		AA0058 /* ServiceDepartmentAdmin.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = ServiceDepartmentAdmin.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		AA0078 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		AA0059 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		AA0060 = {
+			isa = PBXGroup;
+			children = (
+				AA0061 /* ServiceDepartmentAdmin */,
+				AA0062 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		AA0061 /* ServiceDepartmentAdmin */ = {
+			isa = PBXGroup;
+			children = (
+				AA0000 /* ServiceDepartmentAdminApp.swift */,
+				AA0078 /* Assets.xcassets */,
+				AA0063 /* Views */,
+				AA0064 /* Services */,
+				AA0065 /* Utils */,
+			);
+			path = ServiceDepartmentAdmin;
+			sourceTree = "<group>";
+		};
+		AA0062 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				AA0058 /* ServiceDepartmentAdmin.app */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		AA0063 /* Views */ = {
+			isa = PBXGroup;
+			children = (
+				AA0002 /* LoginView.swift */,
+				AA0004 /* MainView.swift */,
+				AA0006 /* DashboardView.swift */,
+				AA0008 /* JobsView.swift */,
+				AA0010 /* CustomersView.swift */,
+				AA0012 /* EmployeesView.swift */,
+				AA0014 /* SettingsView.swift */,
+				AA0016 /* HealthView.swift */,
+				AA0018 /* AIAgentsView.swift */,
+				AA0020 /* BookkeepingView.swift */,
+				AA0022 /* TaxView.swift */,
+				AA0024 /* ComplianceView.swift */,
+				AA0026 /* LegalAidView.swift */,
+				AA0028 /* SyncManagementView.swift */,
+				AA0030 /* MaterialsView.swift */,
+				AA0032 /* QuotesView.swift */,
+				AA0034 /* TimeCardsView.swift */,
+				AA0036 /* PayrollView.swift */,
+				AA0038 /* EmployeeBankAccountsView.swift */,
+				AA0040 /* EmailsView.swift */,
+				AA0042 /* SchedulingView.swift */,
+				AA0044 /* InvoicesView.swift */,
+				AA0046 /* PaymentsView.swift */,
+				AA0048 /* ReportsView.swift */,
+				AA0050 /* SystemUtilitiesView.swift */,
+				497CA3BB2EFF56D2002597DE /* ErrorHandling.swift */,
+				497CA3BD2EFF56E3002597DE /* UIComponents.swift */,
+				497CA3BF2EFF56ED002597DE /* ViewModifiers.swift */,
+				497CA3C12EFF5722002597DE /* BUILD_FIXES_SUMMARY.md */,
+			);
+			path = Views;
+			sourceTree = "<group>";
+		};
+		AA0064 /* Services */ = {
+			isa = PBXGroup;
+			children = (
+				AA0052 /* AuthenticationManager.swift */,
+				AA0054 /* APIService.swift */,
+				49428A922EFD283E00428F18 /* Theme.swift */,
+			);
+			path = Services;
+			sourceTree = "<group>";
+		};
+		AA0065 /* Utils */ = {
+			isa = PBXGroup;
+			children = (
+				AA0056 /* KeychainService.swift */,
+			);
+			path = Utils;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		AA0066 /* ServiceDepartmentAdmin */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = AA0067 /* Build configuration list for PBXNativeTarget "ServiceDepartmentAdmin" */;
+			buildPhases = (
+				AA0068 /* Sources */,
+				AA0059 /* Frameworks */,
+				AA0076 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = ServiceDepartmentAdmin;
+			productName = ServiceDepartmentAdmin;
+			productReference = AA0058 /* ServiceDepartmentAdmin.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		AA0069 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastSwiftUpdateCheck = 1500;
+				LastUpgradeCheck = 2620;
+			};
+			buildConfigurationList = AA0070 /* Build configuration list for PBXProject "ServiceDepartmentAdmin" */;
+			compatibilityVersion = "Xcode 14.0";
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				Base,
+			);
+			mainGroup = AA0060;
+			productRefGroup = AA0062 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				AA0066 /* ServiceDepartmentAdmin */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		AA0076 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				497CA3C22EFF5722002597DE /* BUILD_FIXES_SUMMARY.md in Resources */,
+				AA0077 /* Assets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		AA0068 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				AA0001 /* ServiceDepartmentAdminApp.swift in Sources */,
+				AA0003 /* LoginView.swift in Sources */,
+				AA0005 /* MainView.swift in Sources */,
+				AA0007 /* DashboardView.swift in Sources */,
+				AA0009 /* JobsView.swift in Sources */,
+				AA0011 /* CustomersView.swift in Sources */,
+				AA0013 /* EmployeesView.swift in Sources */,
+				AA0015 /* SettingsView.swift in Sources */,
+				AA0017 /* HealthView.swift in Sources */,
+				497CA3C02EFF56ED002597DE /* ViewModifiers.swift in Sources */,
+				AA0019 /* AIAgentsView.swift in Sources */,
+				AA0021 /* BookkeepingView.swift in Sources */,
+				AA0023 /* TaxView.swift in Sources */,
+				AA0025 /* ComplianceView.swift in Sources */,
+				497CA3BC2EFF56D2002597DE /* ErrorHandling.swift in Sources */,
+				AA0027 /* LegalAidView.swift in Sources */,
+				AA0029 /* SyncManagementView.swift in Sources */,
+				AA0031 /* MaterialsView.swift in Sources */,
+				497CA3BE2EFF56E3002597DE /* UIComponents.swift in Sources */,
+				AA0033 /* QuotesView.swift in Sources */,
+				AA0035 /* TimeCardsView.swift in Sources */,
+				AA0037 /* PayrollView.swift in Sources */,
+				AA0039 /* EmployeeBankAccountsView.swift in Sources */,
+				AA0041 /* EmailsView.swift in Sources */,
+				AA0043 /* SchedulingView.swift in Sources */,
+				AA0045 /* InvoicesView.swift in Sources */,
+				AA0047 /* PaymentsView.swift in Sources */,
+				AA0049 /* ReportsView.swift in Sources */,
+				AA0051 /* SystemUtilitiesView.swift in Sources */,
+				AA0053 /* AuthenticationManager.swift in Sources */,
+				49428A932EFD283E00428F18 /* Theme.swift in Sources */,
+				AA0055 /* APIService.swift in Sources */,
+				AA0057 /* KeychainService.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+		AA0071 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++20";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEAD_CODE_STRIPPING = YES;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu17;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"DEBUG=1",
+					"$(inherited)",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				SDKROOT = macosx;
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+			};
+			name = Debug;
+		};
+		AA0072 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++20";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEAD_CODE_STRIPPING = YES;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu17;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				SDKROOT = macosx;
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+			};
+			name = Release;
+		};
+		AA0073 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGNING_ALLOWED = NO;
+				CODE_SIGNING_REQUIRED = NO;
+				CODE_SIGN_ENTITLEMENTS = ServiceDepartmentAdmin/ServiceDepartmentAdmin.entitlements;
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Manual;
+				CURRENT_PROJECT_VERSION = 1;
+				DEAD_CODE_STRIPPING = YES;
+				DEVELOPMENT_ASSET_PATHS = "";
+				ENABLE_APP_SANDBOX = YES;
+				ENABLE_OUTGOING_NETWORK_CONNECTIONS = YES;
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.servicedepartment.admin.macos;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		AA0074 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = ServiceDepartmentAdmin/ServiceDepartmentAdmin.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEAD_CODE_STRIPPING = YES;
+				DEVELOPMENT_ASSET_PATHS = "";
+				ENABLE_APP_SANDBOX = YES;
+				ENABLE_OUTGOING_NETWORK_CONNECTIONS = YES;
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.servicedepartment.admin.macos;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		AA0067 /* Build configuration list for PBXNativeTarget "ServiceDepartmentAdmin" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				AA0073 /* Debug */,
+				AA0074 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		AA0070 /* Build configuration list for PBXProject "ServiceDepartmentAdmin" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				AA0071 /* Debug */,
+				AA0072 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = AA0069 /* Project object */;
+}

@@ -10,7 +10,7 @@ import SwiftUI
 struct MaterialsView: View {
     @State private var parts: [Part] = []
     @State private var isLoading = false
-    @State private var errorMessage: String?
+    @State private var error: ErrorState?
     @State private var searchText: String = ""
     @State private var showCreateModal = false
     @State private var showImportModal = false
@@ -48,10 +48,23 @@ struct MaterialsView: View {
                 if isLoading {
                     ProgressView("Loading materials...")
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
-                } else if let error = errorMessage {
-                    Text("Error: \(error)")
-                        .foregroundColor(.red)
-                        .padding()
+                } else if let error = error {
+                    ErrorView(error: error) {
+                        Task {
+                            await loadParts()
+                        }
+                    }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                } else if filteredParts.isEmpty {
+                    EmptyStateView(
+                        icon: "cube.box",
+                        title: "No Materials",
+                        message: searchText.isEmpty
+                            ? "Add your first part or import from a vendor"
+                            : "No materials found matching '\(searchText)'",
+                        actionTitle: searchText.isEmpty ? "Add Part" : nil,
+                        action: searchText.isEmpty ? { showCreateModal = true } : nil
+                    )
                 } else {
                     List(filteredParts) { part in
                         NavigationLink(destination: PartDetailView(part: part)) {
@@ -104,7 +117,7 @@ struct MaterialsView: View {
     
     private func loadParts() async {
         isLoading = true
-        errorMessage = nil
+        error = nil
         
         do {
             let partsResult = try await APIService.shared.getParts()
@@ -113,8 +126,10 @@ struct MaterialsView: View {
                 self.isLoading = false
             }
         } catch {
+            let errorState = ErrorHandler.handle(error)
+            ErrorLoggingService.shared.log(error, context: "MaterialsView")
             await MainActor.run {
-                self.errorMessage = error.localizedDescription
+                self.error = errorState
                 self.isLoading = false
             }
         }
@@ -208,6 +223,7 @@ struct PartDetailView: View {
                 self.isLoading = false
             }
         } catch {
+            ErrorLoggingService.shared.log(error, context: "PartDetailView")
             await MainActor.run {
                 self.isLoading = false
             }
@@ -218,10 +234,12 @@ struct PartDetailView: View {
         isDeleting = true
         do {
             try await APIService.shared.deletePart(id: part.id)
+            ErrorLoggingService.shared.logInfo("Deleted part: \(part.id)", context: "PartDetailView")
             await MainActor.run {
                 dismiss()
             }
         } catch {
+            ErrorLoggingService.shared.log(error, context: "PartDetailView")
             await MainActor.run {
                 isDeleting = false
             }
@@ -238,16 +256,18 @@ struct CreatePartView: View {
     @State private var quantity: String = ""
     @State private var unitCost: String = ""
     @State private var isSaving = false
+    @State private var error: ErrorState?
+    @State private var showSuccess = false
     
     var body: some View {
         NavigationStack {
             Form {
-                TextField("Name", text: $name)
+                ValidatedTextField("Name", text: $name, rules: [RequiredValidator()])
                 TextField("Part Number", text: $partNumber)
                 TextField("Description", text: $description, axis: .vertical)
                     .lineLimit(3...6)
-                TextField("Quantity", text: $quantity)
-                TextField("Unit Cost", text: $unitCost)
+                ValidatedTextField("Quantity", text: $quantity, rules: [IntegerValidator(min: 0, allowEmpty: true)], placeholder: "0")
+                ValidatedTextField("Unit Cost", text: $unitCost, rules: [NumberValidator(min: 0, allowEmpty: true)], placeholder: "0.00")
             }
             .navigationTitle("Create Part")
             .toolbar {
@@ -257,23 +277,35 @@ struct CreatePartView: View {
                     }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Save") {
-                        Task {
-                            await savePart()
-                        }
-                    }
-                    .disabled(isSaving || name.isEmpty)
+                    AsyncButton("Save", action: {
+                        await savePart()
+                    })
+                    .disabled(name.isEmpty)
                 }
             }
             .formStyle(.grouped)
             .scrollContentBackground(.hidden)
             .presentationDetents([.medium, .large])
             .presentationDragIndicator(.visible)
+            .errorAlert(error: $error)
+            .loadingOverlay(isLoading: isSaving, message: "Creating part...")
+            .alert("Success", isPresented: $showSuccess) {
+                Button("OK") {
+                    dismiss()
+                    onPartCreated()
+                }
+            } message: {
+                Text("Part created successfully")
+            }
         }
     }
     
     private func savePart() async {
         isSaving = true
+        error = nil
+        
+        ErrorLoggingService.shared.logInfo("Creating part: \(name)", context: "CreatePartView")
+        
         do {
             var data: [String: Any?] = ["name": name]
             if !partNumber.isEmpty { data["part_number"] = partNumber }
@@ -282,12 +314,18 @@ struct CreatePartView: View {
             if let cost = Double(unitCost) { data["unit_cost"] = cost }
             
             _ = try await APIService.shared.createPart(data: data)
+            
             await MainActor.run {
-                dismiss()
-                onPartCreated()
+                isSaving = false
+                showSuccess = true
             }
         } catch {
-            isSaving = false
+            let errorState = ErrorHandler.handle(error)
+            ErrorLoggingService.shared.log(error, context: "CreatePartView")
+            await MainActor.run {
+                self.error = errorState
+                self.isSaving = false
+            }
         }
     }
 }
@@ -302,15 +340,17 @@ struct EditPartView: View {
     @State private var quantity: String = ""
     @State private var unitCost: String = ""
     @State private var isSaving = false
+    @State private var error: ErrorState?
+    @State private var showSuccess = false
     
     var body: some View {
         Form {
-            TextField("Name", text: $name)
+            ValidatedTextField("Name", text: $name, rules: [RequiredValidator()])
             TextField("Part Number", text: $partNumber)
             TextField("Description", text: $description, axis: .vertical)
                 .lineLimit(3...6)
-            TextField("Quantity", text: $quantity)
-            TextField("Unit Cost", text: $unitCost)
+            ValidatedTextField("Quantity", text: $quantity, rules: [IntegerValidator(min: 0, allowEmpty: true)], placeholder: "0")
+            ValidatedTextField("Unit Cost", text: $unitCost, rules: [NumberValidator(min: 0, allowEmpty: true)], placeholder: "0.00")
         }
         .navigationTitle("Edit Part")
         .toolbar {
@@ -320,16 +360,27 @@ struct EditPartView: View {
                 }
             }
             ToolbarItem(placement: .confirmationAction) {
-                Button("Save") {
-                    Task {
-                        await updatePart()
-                    }
-                }
-                .disabled(isSaving || name.isEmpty)
+                AsyncButton("Save", action: {
+                    await updatePart()
+                })
+                .disabled(name.isEmpty)
             }
         }
         .formStyle(.grouped)
         .scrollContentBackground(.hidden)
+        .errorAlert(error: $error, onRetry: {
+            Task {
+                await updatePart()
+            }
+        })
+        .loadingOverlay(isLoading: isSaving, message: "Updating part...")
+        .alert("Success", isPresented: $showSuccess) {
+            Button("OK") {
+                onPartUpdated()
+            }
+        } message: {
+            Text("Part updated successfully")
+        }
         .onAppear {
             name = part.name ?? ""
             partNumber = part.partNumber ?? ""
@@ -345,6 +396,10 @@ struct EditPartView: View {
     
     private func updatePart() async {
         isSaving = true
+        error = nil
+        
+        ErrorLoggingService.shared.logInfo("Updating part: \(part.id)", context: "EditPartView")
+        
         do {
             var data: [String: Any?] = ["name": name]
             if !partNumber.isEmpty { data["part_number"] = partNumber }
@@ -353,11 +408,18 @@ struct EditPartView: View {
             if let cost = Double(unitCost) { data["unit_cost"] = cost }
             
             _ = try await APIService.shared.updatePart(id: part.id, data: data)
+            
             await MainActor.run {
-                onPartUpdated()
+                isSaving = false
+                showSuccess = true
             }
         } catch {
-            isSaving = false
+            let errorState = ErrorHandler.handle(error)
+            ErrorLoggingService.shared.log(error, context: "EditPartView")
+            await MainActor.run {
+                self.error = errorState
+                self.isSaving = false
+            }
         }
     }
 }
@@ -373,7 +435,7 @@ struct VendorImportView: View {
     @State private var showFilePicker = false
     @State private var showClarifications = false
     @State private var clarificationMappings: [String: String] = [:]
-    @State private var errorMessage: String?
+    @State private var error: ErrorState?
     
     var body: some View {
         NavigationStack {
@@ -417,12 +479,6 @@ struct VendorImportView: View {
                             }
                         }
                         
-                        if let error = errorMessage {
-                            Section {
-                                Text(error)
-                                    .foregroundColor(.red)
-                            }
-                        }
                     }
                     .navigationTitle("Import from Vendor")
                     .toolbar {
@@ -450,10 +506,13 @@ struct VendorImportView: View {
                             if let url = urls.first {
                                 selectedFile = url
                             }
-                        case .failure(let error):
-                            errorMessage = error.localizedDescription
+                        case .failure(let fileError):
+                            let errorState = ErrorHandler.handle(fileError)
+                            ErrorLoggingService.shared.log(fileError, context: "VendorImportView.filePicker")
+                            error = errorState
                         }
                     }
+                    .errorAlert(error: $error)
                 }
             }
             .task {
@@ -489,8 +548,10 @@ struct VendorImportView: View {
                 }
             }
         } catch {
+            let errorState = ErrorHandler.handle(error)
+            ErrorLoggingService.shared.log(error, context: "VendorImportView.loadSuppliers")
             await MainActor.run {
-                errorMessage = "Failed to load suppliers: \(error.localizedDescription)"
+                self.error = errorState
             }
         }
     }
@@ -499,7 +560,7 @@ struct VendorImportView: View {
         guard let fileURL = selectedFile else { return }
         
         isImporting = true
-        errorMessage = nil
+        error = nil
         
         do {
             let fileData = try Data(contentsOf: fileURL)
@@ -522,8 +583,10 @@ struct VendorImportView: View {
                 }
             }
         } catch {
+            let errorState = ErrorHandler.handle(error)
+            ErrorLoggingService.shared.log(error, context: "VendorImportView.performImport")
             await MainActor.run {
-                errorMessage = error.localizedDescription
+                self.error = errorState
                 isImporting = false
             }
         }
@@ -541,8 +604,10 @@ struct VendorImportView: View {
             // Re-import with resolved mappings
             await performImport()
         } catch {
+            let errorState = ErrorHandler.handle(error)
+            ErrorLoggingService.shared.log(error, context: "VendorImportView.resolveClarifications")
             await MainActor.run {
-                errorMessage = "Failed to resolve clarifications: \(error.localizedDescription)"
+                self.error = errorState
             }
         }
     }
