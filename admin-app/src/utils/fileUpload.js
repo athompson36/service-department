@@ -42,12 +42,12 @@ export async function uploadFileWithProgress(
             onSuccess(response);
           }
           resolve(response);
-        } catch (error) {
-          const error = new Error('Invalid response format');
+        } catch (_parseErr) {
+          const formatError = new Error('Invalid response format');
           if (onError) {
-            onError(error);
+            onError(formatError);
           }
-          reject(error);
+          reject(formatError);
         }
       } else {
         try {

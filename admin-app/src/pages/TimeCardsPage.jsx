@@ -204,12 +204,13 @@ function TimeCardsPage({ apiKey }) {
       </div>
 
       <AdvancedSearch
-        fields={searchFilters}
-        onSearch={({ searchTerm: term, filters: newFilters }) => {
-          setSearchTerm(term);
-          setFilters(newFilters);
+        filters={searchFilters}
+        onSearch={(term, newFilters) => {
+          setSearchTerm(term || '');
+          setFilters(newFilters || {});
         }}
         initialFilters={filters}
+        placeholder="Search time cards..."
       />
 
       <div className="time-cards-table-container glass-card">

@@ -137,7 +137,7 @@ export function formatErrorResponse(error: Error | AppError): {
         error: {
           code: ErrorCode.DUPLICATE,
           message: 'A record with this value already exists',
-          details: prismaError.meta,
+          ...(process.env.NODE_ENV !== 'production' && prismaError.meta ? { details: prismaError.meta } : {}),
         },
       };
     }
@@ -171,7 +171,12 @@ export function sendErrorResponse(
   context?: string
 ): void {
   const errorResponse = formatErrorResponse(error);
-  const statusCode = error instanceof AppError ? error.statusCode : 500;
+  let statusCode = error instanceof AppError ? error.statusCode : 500;
+  if (!(error instanceof AppError) && error.name === 'PrismaClientKnownRequestError') {
+    const code = (error as any).code;
+    if (code === 'P2002') statusCode = 409;
+    else if (code === 'P2025') statusCode = 404;
+  }
 
   // Log error
   if (error instanceof AppError && error.isOperational) {

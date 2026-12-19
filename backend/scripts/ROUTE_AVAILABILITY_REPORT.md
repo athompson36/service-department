@@ -66,7 +66,7 @@ All return 404 even with valid API key:
 
 ### Current API Key Status
 
-**Key:** `tsd_b2c00025b35348a0b62bb2b85521aecfa8a1c93c95a7106612244a18f79f5349`
+**Key:** `tsd_<REDACTED_API_KEY>`
 
 **Status:**
 - ✅ Valid and working

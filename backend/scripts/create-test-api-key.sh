@@ -26,10 +26,10 @@ echo ""
 
 # Option 2: Use the setup script
 echo "Option 2: Use setup-rod-api-key script"
-echo "The script shows this API key: tsd_b2c00025b35348a0b62bb2b85521aecfa8a1c93c95a7106612244a18f79f5349"
+echo "The script shows this API key: tsd_<REDACTED_API_KEY>"
 echo ""
 echo "Try using this key:"
-echo "  export TEST_API_KEY=\"tsd_b2c00025b35348a0b62bb2b85521aecfa8a1c93c95a7106612244a18f79f5349\""
+echo "  export TEST_API_KEY=\"tsd_<REDACTED_API_KEY>\""
 echo ""
 
 # Option 3: Create new user via script

@@ -3,62 +3,44 @@
  * Native macOS Admin Dashboard
  */
 
-const { app, BrowserWindow, Menu, ipcMain } = require('electron');
+const { app, BrowserWindow, Menu, ipcMain, shell } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const logger = require('./main-logger');
 
 const log = logger.withContext('MainProcess');
+const isDev = process.argv.includes('--dev');
+const isHeadlessOrCI = Boolean(process.env.CI || process.env.ELECTRON_HEADLESS);
 
-// Increase memory limits BEFORE app initialization (1024MB = 1GB)
-app.commandLine.appendSwitch('js-flags', '--max-old-space-size=1024');
-app.commandLine.appendSwitch('max-memory', '1024');
-
-// Increase tile memory limit for rendering (2048MB = 2GB)
-// Tile memory is used by Chromium's compositor for rendering tiles
-// Note: Tile memory limits are hardcoded in Chromium and not configurable via flags in Electron 28+
-// We'll use other performance optimizations instead
-
-// Additional flags to help with tile rendering and reduce memory pressure
-app.commandLine.appendSwitch('max-tiles-for-interest-area', '2048'); // Increased
-app.commandLine.appendSwitch('num-raster-threads', '8'); // More threads for faster processing
-app.commandLine.appendSwitch('enable-partial-raster', ''); // Enable partial rasterization
-
-// Enable hardware acceleration for better rendering performance
-app.commandLine.appendSwitch('enable-gpu-rasterization');
-app.commandLine.appendSwitch('enable-zero-copy');
-app.commandLine.appendSwitch('enable-native-gpu-memory-buffers');
-app.commandLine.appendSwitch('enable-gpu-memory-buffer-compositor-resources');
-app.commandLine.appendSwitch('enable-gpu-memory-buffer-video-frames');
-
-// Disable features that consume tile memory unnecessarily
-app.commandLine.appendSwitch('disable-software-rasterizer'); // Force GPU rendering
-app.commandLine.appendSwitch('disable-background-timer-throttling');
-app.commandLine.appendSwitch('disable-backgrounding-occluded-windows');
-app.commandLine.appendSwitch('disable-renderer-backgrounding');
-
-// Note: Tile memory limits are managed internally by Chromium and cannot be set via flags
+if (app && app.commandLine) {
+  app.commandLine.appendSwitch('js-flags', '--max-old-space-size=1024');
+  app.commandLine.appendSwitch('max-tiles-for-interest-area', '2048');
+  app.commandLine.appendSwitch('num-raster-threads', '8');
+  app.commandLine.appendSwitch('enable-partial-raster', '');
+  app.commandLine.appendSwitch('enable-gpu-rasterization');
+  app.commandLine.appendSwitch('enable-zero-copy');
+  if (!isHeadlessOrCI) {
+    app.commandLine.appendSwitch('enable-native-gpu-memory-buffers');
+  }
+  app.commandLine.appendSwitch('disable-background-timer-throttling');
+}
 
 let mainWindow;
-
-// Get the app root directory (where package.json is located)
 const appRoot = path.join(__dirname, '..');
 
 function createWindow() {
-  // Resolve paths relative to app root
   const preloadPath = path.join(appRoot, 'src', 'preload.js');
   const indexPath = path.join(appRoot, 'public', 'index.html');
-  
-  // Verify files exist
+
   if (!fs.existsSync(indexPath)) {
     log.error('Index file not found', {
       path: indexPath,
       cwd: process.cwd(),
-      __dirname: __dirname,
-      appRoot: appRoot,
+      __dirname,
+      appRoot,
     });
   }
-  
+
   if (!fs.existsSync(preloadPath)) {
     log.warn('Preload file not found', { path: preloadPath });
   }
@@ -66,52 +48,61 @@ function createWindow() {
   mainWindow = new BrowserWindow({
     width: 1400,
     height: 900,
-    minWidth: 1200,
-    minHeight: 800,
-    backgroundColor: '#1a1a1a',
+    minWidth: 1024,
+    minHeight: 700,
+    backgroundColor: '#0f0f19',
     titleBarStyle: 'hiddenInset',
     frame: true,
     webPreferences: {
       nodeIntegration: false,
       contextIsolation: true,
+      sandbox: true,
       preload: fs.existsSync(preloadPath) ? preloadPath : undefined,
-      // Increase memory limits for better performance
       v8CacheOptions: 'code',
-      // Removed enableBlinkFeatures for security (CSSColorSchemeUARendering is now standard)
-      // Additional memory settings for tile rendering
       backgroundThrottling: false,
-      // Enable hardware acceleration
-      hardwareAcceleration: true,
-      // Disable throttling
       offscreen: false,
-      // Security: Add Content Security Policy
       webSecurity: true,
     },
   });
-  
-  // Set tile memory limit via webContents and additional optimizations
+
   if (mainWindow.webContents) {
     mainWindow.webContents.setBackgroundThrottling(false);
-    
-    // Try to set tile memory via webContents (if API exists)
-    if (mainWindow.webContents.setTileMemoryLimit) {
-      mainWindow.webContents.setTileMemoryLimit(1024 * 1024 * 1024); // 1GB in bytes
+
+    // Security: block arbitrary popups and open external links safely
+    if (typeof mainWindow.webContents.setWindowOpenHandler === 'function') {
+      mainWindow.webContents.setWindowOpenHandler(({ url }) => {
+        if (/^https?:\/\//i.test(url)) {
+          shell.openExternal(url).catch((err) => log.warn('Failed to open external URL', err));
+        }
+        return { action: 'deny' };
+      });
     }
+
+    // Security: block unexpected top-level navigation away from app origin
+    mainWindow.webContents.on('will-navigate', (event, navigationUrl) => {
+      const allowedDevOrigin = 'http://localhost:';
+      const allowedLocalOrigin = 'http://127.0.0.1:';
+      if (
+        !navigationUrl.startsWith('file://') &&
+        !navigationUrl.startsWith(allowedDevOrigin) &&
+        !navigationUrl.startsWith(allowedLocalOrigin)
+      ) {
+        event.preventDefault();
+        log.warn('Blocked unexpected navigation', { navigationUrl });
+      }
+    });
   }
 
-  // Load the app
-  if (process.argv.includes('--dev')) {
-    mainWindow.loadURL('http://localhost:3000');
+  if (isDev) {
+    const devUrl = process.env.ADMIN_DEV_URL || 'http://127.0.0.1:4173';
+    mainWindow.loadURL(devUrl);
     mainWindow.webContents.openDevTools();
-    log.debug('Loading app in development mode');
+    log.debug('Loading app in development mode', { devUrl });
   } else {
     log.info('Loading index.html', { path: indexPath });
     mainWindow.loadFile(indexPath);
-    // Open DevTools by default to help debug issues
-    mainWindow.webContents.openDevTools();
   }
 
-  // Create application menu
   const template = [
     {
       label: 'Service Department Admin',
@@ -168,63 +159,66 @@ function createWindow() {
   mainWindow.on('closed', () => {
     mainWindow = null;
   });
+
+  return mainWindow;
 }
 
-app.whenReady().then(() => {
-  createWindow();
+if (app && typeof app.whenReady === 'function') {
+  app.whenReady().then(() => {
+    createWindow();
 
-  app.on('activate', () => {
-    if (BrowserWindow.getAllWindows().length === 0) {
-      createWindow();
+    app.on('activate', () => {
+      if (BrowserWindow.getAllWindows().length === 0) {
+        createWindow();
+      }
+    });
+  });
+
+  app.on('window-all-closed', () => {
+    if (process.platform !== 'darwin') {
+      app.quit();
     }
   });
-});
+}
 
-app.on('window-all-closed', () => {
-  if (process.platform !== 'darwin') {
-    app.quit();
-  }
-});
+if (ipcMain && typeof ipcMain.handle === 'function') {
+  ipcMain.handle('get-api-base-url', () => {
+    return process.env.API_BASE_URL || 'http://localhost:4000/api/v1';
+  });
 
-// IPC handlers for secure communication
-ipcMain.handle('get-api-base-url', () => {
-  // Return API base URL from settings
-  return process.env.API_BASE_URL || 'http://192.168.4.100:4000/api/v1';
-});
-
-// Secure storage handlers using Electron's safeStorage
-ipcMain.handle('encrypt-string', async (event, text) => {
-  try {
-    if (app.isReady() && require('electron').safeStorage.isEncryptionAvailable()) {
-      const { safeStorage } = require('electron');
-      const encrypted = safeStorage.encryptString(text);
-      // Convert Buffer to base64 for storage
-      return encrypted.toString('base64');
+  ipcMain.handle('encrypt-string', async (_event, text) => {
+    if (typeof text !== 'string') {
+      return '';
     }
-    // Fallback: return text as-is if encryption not available
-    return text;
-  } catch (error) {
-    log.error('Error encrypting string', error);
-    return text; // Fallback to unencrypted
-  }
-});
-
-ipcMain.handle('decrypt-string', async (event, encryptedBase64) => {
-  try {
-    if (app.isReady() && require('electron').safeStorage.isEncryptionAvailable()) {
+    try {
       const { safeStorage } = require('electron');
-      // Convert base64 back to Buffer
-      const encrypted = Buffer.from(encryptedBase64, 'base64');
-      return safeStorage.decryptString(encrypted);
+      if (app.isReady() && safeStorage && safeStorage.isEncryptionAvailable()) {
+        const encrypted = safeStorage.encryptString(text);
+        return `enc:${encrypted.toString('base64')}`;
+      }
+      return text;
+    } catch (error) {
+      log.error('Error encrypting string', error);
+      return text;
     }
-    // Fallback: return as-is if decryption not available
-    return encryptedBase64;
-  } catch (error) {
-    log.error('Error decrypting string', error);
-    return encryptedBase64; // Fallback
-  }
-});
+  });
 
+  ipcMain.handle('decrypt-string', async (_event, storedValue) => {
+    if (typeof storedValue !== 'string') {
+      return '';
+    }
+    try {
+      const { safeStorage } = require('electron');
+      if (storedValue.startsWith('enc:') && app.isReady() && safeStorage && safeStorage.isEncryptionAvailable()) {
+        const encrypted = Buffer.from(storedValue.slice(4), 'base64');
+        return safeStorage.decryptString(encrypted);
+      }
+      return storedValue;
+    } catch (error) {
+      log.error('Error decrypting string', error);
+      return storedValue;
+    }
+  });
+}
 
-
-
+module.exports = { createWindow };

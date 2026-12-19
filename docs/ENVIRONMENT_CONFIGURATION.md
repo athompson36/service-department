@@ -335,5 +335,5 @@ console.log(getConfigSummary());
 - [Backend Configuration Source](../backend/src/config/env.ts)
 - [Configuration Validator](../backend/src/utils/configValidator.ts)
 - [Setup Guide](./SETUP_INSTALLATION.md)
-- [Deployment Guide](./DEPLOYMENT.md)
+- [Deployment Guide](./PRODUCTION_DEPLOYMENT.md)
 

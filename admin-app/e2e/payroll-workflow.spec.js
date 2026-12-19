@@ -1,393 +1,110 @@
 /**
- * E2E Test: Payroll Management Workflow
- * Tests the complete payroll management flow including:
- * - Payroll run creation
- * - Payroll approval
- * - Payment processing
- * - Employee payroll history
- * - Bank account management
+ * E2E Test: Payroll, Employee History & Direct Deposit Bank Accounts Workflow
+ * Verifies payroll run creation, preview calculation, details modal, approval,
+ * payment processing, employee payroll history modal, and employee bank accounts CRUD.
  */
 
 const { test, expect } = require('@playwright/test');
+const { setupMockApi, loginAsAdmin } = require('./fixtures/mockApi');
 
-test.describe('Payroll Management Workflow', () => {
-  let apiKey;
-  let employeeId;
-  let payrollRunId;
-  let bankAccountId;
-
-  test.beforeAll(async ({ request }) => {
-    apiKey = process.env.TEST_API_KEY || 'test-api-key';
-    
-    // Create a test employee for payroll tests
-    try {
-      const employeeResponse = await request.post('/api/v1/employees', {
-        headers: {
-          'Authorization': `Bearer ${apiKey}`,
-          'Content-Type': 'application/json',
-        },
-        data: {
-          name: 'E2E Test Employee',
-          email: `e2e-payroll-${Date.now()}@test.com`,
-          role: 'employee',
-          hourlyRate: 25.00,
-        },
-      });
-      
-      if (employeeResponse.ok()) {
-        const employee = await employeeResponse.json();
-        employeeId = employee.data?.id || employee.id;
-      }
-    } catch (error) {
-      console.log('Note: Could not create test employee (may require existing setup)');
-    }
-  });
-
+test.describe('Payroll & Direct Deposit Workflow', () => {
   test.beforeEach(async ({ page }) => {
-    // Navigate to app
-    await page.goto('/');
-    
-    // Login with API key (adjust selector based on actual login UI)
-    // For now, we'll assume the app is already authenticated or uses localStorage
-    // await page.fill('[data-testid="api-key-input"]', apiKey);
-    // await page.click('[data-testid="login-button"]');
-    // await page.waitForURL('**/dashboard');
+    await setupMockApi(page);
+    await loginAsAdmin(page);
   });
 
-  test('should navigate to payroll page', async ({ page }) => {
-    // Navigate to payroll page via sidebar
-    await page.click('text=Payroll');
-    // Or use data-testid if available
-    // await page.click('[data-testid="nav-payroll"]');
-    
-    await page.waitForURL('**/payroll');
-    
-    // Verify payroll page is loaded
-    await expect(page.locator('h1:has-text("Payroll Management")')).toBeVisible();
+  test('creates, previews, views, approves, and processes a payroll run', async ({ page }) => {
+    await page.click('[data-testid="nav-payroll"]');
+    await expect(page.locator('#main-content h1')).toContainText('Payroll Management');
+    await expect(page.locator('tbody tr')).toHaveCount(1);
+
+    // Open create modal
+    await page.click('[data-testid="create-payroll-run-button"]');
+    const modal = page.locator('[role="dialog"]');
+    await expect(modal).toBeVisible();
+
+    await modal.locator('input[name="periodStart"]').fill('2026-12-15');
+    await modal.locator('input[name="periodEnd"]').fill('2026-12-28');
+    await modal.locator('input[name="payDate"]').fill('2027-01-01');
+
+    // Preview calculation
+    await page.click('[data-testid="preview-payroll-button"]');
+    await expect(modal.locator('.preview-data')).toBeVisible();
+    await expect(modal.locator('.preview-data')).toContainText('7200.00');
+
+    // Save payroll run
+    await page.click('[data-testid="save-payroll-run-button"]');
+    await expect(modal).toHaveCount(0);
+    await expect(page.locator('tbody tr')).toHaveCount(2);
+
+    // View details of first payroll run
+    await page.locator('tbody tr').first().getByRole('button', { name: 'View' }).click();
+    await expect(page.locator('[role="dialog"]')).toBeVisible();
+    await expect(page.locator('[role="dialog"]')).toContainText('Run Information');
+    await page.locator('[role="dialog"] button[aria-label="Close"]').click();
+
+    // Approve then process the calculated run
+    page.on('dialog', (dialog) => dialog.accept());
+    const firstRow = page.locator('tbody tr').first();
+    await firstRow.getByRole('button', { name: 'Approve' }).click();
+    await expect(firstRow).toContainText('Approved');
+
+    await firstRow.getByRole('button', { name: 'Process' }).click();
+    await expect(firstRow).toContainText('Paid');
   });
 
-  test('should create a new payroll run', async ({ page }) => {
-    // Navigate to payroll page
-    await page.goto('/payroll');
-    await page.waitForURL('**/payroll');
+  test('opens employee payroll history modal cleanly without crashing', async ({ page }) => {
+    await page.click('[data-testid="nav-employees"]');
+    await expect(page.locator('#main-content h1')).toContainText('Employees');
 
-    // Click create payroll run button
-    await page.click('button:has-text("Create Payroll Run")');
-    // Or: await page.click('[data-testid="create-payroll-run-button"]');
+    const payrollBtn = page.locator('button[title*="Payroll" i]').first();
+    await expect(payrollBtn).toBeVisible();
+    await payrollBtn.click();
 
-    // Wait for modal to open
-    await expect(page.locator('text=Create Payroll Run')).toBeVisible();
-
-    // Fill in payroll run details
-    const today = new Date();
-    const twoWeeksAgo = new Date(today);
-    twoWeeksAgo.setDate(today.getDate() - 14);
-    const nextFriday = new Date(today);
-    nextFriday.setDate(today.getDate() + ((5 - today.getDay() + 7) % 7) || 7);
-
-    // Set period start
-    await page.fill('input[type="date"][name="periodStart"], input[type="date"]:nth-of-type(1)', 
-      twoWeeksAgo.toISOString().split('T')[0]);
-    
-    // Set period end
-    await page.fill('input[type="date"][name="periodEnd"], input[type="date"]:nth-of-type(2)', 
-      today.toISOString().split('T')[0]);
-    
-    // Set pay date
-    await page.fill('input[type="date"][name="payDate"], input[type="date"]:nth-of-type(3)', 
-      nextFriday.toISOString().split('T')[0]);
-
-    // Optionally preview calculation
-    // await page.click('button:has-text("Preview Calculation")');
-    // await page.waitForTimeout(1000); // Wait for preview
-
-    // Create payroll run
-    await page.click('button:has-text("Create Payroll Run")');
-    // Or: await page.click('[data-testid="save-payroll-run-button"]');
-
-    // Wait for modal to close and payroll run to appear
-    await page.waitForTimeout(1000);
-    
-    // Verify payroll run appears in list
-    await expect(page.locator('table, .payroll-runs-list')).toBeVisible();
-    
-    // Get payroll run ID from the first row (if available)
-    const firstRow = page.locator('table tbody tr').first();
-    if (await firstRow.count() > 0) {
-      payrollRunId = await firstRow.getAttribute('data-payroll-run-id') || null;
-    }
+    const modal = page.locator('[role="dialog"]');
+    await expect(modal).toBeVisible();
+    await expect(modal).toContainText('Payroll History');
+    await expect(modal.locator('table')).toContainText('PR-2026-001');
   });
 
-  test('should view payroll run details', async ({ page }) => {
-    // Navigate to payroll page
-    await page.goto('/payroll');
-    await page.waitForURL('**/payroll');
+  test('manages employee direct-deposit bank accounts (create & edit)', async ({ page }) => {
+    await page.click('[data-testid="nav-bank-accounts"]');
+    await expect(page.locator('#main-content h1')).toContainText('Employee Bank Accounts');
+    await expect(page.locator('tbody tr')).toHaveCount(1);
 
-    // Wait for payroll runs to load
-    await page.waitForTimeout(1000);
+    // Add a new bank account
+    await page.click('[data-testid="add-bank-account-button"]');
+    const modal = page.locator('[role="dialog"]');
+    await expect(modal).toBeVisible();
 
-    // Click on first payroll run's view button
-    const viewButton = page.locator('button:has-text("View")').first();
-    if (await viewButton.count() > 0) {
-      await viewButton.click();
+    await modal.locator('select[name="userId"]').selectOption('emp-2');
+    await modal.locator('select[name="accountType"]').selectOption('savings');
+    await modal.locator('input[name="routingNumber"]').fill('123456789');
+    await modal.locator('input[name="accountNumber"]').fill('9876543210');
+    await modal.locator('input[name="accountName"]').fill('Alex Morgan');
+    await modal.locator('input[name="bankName"]').fill('Frost Bank');
 
-      // Wait for details modal
-      await expect(page.locator('text=Payroll Run')).toBeVisible();
+    await page.click('[data-testid="save-bank-account-button"]');
+    await expect(modal).toHaveCount(0);
+    await expect(page.locator('tbody tr')).toHaveCount(2);
+    await expect(page.locator('tbody')).toContainText('Frost Bank');
 
-      // Verify details are displayed
-      await expect(page.locator('text=Status')).toBeVisible();
-      await expect(page.locator('text=Period')).toBeVisible();
-      await expect(page.locator('text=Pay Date')).toBeVisible();
-    }
+    // Edit existing account
+    await page.locator('tbody tr').first().getByRole('button', { name: 'Edit' }).click();
+    await expect(modal).toBeVisible();
+    await modal.locator('input[name="bankName"]').fill('Updated Bank');
+    await page.click('[data-testid="save-bank-account-button"]');
+    await expect(modal).toHaveCount(0);
+    await expect(page.locator('tbody')).toContainText('Updated Bank');
   });
 
-  test('should approve payroll run', async ({ page }) => {
-    // Navigate to payroll page
-    await page.goto('/payroll');
-    await page.waitForURL('**/payroll');
+  test('loads Bookkeeping and Tax pages cleanly with payroll summaries', async ({ page }) => {
+    await page.click('[data-testid="nav-bookkeeping"]');
+    await expect(page.locator('#main-content h1')).toContainText(/Bookkeeping/i);
+    await expect(page.locator('.error-boundary')).toHaveCount(0);
 
-    // Wait for payroll runs to load
-    await page.waitForTimeout(1000);
-
-    // Find a payroll run with "calculated" status
-    const approveButton = page.locator('button:has-text("Approve")').first();
-    
-    if (await approveButton.count() > 0) {
-      await approveButton.click();
-
-      // Confirm approval dialog
-      await page.click('button:has-text("OK"), button:has-text("Confirm")');
-
-      // Wait for status update
-      await page.waitForTimeout(1000);
-
-      // Verify status changed to "Approved"
-      await expect(page.locator('text=Approved')).toBeVisible();
-    } else {
-      console.log('Note: No payroll run with "calculated" status found for approval');
-    }
-  });
-
-  test('should view employee payroll history', async ({ page }) => {
-    // Navigate to employees page
-    await page.goto('/employees');
-    await page.waitForURL('**/employees');
-
-    // Wait for employees to load
-    await page.waitForTimeout(1000);
-
-    // Find an employee card and click payroll history button
-    const payrollButton = page.locator('button[title*="Payroll"], button[title*="payroll"]').first();
-    
-    if (await payrollButton.count() > 0) {
-      await payrollButton.click();
-
-      // Wait for payroll history modal
-      await expect(page.locator('text=Payroll History')).toBeVisible();
-
-      // Verify payroll history table is displayed
-      await expect(page.locator('table')).toBeVisible();
-    } else {
-      console.log('Note: No employee payroll history button found');
-    }
-  });
-
-  test('should navigate to bank accounts page', async ({ page }) => {
-    // Navigate to bank accounts page via sidebar
-    await page.click('text=Bank Accounts');
-    // Or: await page.click('[data-testid="nav-bank-accounts"]');
-    
-    await page.waitForURL('**/employee-bank-accounts');
-    
-    // Verify bank accounts page is loaded
-    await expect(page.locator('h1:has-text("Employee Bank Accounts")')).toBeVisible();
-  });
-
-  test('should create employee bank account', async ({ page }) => {
-    // Navigate to bank accounts page
-    await page.goto('/employee-bank-accounts');
-    await page.waitForURL('**/employee-bank-accounts');
-
-    // Click add bank account button
-    await page.click('button:has-text("Add Bank Account")');
-    // Or: await page.click('[data-testid="add-bank-account-button"]');
-
-    // Wait for modal to open
-    await expect(page.locator('text=Add Bank Account')).toBeVisible();
-
-    // Fill in bank account details
-    if (employeeId) {
-      // Select employee
-      await page.selectOption('select[name="userId"], select:first-of-type', employeeId);
-    }
-
-    // Select account type
-    await page.selectOption('select[name="accountType"]', 'checking');
-
-    // Fill routing number
-    await page.fill('input[name="routingNumber"]', '123456789');
-
-    // Fill account number
-    await page.fill('input[name="accountNumber"]', '987654321');
-
-    // Fill account holder name
-    await page.fill('input[name="accountName"]', 'E2E Test Account');
-
-    // Fill bank name (optional)
-    await page.fill('input[name="bankName"]', 'Test Bank');
-
-    // Set as primary (optional)
-    // await page.check('input[name="isPrimary"]');
-
-    // Save bank account
-    await page.click('button:has-text("Create")');
-    // Or: await page.click('[data-testid="save-bank-account-button"]');
-
-    // Wait for modal to close
-    await page.waitForTimeout(1000);
-
-    // Verify bank account appears in list
-    await expect(page.locator('table, .bank-accounts-list')).toBeVisible();
-  });
-
-  test('should view bank account details', async ({ page }) => {
-    // Navigate to bank accounts page
-    await page.goto('/employee-bank-accounts');
-    await page.waitForURL('**/employee-bank-accounts');
-
-    // Wait for bank accounts to load
-    await page.waitForTimeout(1000);
-
-    // Click edit button on first bank account
-    const editButton = page.locator('button:has-text("Edit")').first();
-    
-    if (await editButton.count() > 0) {
-      await editButton.click();
-
-      // Wait for edit modal
-      await expect(page.locator('text=Edit Bank Account')).toBeVisible();
-
-      // Verify form fields are populated
-      await expect(page.locator('input[name="accountName"]')).toBeVisible();
-    }
-  });
-
-  test('should update labor rate on job', async ({ page }) => {
-    // Navigate to jobs page
-    await page.goto('/jobs');
-    await page.waitForURL('**/jobs');
-
-    // Wait for jobs to load
-    await page.waitForTimeout(1000);
-
-    // Click edit button on first job
-    const editButton = page.locator('button[title*="Edit"], button:has-text("Edit")').first();
-    
-    if (await editButton.count() > 0) {
-      await editButton.click();
-
-      // Wait for edit modal
-      await expect(page.locator('text=Edit Job, text=Add New Job')).toBeVisible();
-
-      // Scroll to labor rate fields if needed
-      const laborRateInput = page.locator('input[name="laborRate"]');
-      if (await laborRateInput.count() > 0) {
-        await laborRateInput.fill('30.00');
-        
-        // Optionally set labor rate override
-        const overrideInput = page.locator('input[name="laborRateOverride"]');
-        if (await overrideInput.count() > 0) {
-          await overrideInput.fill('35.00');
-        }
-
-        // Save job
-        await page.click('button:has-text("Update Job"), button:has-text("Create Job")');
-
-        // Wait for save
-        await page.waitForTimeout(1000);
-
-        // Verify job was updated
-        await expect(page.locator('text=Job updated successfully, text=Job created successfully')).toBeVisible();
-      }
-    }
-  });
-
-  test('should view payroll summary in bookkeeping', async ({ page }) => {
-    // Navigate to bookkeeping page
-    await page.goto('/bookkeeping');
-    await page.waitForURL('**/bookkeeping');
-
-    // Wait for page to load
-    await page.waitForTimeout(2000);
-
-    // Verify payroll summary section exists
-    const payrollSummary = page.locator('text=Payroll Summary, text=Total Gross Pay');
-    
-    if (await payrollSummary.count() > 0) {
-      await expect(payrollSummary).toBeVisible();
-    } else {
-      console.log('Note: Payroll summary may not be visible if no payroll data exists');
-    }
-  });
-
-  test('should view payroll tax summary in tax page', async ({ page }) => {
-    // Navigate to tax page
-    await page.goto('/tax');
-    await page.waitForURL('**/tax');
-
-    // Wait for page to load
-    await page.waitForTimeout(2000);
-
-    // Verify payroll tax summary section exists
-    const payrollTaxSummary = page.locator('text=Payroll Tax Summary, text=Federal Tax Withheld');
-    
-    if (await payrollTaxSummary.count() > 0) {
-      await expect(payrollTaxSummary).toBeVisible();
-    } else {
-      console.log('Note: Payroll tax summary may not be visible if no payroll data exists');
-    }
-  });
-
-  test.afterEach(async ({ page, request }) => {
-    // Cleanup: Delete test data if created
-    if (bankAccountId) {
-      try {
-        await request.delete(`/api/v1/employee-bank-accounts/${bankAccountId}`, {
-          headers: {
-            'Authorization': `Bearer ${apiKey}`,
-          },
-        });
-      } catch (error) {
-        // Ignore cleanup errors
-      }
-    }
-  });
-
-  test.afterAll(async ({ request }) => {
-    // Cleanup: Delete test employee and payroll run
-    if (payrollRunId) {
-      try {
-        await request.delete(`/api/v1/payroll/runs/${payrollRunId}`, {
-          headers: {
-            'Authorization': `Bearer ${apiKey}`,
-          },
-        });
-      } catch (error) {
-        // Ignore cleanup errors
-      }
-    }
-
-    if (employeeId) {
-      try {
-        await request.delete(`/api/v1/employees/${employeeId}`, {
-          headers: {
-            'Authorization': `Bearer ${apiKey}`,
-          },
-        });
-      } catch (error) {
-        // Ignore cleanup errors
-      }
-    }
+    await page.click('[data-testid="nav-tax"]');
+    await expect(page.locator('#main-content h1')).toContainText(/Tax/i);
+    await expect(page.locator('.error-boundary')).toHaveCount(0);
   });
 });
-

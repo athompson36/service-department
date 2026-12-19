@@ -346,7 +346,7 @@ Key environment variables:
 
 - [API Documentation](./API_DOCUMENTATION.md)
 - [Testing Guide](./TESTING_INFRASTRUCTURE.md)
-- [Deployment Guide](./DEPLOYMENT.md)
+- [Deployment Guide](./PRODUCTION_DEPLOYMENT.md)
 - [Prisma Documentation](https://www.prisma.io/docs)
 
 ## Getting Help

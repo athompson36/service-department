@@ -8,11 +8,30 @@ yarn-error.log*
 dist/
 build/
 *.tsbuildinfo
+*.zip
+admin-app/public/app.bundle.*
 
-# Environment variables
+# Environment & Secret files (allow only *.example templates)
 .env
-.env.local
-.env.*.local
+.env.*
+!.env.example
+!**/.env.example
+!**/*.example
+*.bak
+*.backup
+*.pem
+*.key
+API_KEY.txt
+*API keys*.txt
+rod-vpn.txt
+
+# Database dumps & backups
+backups/
+*.sql
+*.sql.gz
+*.dump
+!backend/prisma/init.sql
+!backend/prisma/migrations/**/*.sql
 
 # IDE
 .vscode/
@@ -29,7 +48,7 @@ Thumbs.db
 *.log
 logs/
 
-# Database
+# Local SQLite databases
 *.db
 *.sqlite
 *.sqlite3
@@ -37,25 +56,13 @@ logs/
 # Docker
 .docker/
 
-# Testing
+# Testing & Playwright artifacts
 coverage/
 .nyc_output/
-
-# Prisma
-backend/prisma/migrations/
+playwright-report/
+test-results/
 
 # Temporary files
 tmp/
 temp/
 *.tmp
-
-
-
-
-
-
-
-
-
-
-

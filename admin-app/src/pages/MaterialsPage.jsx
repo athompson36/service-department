@@ -11,6 +11,7 @@ import { handleApiError } from '../services/errorHandler';
 import logger from '../services/logger';
 import Modal from '../components/Modal';
 import AdvancedSearch from '../components/AdvancedSearch';
+import FileUploadProgress from '../components/FileUploadProgress';
 import './MaterialsPage.css';
 
 const log = logger.withContext('MaterialsPage');
@@ -158,7 +159,7 @@ function MaterialsPage({ apiKey }) {
       const file = pendingFile;
       log.debug('Starting file import:', file.name);
       
-      const apiBaseUrl = apiService.getApiBaseUrl() || apiClient.defaults.baseURL;
+      const apiBaseUrl = apiService.getApiBaseUrl();
       const uploadUrl = `${apiBaseUrl}/parts/import/csv`;
       log.debug('Uploading to:', uploadUrl);
       
@@ -268,17 +269,14 @@ function MaterialsPage({ apiKey }) {
       const formData = new FormData();
       formData.append('image', file);
 
-      // Get API base URL - try multiple sources
-      let apiBaseUrl = apiClient?.defaults?.baseURL;
+      // Get API base URL
+      let apiBaseUrl = apiService.getApiBaseUrl();
       if (!apiBaseUrl && window.electronAPI) {
         try {
           apiBaseUrl = await window.electronAPI.getApiBaseUrl();
         } catch (e) {
           log.warn('Could not get API URL from Electron', e);
         }
-      }
-      if (!apiBaseUrl) {
-        apiBaseUrl = apiService.getApiBaseUrl();
       }
       
       log.debug('Importing image to:', `${apiBaseUrl}/parts/import/image`);
@@ -339,14 +337,14 @@ function MaterialsPage({ apiKey }) {
       </div>
 
       <AdvancedSearch
-        fields={[
-          { key: 'category', label: 'Category', type: 'text' },
+        filters={[
+          { key: 'category', label: 'Category', type: 'text', placeholder: 'Filter by category...' },
         ]}
-        onSearch={({ searchTerm: term, filters: newFilters }) => {
-          setSearchTerm(term);
-          setFilters(newFilters);
+        onSearch={(term, newFilters) => {
+          setSearchTerm(term || '');
+          setFilters(newFilters || {});
         }}
-        initialFilters={filters}
+        placeholder="Search materials by name, part number, or category..."
       />
 
       <div className="parts-table-container glass-card">

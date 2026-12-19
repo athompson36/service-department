@@ -273,6 +273,6 @@ Database constraints have minimal performance impact. They are enforced at the d
 ## Related Documentation
 
 - [Database Schema](../backend/prisma/schema.prisma)
-- [Data Integrity Checks](./DATA_INTEGRITY.md)
+- [Database Management](./DATABASE_MANAGEMENT.md)
 - [Validation Utilities](../backend/src/utils/databaseValidation.ts)
 

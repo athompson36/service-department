@@ -34,28 +34,30 @@ const DEFAULT_CONFIG: EncryptionConfig = {
  * Encryption Service
  * Handles encryption and decryption of sensitive data
  */
+const ENCRYPTED_PREFIX = 'enc:v1:';
+
 export class EncryptionService {
-  private encryptionKey: Buffer;
+  private masterKey: string;
   private config: EncryptionConfig;
 
   constructor(encryptionKey?: string, config: EncryptionConfig = DEFAULT_CONFIG) {
     // Get encryption key from environment or use provided key
-    const key = encryptionKey || process.env.ENCRYPTION_KEY;
+    const key =
+      encryptionKey ||
+      process.env.ENCRYPTION_KEY ||
+      (process.env.NODE_ENV === 'test' ? 'test-encryption-key-must-be-at-least-32-chars' : undefined);
     
     if (!key) {
       throw new Error('ENCRYPTION_KEY environment variable is required for encryption service');
     }
 
-    // Validate key length (should be at least 32 bytes for AES-256)
+    // Validate key length (should be at least 32 characters for AES-256)
     if (key.length < 32) {
       throw new Error('ENCRYPTION_KEY must be at least 32 characters long');
     }
 
-    // Set config before using it in deriveKey
     this.config = config;
-    
-    // Derive encryption key from master key
-    this.encryptionKey = this.deriveKey(key);
+    this.masterKey = key;
 
     log.info('Encryption service initialized', {
       algorithm: config.algorithm,
@@ -92,8 +94,8 @@ export class EncryptionService {
       const salt = crypto.randomBytes(this.config.saltLength);
       const iv = crypto.randomBytes(this.config.ivLength);
 
-      // Derive key from master key and salt
-      const key = this.deriveKey(process.env.ENCRYPTION_KEY || '', salt);
+      // Derive key from validated master key and salt
+      const key = this.deriveKey(this.masterKey, salt);
 
       // Create cipher
       const cipher = crypto.createCipheriv(this.config.algorithm, key, iv);
@@ -113,7 +115,7 @@ export class EncryptionService {
         Buffer.from(encrypted, 'base64'),
       ]);
 
-      return combined.toString('base64');
+      return `${ENCRYPTED_PREFIX}${combined.toString('base64')}`;
     } catch (error) {
       log.error('Encryption failed', error instanceof Error ? error : new Error(String(error)));
       throw new Error('Failed to encrypt data');
@@ -130,8 +132,13 @@ export class EncryptionService {
     }
 
     try {
+      // Strip explicit version prefix if present (supports legacy unprefixed ciphertexts too)
+      const payload = encryptedData.startsWith(ENCRYPTED_PREFIX)
+        ? encryptedData.slice(ENCRYPTED_PREFIX.length)
+        : encryptedData;
+
       // Decode base64
-      const combined = Buffer.from(encryptedData, 'base64');
+      const combined = Buffer.from(payload, 'base64');
 
       // Extract components
       const salt = combined.slice(0, this.config.saltLength);
@@ -147,8 +154,8 @@ export class EncryptionService {
         this.config.saltLength + this.config.ivLength + this.config.tagLength
       );
 
-      // Derive key from master key and salt
-      const key = this.deriveKey(process.env.ENCRYPTION_KEY || '', salt);
+      // Derive key from validated master key and salt
+      const key = this.deriveKey(this.masterKey, salt);
 
       // Create decipher
       const decipher = crypto.createDecipheriv(this.config.algorithm, key, iv);
@@ -224,19 +231,7 @@ export class EncryptionService {
       return false;
     }
 
-    try {
-      // Decode base64
-      const decoded = Buffer.from(value, 'base64');
-      
-      // Check minimum length (salt + iv + tag = 64 bytes minimum)
-      const minLength = this.config.saltLength + 
-                       this.config.ivLength + 
-                       this.config.tagLength;
-      
-      return decoded.length >= minLength;
-    } catch {
-      return false;
-    }
+    return value.startsWith(ENCRYPTED_PREFIX);
   }
 
   /**
@@ -290,7 +285,13 @@ export function getEncryptionService(): EncryptionService {
   return encryptionServiceInstance;
 }
 
-// Export for direct use
-export const encryptionService = getEncryptionService();
+// Lazy proxy export so importing this module before dotenv.config() does not crash
+export const encryptionService: EncryptionService = new Proxy({} as EncryptionService, {
+  get(_target, prop) {
+    const instance = getEncryptionService();
+    const value = (instance as any)[prop];
+    return typeof value === 'function' ? value.bind(instance) : value;
+  },
+});
 export default encryptionService;
 

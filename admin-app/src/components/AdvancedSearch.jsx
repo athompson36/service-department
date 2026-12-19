@@ -1,37 +1,28 @@
 /**
  * Advanced Search Component
- * Provides advanced filtering and search capabilities with expandable filter options
- * 
- * @component
- * @param {Function} onSearch - Callback when search term or filters change
- * @param {Function} [onFilterChange] - Callback when filters change independently
- * @param {Array<Object>} [filters=[]] - Array of filter field definitions
- * @param {string} [placeholder='Search...'] - Placeholder text for search input
- * @param {boolean} [showAdvanced=true] - Whether to show advanced filter toggle
- * @returns {React.ReactElement} Advanced search component
- * 
- * @example
- * <AdvancedSearch
- *   onSearch={(term, filters) => handleSearch(term, filters)}
- *   filters={[
- *     { key: 'status', label: 'Status', type: 'select', options: [...] }
- *   ]}
- *   placeholder="Search customers..."
- * />
+ * Provides accessible filtering and search capabilities with expandable filter options.
+ * Supports both `filters` and `fields` props for backward compatibility.
  */
 
 import React, { useState } from 'react';
 import './AdvancedSearch.css';
 
-function AdvancedSearch({ 
-  onSearch, 
-  onFilterChange, 
+function AdvancedSearch({
+  onSearch,
+  onFilterChange,
   filters = [],
+  fields = [],
+  initialFilters = {},
   placeholder = 'Search...',
-  showAdvanced = true 
+  showAdvanced = true,
+  searchTestId = 'advanced-search-input',
 }) {
+  const filterDefs = Array.isArray(filters) && filters.length > 0
+    ? filters
+    : (Array.isArray(fields) ? fields : []);
+
   const [searchTerm, setSearchTerm] = useState('');
-  const [activeFilters, setActiveFilters] = useState({});
+  const [activeFilters, setActiveFilters] = useState(initialFilters || {});
   const [showFilters, setShowFilters] = useState(false);
 
   const handleSearch = (value) => {
@@ -46,7 +37,6 @@ function AdvancedSearch({
       ...activeFilters,
       [filterKey]: filterValue,
     };
-    // Remove filter if value is empty
     if (!filterValue || filterValue === '') {
       delete newFilters[filterKey];
     }
@@ -76,16 +66,21 @@ function AdvancedSearch({
     <div className="advanced-search">
       <div className="search-input-container">
         <input
-          type="text"
+          type="search"
           className="search-input"
+          data-testid={searchTestId}
+          aria-label={placeholder}
           placeholder={placeholder}
           value={searchTerm}
           onChange={(e) => handleSearch(e.target.value)}
         />
-        {showAdvanced && filters.length > 0 && (
+        {showAdvanced && filterDefs.length > 0 && (
           <button
+            type="button"
             className={`filter-toggle ${showFilters ? 'active' : ''}`}
             onClick={() => setShowFilters(!showFilters)}
+            aria-label="Toggle advanced filters"
+            aria-expanded={showFilters}
             title="Advanced filters"
           >
             🔍 {activeFilterCount > 0 && <span className="filter-badge">{activeFilterCount}</span>}
@@ -93,8 +88,10 @@ function AdvancedSearch({
         )}
         {(searchTerm || activeFilterCount > 0) && (
           <button
+            type="button"
             className="clear-search"
             onClick={clearFilters}
+            aria-label="Clear search"
             title="Clear search"
           >
             ✕
@@ -102,18 +99,19 @@ function AdvancedSearch({
         )}
       </div>
 
-      {showFilters && filters.length > 0 && (
+      {showFilters && filterDefs.length > 0 && (
         <div className="filter-panel">
-          {filters.map((filter) => (
+          {filterDefs.map((filter) => (
             <div key={filter.key} className="filter-group">
-              <label>{filter.label}</label>
+              <label htmlFor={`filter-${filter.key}`}>{filter.label}</label>
               {filter.type === 'select' ? (
                 <select
+                  id={`filter-${filter.key}`}
                   value={activeFilters[filter.key] || ''}
                   onChange={(e) => handleFilterChange(filter.key, e.target.value)}
                 >
                   <option value="">All</option>
-                  {filter.options.map((option) => (
+                  {(filter.options || []).map((option) => (
                     <option key={option.value} value={option.value}>
                       {option.label}
                     </option>
@@ -121,6 +119,7 @@ function AdvancedSearch({
                 </select>
               ) : filter.type === 'date' ? (
                 <input
+                  id={`filter-${filter.key}`}
                   type="date"
                   value={activeFilters[filter.key] || ''}
                   onChange={(e) => handleFilterChange(filter.key, e.target.value)}
@@ -128,21 +127,24 @@ function AdvancedSearch({
               ) : filter.type === 'date-range' ? (
                 <div className="date-range">
                   <input
+                    id={`filter-${filter.key}-start`}
                     type="date"
-                    placeholder="Start"
+                    aria-label={`${filter.label} start`}
                     value={activeFilters[`${filter.key}_start`] || ''}
                     onChange={(e) => handleFilterChange(`${filter.key}_start`, e.target.value)}
                   />
                   <span>to</span>
                   <input
+                    id={`filter-${filter.key}-end`}
                     type="date"
-                    placeholder="End"
+                    aria-label={`${filter.label} end`}
                     value={activeFilters[`${filter.key}_end`] || ''}
                     onChange={(e) => handleFilterChange(`${filter.key}_end`, e.target.value)}
                   />
                 </div>
               ) : (
                 <input
+                  id={`filter-${filter.key}`}
                   type="text"
                   placeholder={filter.placeholder}
                   value={activeFilters[filter.key] || ''}
@@ -158,9 +160,3 @@ function AdvancedSearch({
 }
 
 export default AdvancedSearch;
-
-
-
-
-
-

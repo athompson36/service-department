@@ -5,6 +5,7 @@
 
 import React, { useState, useEffect } from 'react';
 import apiService from '../services/apiService';
+import { notificationService } from '../services/notificationService';
 import { handleApiError } from '../services/errorHandler';
 import logger from '../services/logger';
 import './SyncManagementPage.css';
@@ -51,7 +52,7 @@ function SyncManagementPage({ apiKey }) {
   const loadBankAccounts = async () => {
     try {
       const accounts = await apiService.getBankAccounts();
-      setBankAccounts(accounts);
+      setBankAccounts(Array.isArray(accounts) ? accounts : []);
     } catch (error) {
       log.error('Error loading bank accounts', error);
       handleApiError(error, 'Loading bank accounts');
@@ -74,7 +75,7 @@ function SyncManagementPage({ apiKey }) {
     try {
       setLoading(true);
       await apiService.configureQuickBooks(qbConfig);
-      alert('QuickBooks configured successfully!');
+      notificationService.showNotification('QuickBooks configured successfully!', 'success');
       await loadStatus();
     } catch (error) {
       log.error('Error configuring QuickBooks', error);
@@ -88,7 +89,10 @@ function SyncManagementPage({ apiKey }) {
     try {
       setLoading(true);
       const result = await apiService.syncBankAccount(accountId);
-      alert(`Synced: ${result.imported} imported, ${result.updated} updated`);
+      notificationService.showNotification(
+        `Synced: ${result?.imported ?? 0} imported, ${result?.updated ?? 0} updated`,
+        'success'
+      );
       await loadBankAccounts();
     } catch (error) {
       log.error('Error syncing bank account', error);
@@ -106,7 +110,7 @@ function SyncManagementPage({ apiKey }) {
       } else if (type === 'supplier-invoice') {
         await apiService.exportSupplierInvoiceToQuickBooks(id);
       }
-      alert('Exported to QuickBooks successfully!');
+      notificationService.showNotification('Exported to QuickBooks successfully!', 'success');
       await loadReconciliation();
     } catch (error) {
       log.error('Error exporting to QuickBooks', error);
@@ -123,14 +127,17 @@ function SyncManagementPage({ apiKey }) {
     const supplierInvoiceIds = pendingItems.supplierInvoices?.map(i => i.id) || [];
 
     if (invoiceIds.length === 0 && supplierInvoiceIds.length === 0) {
-      alert('No items to export');
+      notificationService.showNotification('No items to export', 'info');
       return;
     }
 
     try {
       setLoading(true);
       const result = await apiService.batchExportToQuickBooks(invoiceIds, supplierInvoiceIds);
-      alert(`Batch export completed: ${result.invoices.success.length} invoices, ${result.supplierInvoices.success.length} supplier invoices`);
+      notificationService.showNotification(
+        `Batch export completed: ${result?.invoices?.success?.length ?? 0} invoices, ${result?.supplierInvoices?.success?.length ?? 0} supplier invoices`,
+        'success'
+      );
       await loadReconciliation();
     } catch (error) {
       log.error('Error batch exporting', error);
@@ -255,26 +262,26 @@ function SyncManagementPage({ apiKey }) {
         </div>
 
         {/* Reconciliation Report */}
-        {reconciliationReport && (
+        {reconciliationReport && (reconciliationReport.invoices || reconciliationReport.supplierInvoices) && (
           <div className="glass-card">
             <h2 className="text-heading">Reconciliation Status</h2>
             <div className="reconciliation-stats">
               <div className="stat-item">
                 <label>Invoices</label>
                 <div className="stat-value">
-                  {reconciliationReport.invoices.synced} / {reconciliationReport.invoices.total} synced
+                  {reconciliationReport.invoices?.synced ?? 0} / {reconciliationReport.invoices?.total ?? 0} synced
                 </div>
                 <div className="stat-details">
-                  {reconciliationReport.invoices.pending} pending, {reconciliationReport.invoices.errors} errors
+                  {reconciliationReport.invoices?.pending ?? 0} pending, {reconciliationReport.invoices?.errors ?? 0} errors
                 </div>
               </div>
               <div className="stat-item">
                 <label>Supplier Invoices</label>
                 <div className="stat-value">
-                  {reconciliationReport.supplierInvoices.synced} / {reconciliationReport.supplierInvoices.total} synced
+                  {reconciliationReport.supplierInvoices?.synced ?? 0} / {reconciliationReport.supplierInvoices?.total ?? 0} synced
                 </div>
                 <div className="stat-details">
-                  {reconciliationReport.supplierInvoices.pending} pending, {reconciliationReport.supplierInvoices.errors} errors
+                  {reconciliationReport.supplierInvoices?.pending ?? 0} pending, {reconciliationReport.supplierInvoices?.errors ?? 0} errors
                 </div>
               </div>
             </div>
@@ -292,7 +299,7 @@ function SyncManagementPage({ apiKey }) {
                   <div className="items-list">
                     {pendingItems.invoices.slice(0, 10).map((invoice) => (
                       <div key={invoice.id} className="item-row">
-                        <span>{invoice.invoiceNumber} - ${parseFloat(invoice.total).toFixed(2)}</span>
+                        <span>{invoice.invoiceNumber} - ${parseFloat(invoice.total || 0).toFixed(2)}</span>
                         <button
                           className="glass-button glass-button-small"
                           onClick={() => exportToQuickBooks('invoice', invoice.id)}
@@ -311,7 +318,7 @@ function SyncManagementPage({ apiKey }) {
                   <div className="items-list">
                     {pendingItems.supplierInvoices.slice(0, 10).map((invoice) => (
                       <div key={invoice.id} className="item-row">
-                        <span>{invoice.invoiceNumber} - ${parseFloat(invoice.amount).toFixed(2)}</span>
+                        <span>{invoice.invoiceNumber} - ${parseFloat(invoice.amount || 0).toFixed(2)}</span>
                         <button
                           className="glass-button glass-button-small"
                           onClick={() => exportToQuickBooks('supplier-invoice', invoice.id)}

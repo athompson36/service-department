@@ -17,10 +17,9 @@ describe('LoadingState', () => {
     expect(screen.getByText(/loading/i)).toBeInTheDocument();
   });
 
-  it('renders spinner', () => {
+  it('renders spinner element', () => {
     const { container } = render(<LoadingState />);
-    const spinner = container.querySelector('.spinner');
+    const spinner = container.querySelector('.loading-spinner');
     expect(spinner).toBeInTheDocument();
   });
 });
-

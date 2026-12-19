@@ -1,21 +1,19 @@
-version: '3.8'
-
 services:
-  # PostgreSQL Database
+  # PostgreSQL Database (PostgreSQL 16)
   postgres:
     image: postgres:16-alpine
     container_name: service-department-db
     environment:
-      POSTGRES_USER: service_department
-      POSTGRES_PASSWORD: ${DB_PASSWORD:-changeme}
-      POSTGRES_DB: service_department
+      POSTGRES_USER: ${DB_USER:-service_department}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in your environment or .env}
+      POSTGRES_DB: ${DB_NAME:-service_department}
     ports:
-      - "5433:5432"  # Use 5433 externally to avoid conflict with existing PostgreSQL
+      - "127.0.0.1:5433:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
       - ./backend/prisma/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U service_department"]
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-service_department} -d ${DB_NAME:-service_department}"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -32,32 +30,36 @@ services:
     env_file:
       - backend/.env
     environment:
-      DATABASE_URL: postgresql://service_department:service_department_secure_password_2024@192.168.4.100:5432/service_department?schema=public
-      NODE_ENV: development
+      DATABASE_URL: postgresql://${DB_USER:-service_department}:${DB_PASSWORD:?Set DB_PASSWORD}@postgres:5432/${DB_NAME:-service_department}?schema=public
+      NODE_ENV: ${NODE_ENV:-development}
       PORT: 4000
-      # OpenAI API Keys for AI Agents are loaded from backend/.env via env_file
     ports:
-      - "4000:4000"
+      - "127.0.0.1:4000:4000"
     volumes:
-      - ./backend:/app
-      - /app/node_modules
+      - ./backend/src:/app/src
+      - ./backend/config:/app/config
+      - backend_uploads:/app/uploads
     depends_on:
       postgres:
         condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:4000/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
     networks:
       - service-department-network
     restart: unless-stopped
-    command: npm run dev
-    # Increased resources for AI processing
-    mem_limit: 4g
-    mem_reservation: 2g
+    mem_limit: 2g
+    mem_reservation: 512m
     cpus: 2.0
 
 volumes:
   postgres_data:
     driver: local
+  backend_uploads:
+    driver: local
 
 networks:
   service-department-network:
     driver: bridge
-

@@ -1,26 +1,33 @@
 /**
  * Playwright Configuration for Admin App E2E Tests
- * 
- * Note: Install dependencies first:
- * npm install --save-dev @playwright/test playwright
- * npx playwright install
+ *
+ * Runs full browser E2E tests against the built renderer via a lightweight
+ * local preview server, plus optional Electron desktop smoke tests.
  */
 
 const { defineConfig, devices } = require('@playwright/test');
+
+const E2E_PORT = process.env.E2E_PORT || '4173';
+const BASE_URL = process.env.BASE_URL || `http://127.0.0.1:${E2E_PORT}`;
 
 module.exports = defineConfig({
   testDir: './e2e',
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 2 : 0,
-  workers: process.env.CI ? 1 : undefined,
+  workers: process.env.CI ? 1 : 2,
+  timeout: 30 * 1000,
+  expect: {
+    timeout: 10 * 1000,
+  },
   reporter: [
-    ['html'],
+    ['list'],
+    ['html', { open: 'never' }],
     ['json', { outputFile: 'test-results/results.json' }],
     ['junit', { outputFile: 'test-results/junit.xml' }],
   ],
   use: {
-    baseURL: process.env.BASE_URL || 'http://localhost:3000',
+    baseURL: BASE_URL,
     trace: 'on-first-retry',
     screenshot: 'only-on-failure',
     video: 'retain-on-failure',
@@ -28,22 +35,19 @@ module.exports = defineConfig({
   projects: [
     {
       name: 'chromium',
+      testIgnore: /electron-app\.spec\.js/,
       use: { ...devices['Desktop Chrome'] },
     },
     {
-      name: 'firefox',
-      use: { ...devices['Desktop Firefox'] },
-    },
-    {
-      name: 'webkit',
-      use: { ...devices['Desktop Safari'] },
+      name: 'electron',
+      testMatch: /electron-app\.spec\.js/,
+      workers: 1,
     },
   ],
   webServer: {
-    command: 'npm run start',
-    url: 'http://localhost:3000',
+    command: `PORT=${E2E_PORT} node scripts/serve-renderer.js`,
+    url: BASE_URL,
     reuseExistingServer: !process.env.CI,
-    timeout: 120 * 1000,
+    timeout: 30 * 1000,
   },
 });
-

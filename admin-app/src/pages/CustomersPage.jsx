@@ -241,7 +241,12 @@ function CustomersPage({ apiKey }) {
       <div className="page-header">
         <h1>Customers</h1>
         <div className="header-actions">
-          <button onClick={handleAdd} className="glass-button glass-button-primary">
+          <button
+            onClick={handleAdd}
+            className="glass-button glass-button-primary"
+            data-testid="create-customer-button"
+            data-action="create"
+          >
             + Add Customer
           </button>
           <div className="export-buttons">
@@ -262,6 +267,7 @@ function CustomersPage({ apiKey }) {
         onSearch={handleSearch}
         onFilterChange={setFilters}
         filters={[]}
+        searchTestId="customer-search-input"
         placeholder="Search customers by name, email, phone..."
       />
 
@@ -291,28 +297,40 @@ function CustomersPage({ apiKey }) {
       ) : (
         <div className="customers-grid">
           {filteredCustomers.map((customer) => (
-            <div key={customer.id} className="customer-card glass-card">
+            <div
+              key={customer.id}
+              className="customer-card glass-card"
+              data-testid={`customer-card-${customer.id}`}
+              data-customer-id={customer.id}
+            >
               <div className="customer-card-header">
                 <label className="customer-checkbox">
                   <input
                     type="checkbox"
+                    aria-label={`Select ${customer.name}`}
                     checked={selectedCustomers.has(customer.id)}
                     onChange={() => handleSelectCustomer(customer.id)}
                     onClick={(e) => e.stopPropagation()}
                   />
                 </label>
-                <h3>{customer.name}</h3>
+                <h3 data-testid="customer-name">{customer.name}</h3>
                 <div className="customer-actions">
-                  <button 
-                    onClick={() => handleEdit(customer)} 
+                  <button
+                    type="button"
+                    onClick={() => handleEdit(customer)}
                     className="icon-button"
+                    data-testid="edit-customer-button"
+                    aria-label={`Edit ${customer.name}`}
                     title="Edit customer"
                   >
                     ✏️
                   </button>
-                  <button 
-                    onClick={() => handleDelete(customer)} 
+                  <button
+                    type="button"
+                    onClick={() => handleDelete(customer)}
                     className="icon-button"
+                    data-testid="delete-customer-button"
+                    aria-label={`Delete ${customer.name}`}
                     title="Delete customer"
                   >
                     🗑️
@@ -321,10 +339,10 @@ function CustomersPage({ apiKey }) {
               </div>
               <div className="customer-info">
                 {customer.primaryEmail && (
-                  <p><strong>Email:</strong> {customer.primaryEmail}</p>
+                  <p data-testid="customer-email"><strong>Email:</strong> {customer.primaryEmail}</p>
                 )}
                 {customer.phone && (
-                  <p><strong>Phone:</strong> {customer.phone}</p>
+                  <p data-testid="customer-phone"><strong>Phone:</strong> {customer.phone}</p>
                 )}
                 {customer.addressLine1 && (
                   <p><strong>Address:</strong> {customer.addressLine1}</p>

@@ -4,24 +4,29 @@
 
 import { themeService } from '../../services/themeService';
 
-// Mock localStorage
 const localStorageMock = {
   getItem: jest.fn(),
   setItem: jest.fn(),
   removeItem: jest.fn(),
   clear: jest.fn(),
 };
+Object.defineProperty(window, 'localStorage', {
+  value: localStorageMock,
+  writable: true,
+});
 global.localStorage = localStorageMock;
 
-// Mock document
-Object.defineProperty(document, 'documentElement', {
-  value: {
-    classList: {
-      add: jest.fn(),
-      remove: jest.fn(),
-      contains: jest.fn(),
-    },
+const mockRoot = {
+  classList: {
+    add: jest.fn(),
+    remove: jest.fn(),
+    contains: jest.fn(),
   },
+  setAttribute: jest.fn(),
+};
+
+Object.defineProperty(document, 'documentElement', {
+  value: mockRoot,
   writable: true,
 });
 
@@ -37,26 +42,28 @@ describe('themeService', () => {
       expect(themeService.getTheme()).toBe('dark');
     });
 
-    it('returns default theme when not set', () => {
+    it('returns default dark theme when not set', () => {
       localStorageMock.getItem.mockReturnValue(null);
-      expect(themeService.getTheme()).toBe('auto');
+      expect(themeService.getTheme()).toBe('dark');
     });
   });
 
   describe('setTheme', () => {
-    it('saves theme to localStorage', () => {
+    it('saves theme to localStorage under admin_theme key', () => {
       themeService.setTheme('dark');
-      expect(localStorageMock.setItem).toHaveBeenCalledWith('theme', 'dark');
+      expect(localStorageMock.setItem).toHaveBeenCalledWith('admin_theme', 'dark');
     });
 
-    it('applies theme to document', () => {
+    it('applies theme classes and data-theme to documentElement', () => {
       themeService.setTheme('dark');
-      expect(document.documentElement.classList.add).toHaveBeenCalled();
+      expect(mockRoot.classList.add).toHaveBeenCalledWith('theme-dark');
+      expect(mockRoot.setAttribute).toHaveBeenCalledWith('data-theme', 'dark');
     });
 
-    it('removes previous theme classes', () => {
+    it('removes previous theme classes when switching to light', () => {
       themeService.setTheme('light');
-      expect(document.documentElement.classList.remove).toHaveBeenCalled();
+      expect(mockRoot.classList.add).toHaveBeenCalledWith('theme-light');
+      expect(mockRoot.classList.remove).toHaveBeenCalledWith('theme-dark');
     });
   });
 
@@ -64,28 +71,29 @@ describe('themeService', () => {
     it('initializes theme on load', () => {
       localStorageMock.getItem.mockReturnValue('dark');
       themeService.init();
-      expect(localStorageMock.getItem).toHaveBeenCalledWith('theme');
+      expect(localStorageMock.getItem).toHaveBeenCalledWith('admin_theme');
     });
 
-    it('applies saved theme', () => {
+    it('applies saved light theme', () => {
       localStorageMock.getItem.mockReturnValue('light');
       themeService.init();
-      expect(document.documentElement.classList.add).toHaveBeenCalled();
+      expect(mockRoot.classList.add).toHaveBeenCalledWith('theme-light');
     });
   });
 
   describe('toggleTheme', () => {
-    it('toggles between light and dark', () => {
+    it('toggles from light to dark', () => {
       localStorageMock.getItem.mockReturnValue('light');
-      themeService.toggleTheme();
-      expect(localStorageMock.setItem).toHaveBeenCalledWith('theme', 'dark');
+      const next = themeService.toggleTheme();
+      expect(next).toBe('dark');
+      expect(localStorageMock.setItem).toHaveBeenCalledWith('admin_theme', 'dark');
     });
 
     it('toggles from dark to light', () => {
       localStorageMock.getItem.mockReturnValue('dark');
-      themeService.toggleTheme();
-      expect(localStorageMock.setItem).toHaveBeenCalledWith('theme', 'light');
+      const next = themeService.toggleTheme();
+      expect(next).toBe('light');
+      expect(localStorageMock.setItem).toHaveBeenCalledWith('admin_theme', 'light');
     });
   });
 });
-

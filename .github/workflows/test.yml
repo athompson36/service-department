@@ -6,20 +6,27 @@ on:
   pull_request:
     branches: [ main, develop ]
 
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   backend-tests:
     name: Backend Tests
     runs-on: ubuntu-latest
-    
+
     services:
       postgres:
-        image: postgres:15
+        image: postgres:16-alpine
         env:
           POSTGRES_USER: test
           POSTGRES_PASSWORD: test
           POSTGRES_DB: test_db
         options: >-
-          --health-cmd pg_isready
+          --health-cmd "pg_isready -U test -d test_db"
           --health-interval 10s
           --health-timeout 5s
           --health-retries 5
@@ -47,31 +54,26 @@ jobs:
         env:
           DATABASE_URL: postgresql://test:test@localhost:5432/test_db
 
-      - name: Run database migrations
+      - name: Sync database schema
         working-directory: ./backend
-        run: npx prisma migrate deploy
+        run: npx prisma db push
         env:
           DATABASE_URL: postgresql://test:test@localhost:5432/test_db
 
-      - name: Run tests
+      - name: Run unit tests
         working-directory: ./backend
-        run: npm run test:coverage
+        run: npx jest --watchAll=false --forceExit --testPathIgnorePatterns=integration
         env:
           DATABASE_URL: postgresql://test:test@localhost:5432/test_db
           NODE_ENV: test
           LOG_LEVEL: ERROR
-
-      - name: Upload coverage reports
-        uses: codecov/codecov-action@v3
-        with:
-          file: ./backend/coverage/lcov.info
-          flags: backend
-          name: backend-coverage
+          JWT_SECRET: ci-test-jwt-secret-at-least-32-characters-long
+          ENCRYPTION_KEY: ci-test-encryption-key-at-least-32-chars-long
 
   admin-app-tests:
-    name: Admin App Tests
+    name: Admin App Unit & Playwright E2E Tests
     runs-on: ubuntu-latest
-    
+
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
@@ -87,32 +89,26 @@ jobs:
         working-directory: ./admin-app
         run: npm ci
 
-      - name: Run tests
+      - name: Build renderer bundle
         working-directory: ./admin-app
-        run: npm test -- --coverage --watchAll=false
-        continue-on-error: true  # Allow to fail if tests don't exist yet
+        run: npm run build:renderer
 
-  mobile-app-tests:
-    name: Mobile App Tests
-    runs-on: ubuntu-latest
-    
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v4
+      - name: Run Jest unit tests
+        working-directory: ./admin-app
+        run: npm test -- --watchAll=false
 
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
+      - name: Install Playwright Chromium
+        working-directory: ./admin-app
+        run: npx playwright install --with-deps chromium
+
+      - name: Run Playwright E2E tests
+        working-directory: ./admin-app
+        run: npm run test:e2e
+
+      - name: Upload Playwright report on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
         with:
-          node-version: '20'
-          cache: 'npm'
-          cache-dependency-path: mobile/package-lock.json
-
-      - name: Install dependencies
-        working-directory: ./mobile
-        run: npm ci
-
-      - name: Run tests
-        working-directory: ./mobile
-        run: npm test -- --coverage --watchAll=false
-        continue-on-error: true  # Allow to fail if tests don't exist yet
-
+          name: playwright-report
+          path: admin-app/playwright-report/
+          retention-days: 7

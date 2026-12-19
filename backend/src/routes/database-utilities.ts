@@ -7,7 +7,7 @@ import { Router, Request, Response } from 'express';
 import { authenticateApiKey, AuthenticatedRequest } from '../middleware/auth';
 import { requireAdmin } from '../middleware/authorization';
 import prisma from '../lib/prisma';
-import { exec } from 'child_process';
+import { exec, execFile } from 'child_process';
 import { promisify } from 'util';
 import * as fs from 'fs';
 import * as path from 'path';
@@ -17,6 +17,48 @@ import { logger } from '../utils/logger';
 import { asyncHandler, ValidationError } from '../utils/errors';
 
 const execAsync = promisify(exec);
+const execFileAsync = promisify(execFile);
+
+const PRISMA_TO_PG_TABLE: Record<string, string> = {
+  part: 'parts',
+  job: 'jobs',
+  customer: 'customers',
+  user: 'users',
+  quote: 'quotes',
+  invoice: 'invoices',
+  timeCard: 'time_cards',
+  email: 'emails',
+  supplier: 'suppliers',
+  supplierPart: 'supplier_parts',
+  jobMaterial: 'job_materials',
+  purchaseOrder: 'purchase_orders',
+  supplierInvoice: 'supplier_invoices',
+  bankAccount: 'bank_accounts',
+  bankTransaction: 'bank_transactions',
+  complianceItem: 'compliance_items',
+  apiKey: 'api_keys',
+  jobFile: 'job_files',
+  employeeLicense: 'employee_licenses',
+  jobAssignment: 'job_assignments',
+  receipt: 'receipts',
+  costSavings: 'cost_savings',
+};
+
+function resolveSafeBackupPath(backupDir: string, backupFile: string): string {
+  if (typeof backupFile !== 'string' || !backupFile) {
+    throw new ValidationError('Invalid backup filename');
+  }
+  const baseName = path.basename(backupFile);
+  if (baseName !== backupFile || !/^backup_[a-zA-Z0-9._-]+\.sql$/.test(baseName)) {
+    throw new ValidationError('Invalid backup filename format');
+  }
+  const resolvedDir = path.resolve(backupDir);
+  const resolvedPath = path.resolve(resolvedDir, baseName);
+  if (!resolvedPath.startsWith(resolvedDir + path.sep)) {
+    throw new ValidationError('Invalid backup file path');
+  }
+  return resolvedPath;
+}
 
 export const databaseUtilitiesRouter = Router();
 const routeLogger = logger.withContext('DatabaseUtilitiesRoute');
@@ -139,12 +181,16 @@ databaseUtilitiesRouter.post('/repair/:table', asyncHandler(async (req: Authenti
     throw new ValidationError(`Invalid table name: ${sanitizedTable}`);
   }
 
-  // Perform table maintenance
+  // Perform table maintenance using validated PostgreSQL table name
+  const pgTable = PRISMA_TO_PG_TABLE[sanitizedTable];
+  if (!pgTable) {
+    throw new ValidationError(`Invalid table name: ${sanitizedTable}`);
+  }
   // VACUUM ANALYZE for PostgreSQL (optimize table)
-  await prisma.$executeRawUnsafe(`VACUUM ANALYZE "${table}";`);
+  await prisma.$executeRawUnsafe(`VACUUM ANALYZE "${pgTable}";`);
   
   // Reindex table
-  await prisma.$executeRawUnsafe(`REINDEX TABLE "${table}";`);
+  await prisma.$executeRawUnsafe(`REINDEX TABLE "${pgTable}";`);
 
   res.json({
     success: true,
@@ -328,7 +374,10 @@ function parseDatabaseUrl() {
     throw new Error('DATABASE_URL environment variable is required');
   }
 
-  const url = new URL(connectionString.replace('postgresql://', 'http://'));
+  const normalizedUrl = connectionString
+    .replace(/^postgresql:\/\//, 'http://')
+    .replace(/^postgres:\/\//, 'http://');
+  const url = new URL(normalizedUrl);
   return {
     host: url.hostname,
     port: url.port || '5432',
@@ -457,9 +506,29 @@ databaseUtilitiesRouter.post('/backup/:table', async (req: AuthenticatedRequest,
     // Set PGPASSWORD environment variable
     const env = { ...process.env, PGPASSWORD: dbConfig.password };
 
-    // Use pg_dump to backup specific table
-    const { stdout, stderr } = await execAsync(
-      `pg_dump -h ${dbConfig.host} -p ${dbConfig.port} -U ${dbConfig.username} -d ${dbConfig.database} -t "${table}" -F c -f "${backupFile}"`,
+    const pgTable = PRISMA_TO_PG_TABLE[table];
+    if (!pgTable) {
+      return res.status(400).json({
+        success: false,
+        error: {
+          code: 'INVALID_TABLE',
+          message: `Invalid table name: ${table}`,
+        },
+      });
+    }
+
+    // Use pg_dump via execFile (no shell interpolation) to backup specific table
+    const { stderr } = await execFileAsync(
+      'pg_dump',
+      [
+        '-h', dbConfig.host,
+        '-p', String(dbConfig.port),
+        '-U', dbConfig.username,
+        '-d', dbConfig.database,
+        '-t', pgTable,
+        '-F', 'c',
+        '-f', backupFile,
+      ],
       { env }
     );
 
@@ -556,27 +625,49 @@ databaseUtilitiesRouter.post('/restore/:table', async (req: AuthenticatedRequest
     }
 
     const backupDir = getBackupDir();
-    const backupPath = path.join(backupDir, backupFile);
+    let backupPath: string;
+    try {
+      backupPath = resolveSafeBackupPath(backupDir, backupFile);
+    } catch (err: any) {
+      return res.status(400).json({
+        success: false,
+        error: {
+          code: 'INVALID_BACKUP_FILE',
+          message: err.message || 'Invalid backup filename',
+        },
+      });
+    }
 
     if (!fs.existsSync(backupPath)) {
       return res.status(404).json({
         success: false,
         error: {
           code: 'BACKUP_NOT_FOUND',
-          message: `Backup file not found: ${backupFile}`,
+          message: `Backup file not found: ${path.basename(backupPath)}`,
         },
       });
     }
 
+    const pgTable = PRISMA_TO_PG_TABLE[table];
     const dbConfig = parseDatabaseUrl();
     const env = { ...process.env, PGPASSWORD: dbConfig.password };
 
     // First, truncate the table
     await (prisma as any)[table].deleteMany({});
 
-    // Restore from backup using pg_restore
-    const { stdout, stderr } = await execAsync(
-      `pg_restore -h ${dbConfig.host} -p ${dbConfig.port} -U ${dbConfig.username} -d ${dbConfig.database} -t "${table}" --clean --if-exists "${backupPath}"`,
+    // Restore from backup using pg_restore via execFile (no shell interpolation)
+    const { stderr } = await execFileAsync(
+      'pg_restore',
+      [
+        '-h', dbConfig.host,
+        '-p', String(dbConfig.port),
+        '-U', dbConfig.username,
+        '-d', dbConfig.database,
+        '-t', pgTable,
+        '--clean',
+        '--if-exists',
+        backupPath,
+      ],
       { env }
     );
 
@@ -630,9 +721,17 @@ databaseUtilitiesRouter.post('/backup-full', async (req: AuthenticatedRequest, r
 
     const env = { ...process.env, PGPASSWORD: dbConfig.password };
 
-    // Backup entire database
-    const { stdout, stderr } = await execAsync(
-      `pg_dump -h ${dbConfig.host} -p ${dbConfig.port} -U ${dbConfig.username} -d ${dbConfig.database} -F c -f "${backupFile}"`,
+    // Backup entire database via execFile (no shell interpolation)
+    const { stderr } = await execFileAsync(
+      'pg_dump',
+      [
+        '-h', dbConfig.host,
+        '-p', String(dbConfig.port),
+        '-U', dbConfig.username,
+        '-d', dbConfig.database,
+        '-F', 'c',
+        '-f', backupFile,
+      ],
       { env }
     );
 
@@ -720,14 +819,25 @@ databaseUtilitiesRouter.post('/restore-full', async (req: AuthenticatedRequest, 
     }
 
     const backupDir = getBackupDir();
-    const backupPath = path.join(backupDir, backupFile);
+    let backupPath: string;
+    try {
+      backupPath = resolveSafeBackupPath(backupDir, backupFile);
+    } catch (err: any) {
+      return res.status(400).json({
+        success: false,
+        error: {
+          code: 'INVALID_BACKUP_FILE',
+          message: err.message || 'Invalid backup filename',
+        },
+      });
+    }
 
     if (!fs.existsSync(backupPath)) {
       return res.status(404).json({
         success: false,
         error: {
           code: 'BACKUP_NOT_FOUND',
-          message: `Backup file not found: ${backupFile}`,
+          message: `Backup file not found: ${path.basename(backupPath)}`,
         },
       });
     }
@@ -735,9 +845,18 @@ databaseUtilitiesRouter.post('/restore-full', async (req: AuthenticatedRequest, 
     const dbConfig = parseDatabaseUrl();
     const env = { ...process.env, PGPASSWORD: dbConfig.password };
 
-    // Restore entire database
-    const { stdout, stderr } = await execAsync(
-      `pg_restore -h ${dbConfig.host} -p ${dbConfig.port} -U ${dbConfig.username} -d ${dbConfig.database} --clean --if-exists "${backupPath}"`,
+    // Restore entire database via execFile (no shell interpolation)
+    const { stderr } = await execFileAsync(
+      'pg_restore',
+      [
+        '-h', dbConfig.host,
+        '-p', String(dbConfig.port),
+        '-U', dbConfig.username,
+        '-d', dbConfig.database,
+        '--clean',
+        '--if-exists',
+        backupPath,
+      ],
       { env }
     );
 
@@ -748,7 +867,7 @@ databaseUtilitiesRouter.post('/restore-full', async (req: AuthenticatedRequest, 
     res.json({
       success: true,
       data: {
-        backupFile,
+        backupFile: path.basename(backupPath),
         message: 'Database has been restored from backup',
         timestamp: new Date().toISOString(),
       },
@@ -763,7 +882,7 @@ databaseUtilitiesRouter.post('/restore-full', async (req: AuthenticatedRequest, 
       },
     });
   }
-}));
+});
 
 /**
  * POST /api/database-utilities/sync-schema
@@ -774,7 +893,7 @@ databaseUtilitiesRouter.post('/sync-schema', asyncHandler(async (req: Authentica
   routeLogger.warn('Database schema sync requested', { userId: req.user?.id });
   
   try {
-    const backendPath = path.join(process.cwd(), '..');
+    const backendPath = process.cwd();
     
     // Generate Prisma Client first
     routeLogger.info('Generating Prisma Client...');
@@ -783,9 +902,9 @@ databaseUtilitiesRouter.post('/sync-schema', asyncHandler(async (req: Authentica
       maxBuffer: 10 * 1024 * 1024, // 10MB buffer
     });
     
-    // Push schema to database
+    // Push schema to database (without destructive --accept-data-loss)
     routeLogger.info('Pushing schema to database...');
-    const { stdout, stderr } = await execAsync('npx prisma db push --accept-data-loss', { 
+    const { stdout, stderr } = await execAsync('npx prisma db push', { 
       cwd: backendPath,
       maxBuffer: 10 * 1024 * 1024, // 10MB buffer
     });
@@ -799,7 +918,7 @@ databaseUtilitiesRouter.post('/sync-schema', asyncHandler(async (req: Authentica
     });
   } catch (error: unknown) {
     const errorMessage = error instanceof Error ? error.message : String(error);
-    routeLogger.error('Failed to sync database schema', { error: errorMessage });
+    routeLogger.error('Failed to sync database schema', error instanceof Error ? error : new Error(errorMessage));
     res.status(500).json({
       success: false,
       error: 'Failed to sync database schema',

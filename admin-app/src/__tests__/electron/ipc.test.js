@@ -163,30 +163,25 @@ describe('Electron IPC Communication', () => {
         decryptString: jest.fn(),
       };
 
-      // Simulate window.electronAPI
-      global.window = {
-        electronAPI: mockElectronAPI,
-      };
+      window.electronAPI = mockElectronAPI;
 
-      expect(global.window.electronAPI).toBeDefined();
-      expect(global.window.electronAPI.getApiBaseUrl).toBeDefined();
-      expect(global.window.electronAPI.encryptString).toBeDefined();
-      expect(global.window.electronAPI.decryptString).toBeDefined();
+      expect(window.electronAPI).toBeDefined();
+      expect(window.electronAPI.getApiBaseUrl).toBeDefined();
+      expect(window.electronAPI.encryptString).toBeDefined();
+      expect(window.electronAPI.decryptString).toBeDefined();
     });
 
     it('calls getApiBaseUrl from window.electronAPI', async () => {
       const mockElectronAPI = {
-        getApiBaseUrl: jest.fn().mockResolvedValue('http://192.168.4.100:4000/api/v1'),
+        getApiBaseUrl: jest.fn().mockResolvedValue('http://localhost:4000/api/v1'),
       };
 
-      global.window = {
-        electronAPI: mockElectronAPI,
-      };
+      window.electronAPI = mockElectronAPI;
 
-      const result = await global.window.electronAPI.getApiBaseUrl();
+      const result = await window.electronAPI.getApiBaseUrl();
 
       expect(mockElectronAPI.getApiBaseUrl).toHaveBeenCalled();
-      expect(result).toBe('http://192.168.4.100:4000/api/v1');
+      expect(result).toBe('http://localhost:4000/api/v1');
     });
   });
 });

@@ -171,7 +171,15 @@ export const AI_AGENTS: Record<AgentId, AgentConfig> = {
  */
 export function getContextFilePath(agentId: AgentId): string {
   const config = AI_AGENTS[agentId];
-  return path.join(process.cwd(), 'backend', 'config', 'ai-contexts', config.contextFile);
+  const localPath = path.join(process.cwd(), 'config', 'ai-contexts', config.contextFile);
+  if (fs.existsSync(localPath)) {
+    return localPath;
+  }
+  const nestedPath = path.join(process.cwd(), 'backend', 'config', 'ai-contexts', config.contextFile);
+  if (fs.existsSync(nestedPath)) {
+    return nestedPath;
+  }
+  return localPath;
 }
 
 /**

@@ -1,76 +1,92 @@
 /**
  * E2E Test: Authentication Workflow
- * Tests login, logout, and session persistence with username/password
+ * Verifies API-key login, URL input typing (including '/'), role enforcement,
+ * error handling, session persistence across reloads, and logout cleanup.
  */
 
 const { test, expect } = require('@playwright/test');
-
-// Test credentials from environment or defaults
-const TEST_EMAIL = process.env.TEST_EMAIL || 'test@servicedepartment.com';
-const TEST_PASSWORD = process.env.TEST_PASSWORD || 'TestPassword123!';
+const {
+  TEST_API_KEY,
+  TEST_STAFF_KEY,
+  TEST_API_BASE_URL,
+  setupMockApi,
+} = require('./fixtures/mockApi');
 
 test.describe('Authentication Workflow', () => {
-  test('should login with email and password', async ({ page }) => {
+  test.beforeEach(async ({ page }) => {
+    await setupMockApi(page);
+  });
+
+  test('allows typing URLs with slashes and toggling API key visibility', async ({ page }) => {
     await page.goto('/');
 
-    // Enter email
-    await page.fill('[data-testid="email-input"]', TEST_EMAIL);
+    const urlInput = page.locator('[data-testid="api-url-input"]');
+    await urlInput.click();
+    await urlInput.fill('');
+    await urlInput.type('http://127.0.0.1:4000/api/v1');
+    await expect(urlInput).toHaveValue('http://127.0.0.1:4000/api/v1');
 
-    // Enter password
-    await page.fill('[data-testid="password-input"]', TEST_PASSWORD);
+    const keyInput = page.locator('[data-testid="api-key-input"]');
+    await expect(keyInput).toHaveAttribute('type', 'password');
+    await page.getByRole('button', { name: 'Show API key' }).click();
+    await expect(keyInput).toHaveAttribute('type', 'text');
+    await page.getByRole('button', { name: 'Hide API key' }).click();
+    await expect(keyInput).toHaveAttribute('type', 'password');
+  });
 
-    // Click login button
+  test('shows error for invalid API key', async ({ page }) => {
+    await page.goto('/');
+
+    await page.fill('[data-testid="api-url-input"]', TEST_API_BASE_URL);
+    await page.fill('[data-testid="api-key-input"]', 'invalid-api-key');
     await page.click('[data-testid="login-button"]');
 
-    // Verify navigation to dashboard
-    await page.waitForURL('**/dashboard');
+    const errorBanner = page.locator('[data-testid="error-message"]');
+    await expect(errorBanner).toBeVisible();
+    await expect(errorBanner).toContainText(/Invalid API key/i);
+  });
+
+  test('rejects non-admin staff accounts', async ({ page }) => {
+    await page.goto('/');
+
+    await page.fill('[data-testid="api-url-input"]', TEST_API_BASE_URL);
+    await page.fill('[data-testid="api-key-input"]', TEST_STAFF_KEY);
+    await page.click('[data-testid="login-button"]');
+
+    const errorBanner = page.locator('[data-testid="error-message"]');
+    await expect(errorBanner).toBeVisible();
+    await expect(errorBanner).toContainText(/Admin access required/i);
+  });
+
+  test('logs in with valid admin API key and persists session on reload', async ({ page }) => {
+    await page.goto('/');
+
+    await page.fill('[data-testid="api-url-input"]', TEST_API_BASE_URL);
+    await page.fill('[data-testid="api-key-input"]', TEST_API_KEY);
+    await page.click('[data-testid="login-button"]');
+
+    await expect(page.locator('[data-testid="admin-app-shell"]')).toBeVisible();
     await expect(page.locator('[data-testid="dashboard"]')).toBeVisible();
-  });
 
-  test('should show error for invalid credentials', async ({ page }) => {
-    await page.goto('/');
-
-    // Enter invalid credentials
-    await page.fill('[data-testid="email-input"]', 'invalid@example.com');
-    await page.fill('[data-testid="password-input"]', 'wrong-password');
-
-    // Click login button
-    await page.click('[data-testid="login-button"]');
-
-    // Verify error message
-    await expect(page.locator('[data-testid="error-message"]')).toBeVisible();
-    await expect(page.locator('text=/Invalid.*credentials/i')).toBeVisible();
-  });
-
-  test('should logout', async ({ page }) => {
-    // Login first
-    await page.goto('/');
-    await page.fill('[data-testid="email-input"]', TEST_EMAIL);
-    await page.fill('[data-testid="password-input"]', TEST_PASSWORD);
-    await page.click('[data-testid="login-button"]');
-    await page.waitForURL('**/dashboard');
-
-    // Click logout
-    await page.click('[data-testid="logout-button"]');
-
-    // Verify navigation to login
-    await page.waitForURL('/');
-    await expect(page.locator('[data-testid="email-input"]')).toBeVisible();
-  });
-
-  test('should persist session on page reload', async ({ page, context }) => {
-    // Login first
-    await page.goto('/');
-    await page.fill('[data-testid="email-input"]', TEST_EMAIL);
-    await page.fill('[data-testid="password-input"]', TEST_PASSWORD);
-    await page.click('[data-testid="login-button"]');
-    await page.waitForURL('**/dashboard');
-
-    // Reload page
+    // Reload and verify session persists
     await page.reload();
-
-    // Verify still logged in
+    await expect(page.locator('[data-testid="admin-app-shell"]')).toBeVisible();
     await expect(page.locator('[data-testid="dashboard"]')).toBeVisible();
+  });
+
+  test('logs out cleanly and returns to login screen', async ({ page }) => {
+    await page.goto('/');
+    await page.fill('[data-testid="api-url-input"]', TEST_API_BASE_URL);
+    await page.fill('[data-testid="api-key-input"]', TEST_API_KEY);
+    await page.click('[data-testid="login-button"]');
+    await expect(page.locator('[data-testid="admin-app-shell"]')).toBeVisible();
+
+    await page.click('[data-testid="logout-button"]');
+    await expect(page.locator('[data-testid="login-page"]')).toBeVisible();
+    await expect(page.locator('[data-testid="api-key-input"]')).toBeVisible();
+
+    // Reloading after logout stays on login page
+    await page.reload();
+    await expect(page.locator('[data-testid="login-page"]')).toBeVisible();
   });
 });
-

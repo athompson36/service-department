@@ -62,7 +62,6 @@ import MasterAIChat from './src/components/MasterAIChat';
 import { OfflineIndicator } from './src/components/OfflineIndicator';
 import { QueuedErrorsIndicator } from './src/components/QueuedErrorsIndicator';
 import { ActivityIndicator, View, StyleSheet } from 'react-native';
-import React from 'react';
 
 const Stack = createNativeStackNavigator();
 const Tab = createBottomTabNavigator();

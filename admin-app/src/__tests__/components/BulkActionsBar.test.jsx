@@ -9,6 +9,7 @@ import BulkActionsBar from '../../components/BulkActionsBar';
 describe('BulkActionsBar', () => {
   const mockOnDelete = jest.fn();
   const mockOnExport = jest.fn();
+  const mockOnUpdate = jest.fn();
   const mockOnSelectAll = jest.fn();
   const mockOnDeselectAll = jest.fn();
 
@@ -16,102 +17,84 @@ describe('BulkActionsBar', () => {
     jest.clearAllMocks();
   });
 
-  it('renders selected count', () => {
+  it('renders selected count out of total', () => {
     render(
       <BulkActionsBar
         selectedCount={5}
-        onDelete={mockOnDelete}
-        onExport={mockOnExport}
+        totalCount={10}
+        onBulkDelete={mockOnDelete}
+        onBulkExport={mockOnExport}
       />
     );
-    expect(screen.getByText(/5 selected/i)).toBeInTheDocument();
+    expect(screen.getByText(/5 of 10 selected/i)).toBeInTheDocument();
   });
 
-  it('renders delete button when onDelete is provided', () => {
+  it('renders and triggers bulk delete', () => {
     render(
       <BulkActionsBar
         selectedCount={3}
-        onDelete={mockOnDelete}
+        totalCount={10}
+        onBulkDelete={mockOnDelete}
       />
     );
-    expect(screen.getByText(/delete/i)).toBeInTheDocument();
-  });
-
-  it('calls onDelete when delete button is clicked', () => {
-    render(
-      <BulkActionsBar
-        selectedCount={3}
-        onDelete={mockOnDelete}
-      />
-    );
-    const deleteButton = screen.getByText(/delete/i);
+    const deleteButton = screen.getByTitle('Delete Selected');
     fireEvent.click(deleteButton);
     expect(mockOnDelete).toHaveBeenCalledTimes(1);
   });
 
-  it('renders export button when onExport is provided', () => {
+  it('renders and triggers bulk export', () => {
     render(
       <BulkActionsBar
         selectedCount={3}
-        onExport={mockOnExport}
+        totalCount={10}
+        onBulkExport={mockOnExport}
       />
     );
-    expect(screen.getByText(/export/i)).toBeInTheDocument();
-  });
-
-  it('calls onExport when export button is clicked', () => {
-    render(
-      <BulkActionsBar
-        selectedCount={3}
-        onExport={mockOnExport}
-      />
-    );
-    const exportButton = screen.getByText(/export/i);
+    const exportButton = screen.getByTitle('Export Selected');
     fireEvent.click(exportButton);
     expect(mockOnExport).toHaveBeenCalledTimes(1);
   });
 
-  it('renders select all button when onSelectAll is provided', () => {
+  it('renders and triggers bulk update', () => {
     render(
       <BulkActionsBar
         selectedCount={3}
-        onSelectAll={mockOnSelectAll}
+        totalCount={10}
+        onBulkUpdate={mockOnUpdate}
       />
     );
-    expect(screen.getByText(/select all/i)).toBeInTheDocument();
+    const updateButton = screen.getByTitle('Bulk Update');
+    fireEvent.click(updateButton);
+    expect(mockOnUpdate).toHaveBeenCalledTimes(1);
   });
 
-  it('calls onSelectAll when select all button is clicked', () => {
+  it('calls onSelectAll when checkbox is checked', () => {
     render(
       <BulkActionsBar
         selectedCount={3}
+        totalCount={10}
+        isAllSelected={false}
         onSelectAll={mockOnSelectAll}
+        onDeselectAll={mockOnDeselectAll}
       />
     );
-    const selectAllButton = screen.getByText(/select all/i);
-    fireEvent.click(selectAllButton);
+    const checkbox = screen.getByRole('checkbox');
+    fireEvent.click(checkbox);
     expect(mockOnSelectAll).toHaveBeenCalledTimes(1);
   });
 
-  it('renders deselect all button when onDeselectAll is provided', () => {
+  it('calls onDeselectAll when checkbox is unchecked', () => {
     render(
       <BulkActionsBar
-        selectedCount={3}
+        selectedCount={10}
+        totalCount={10}
+        isAllSelected={true}
+        onSelectAll={mockOnSelectAll}
         onDeselectAll={mockOnDeselectAll}
       />
     );
-    expect(screen.getByText(/deselect all/i)).toBeInTheDocument();
-  });
-
-  it('calls onDeselectAll when deselect all button is clicked', () => {
-    render(
-      <BulkActionsBar
-        selectedCount={3}
-        onDeselectAll={mockOnDeselectAll}
-      />
-    );
-    const deselectAllButton = screen.getByText(/deselect all/i);
-    fireEvent.click(deselectAllButton);
+    const checkbox = screen.getByRole('checkbox');
+    fireEvent.click(checkbox);
     expect(mockOnDeselectAll).toHaveBeenCalledTimes(1);
   });
 
@@ -119,10 +102,10 @@ describe('BulkActionsBar', () => {
     const { container } = render(
       <BulkActionsBar
         selectedCount={0}
-        onDelete={mockOnDelete}
+        totalCount={10}
+        onBulkDelete={mockOnDelete}
       />
     );
     expect(container.firstChild).toBeNull();
   });
 });
-

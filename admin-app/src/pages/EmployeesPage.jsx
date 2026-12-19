@@ -26,6 +26,10 @@ function EmployeesPage({ apiKey }) {
   const [saving, setSaving] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
   const [filters, setFilters] = useState({});
+  const [showPayrollModal, setShowPayrollModal] = useState(false);
+  const [selectedEmployeeForPayroll, setSelectedEmployeeForPayroll] = useState(null);
+  const [loadingPayroll, setLoadingPayroll] = useState(false);
+  const [payrollHistory, setPayrollHistory] = useState([]);
 
   useEffect(() => {
     apiService.setApiKey(apiKey);
@@ -95,7 +99,8 @@ function EmployeesPage({ apiKey }) {
       setSelectedEmployeeForPayroll(employee);
       setLoadingPayroll(true);
       const history = await apiService.getEmployeePayrollHistory(employee.id);
-      setPayrollHistory(Array.isArray(history) ? history : []);
+      const entries = Array.isArray(history) ? history : (history?.entries || history?.data || []);
+      setPayrollHistory(Array.isArray(entries) ? entries : []);
       setShowPayrollModal(true);
     } catch (error) {
       log.error('Error loading payroll history', error);

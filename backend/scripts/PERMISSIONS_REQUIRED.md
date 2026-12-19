@@ -70,7 +70,7 @@ Routes are **not mounted** on the remote server, not a permissions issue.
 
 ## Current API Key Status
 
-**API Key:** `tsd_b2c00025b35348a0b62bb2b85521aecfa8a1c93c95a7106612244a18f79f5349`
+**API Key:** `tsd_<REDACTED_API_KEY>`
 
 **Status:**
 - ✅ Valid and working

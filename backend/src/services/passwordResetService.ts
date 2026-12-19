@@ -3,14 +3,25 @@
  * Handles secure password reset flow with tokens, email verification, and rate limiting
  */
 
-import { PrismaClient } from '@prisma/client';
 import * as crypto from 'crypto';
+import prisma from '../lib/prisma';
 import { logger } from '../utils/logger';
 import * as emailService from './emailService';
-import { auditLogger } from '../utils/auditLogger';
+import { logAuditEvent } from '../utils/auditLogger';
 
 const log = logger.withContext('PasswordReset');
-const prisma = new PrismaClient();
+
+interface StoredResetToken {
+  userId: string;
+  email: string;
+  tokenHash: string;
+  expiresAt: Date;
+  used: boolean;
+}
+
+// Secure in-memory hashed token store (replace with PasswordResetToken table once migrated)
+const resetTokenStore = new Map<string, StoredResetToken>();
+const resetRequestAttempts = new Map<string, number[]>();
 
 /**
  * Password reset token configuration
@@ -57,22 +68,19 @@ export class PasswordResetService {
    * Check rate limiting for reset requests
    */
   private async checkRateLimit(email: string): Promise<boolean> {
-    // In a real implementation, you'd use Redis or a database table
-    // For now, we'll check recent reset attempts in the database
-    // This assumes you have a PasswordResetToken model
-    
-    try {
-      // Check for recent reset attempts (within the window)
-      const windowStart = new Date(Date.now() - this.config.maxAttemptsWindow);
-      
-      // This would query a PasswordResetToken table
-      // For now, we'll just return true (no rate limiting check)
-      // In production, implement proper rate limiting
-      return true;
-    } catch (error) {
-      log.error('Error checking rate limit', error);
-      return true; // Allow on error to prevent DoS
+    const normalizedEmail = email.toLowerCase().trim();
+    const now = Date.now();
+    const windowStart = now - this.config.maxAttemptsWindow;
+    const attempts = (resetRequestAttempts.get(normalizedEmail) || []).filter(
+      (ts) => ts >= windowStart
+    );
+    if (attempts.length >= this.config.maxAttempts) {
+      resetRequestAttempts.set(normalizedEmail, attempts);
+      return false;
     }
+    attempts.push(now);
+    resetRequestAttempts.set(normalizedEmail, attempts);
+    return true;
   }
 
   /**
@@ -130,33 +138,25 @@ export class PasswordResetService {
       const expiresAt = new Date();
       expiresAt.setHours(expiresAt.getHours() + this.config.expirationHours);
 
-      // Store reset token in database
-      // In a real implementation, you'd have a PasswordResetToken model
-      // For now, we'll store it in a JSON field or separate table
-      // This is a placeholder - you'd need to create the model
-      
-      // TODO: Create PasswordResetToken model in Prisma schema
-      // await prisma.passwordResetToken.create({
-      //   data: {
-      //     userId: user.id,
-      //     token: hashedToken,
-      //     expiresAt,
-      //     used: false,
-      //   },
-      // });
+      // Store hashed single-use expiring reset token
+      const normalizedEmail = user.email.toLowerCase().trim();
+      resetTokenStore.set(hashedToken, {
+        userId: user.id,
+        email: normalizedEmail,
+        tokenHash: hashedToken,
+        expiresAt,
+        used: false,
+      });
 
-      // For now, we'll use a temporary storage approach
-      // In production, use a proper database table
       log.info('Password reset token generated', {
         userId: user.id,
         email: user.email,
         expiresAt,
       });
 
-      // Send reset email
-      const resetLink = resetUrl 
-        ? `${resetUrl}?token=${token}&email=${encodeURIComponent(email)}`
-        : `${process.env.FRONTEND_URL || 'http://localhost:3000'}/reset-password?token=${token}&email=${encodeURIComponent(email)}`;
+      // Always construct reset link from trusted configured FRONTEND_URL (ignore untrusted resetUrl)
+      const trustedBaseUrl = (process.env.FRONTEND_URL || 'http://localhost:3000').replace(/\/+$/, '');
+      const resetLink = `${trustedBaseUrl}/reset-password?token=${encodeURIComponent(token)}&email=${encodeURIComponent(normalizedEmail)}`;
 
       try {
         const emailDraft = await emailService.createEmailDraft({
@@ -185,20 +185,18 @@ export class PasswordResetService {
         await emailService.sendEmail(emailDraft.id, { skipApproval: true });
 
         // Audit log
-        auditLogger.log({
+        await logAuditEvent({
           action: 'password_reset_requested',
           resource: 'user',
           resourceId: user.id,
           userId: user.id,
-          metadata: {
-            email: user.email,
-            ipAddress: 'unknown', // Would come from request
-          },
+          userEmail: user.email,
+          success: true,
         });
 
         log.info('Password reset email sent', { userId: user.id, email: user.email });
       } catch (emailError) {
-        log.error('Failed to send password reset email', emailError);
+        log.error('Failed to send password reset email', emailError instanceof Error ? emailError : new Error(String(emailError)));
         // Don't fail the request - token is still valid
       }
 
@@ -208,7 +206,7 @@ export class PasswordResetService {
         token: process.env.NODE_ENV === 'development' ? token : undefined, // Only in dev
       };
     } catch (error) {
-      log.error('Error requesting password reset', error);
+      log.error('Error requesting password reset', error instanceof Error ? error : new Error(String(error)));
       return {
         success: false,
         message: 'An error occurred. Please try again later.',
@@ -225,49 +223,53 @@ export class PasswordResetService {
     message: string;
   }> {
     try {
-      // Hash the provided token
-      const hashedToken = this.hashToken(token);
-
-      // Find user by email
-      const user = await prisma.user.findUnique({
-        where: { email },
-      });
-
-      if (!user) {
+      if (!token || typeof token !== 'string' || !email || typeof email !== 'string') {
         return {
           valid: false,
           message: 'Invalid reset token.',
         };
       }
 
-      // In a real implementation, you'd query the PasswordResetToken table
-      // For now, this is a placeholder
-      // const resetToken = await prisma.passwordResetToken.findFirst({
-      //   where: {
-      //     userId: user.id,
-      //     token: hashedToken,
-      //     used: false,
-      //     expiresAt: {
-      //       gt: new Date(),
-      //     },
-      //   },
-      // });
+      const normalizedEmail = email.toLowerCase().trim();
+      const hashedToken = this.hashToken(token);
+      const stored = resetTokenStore.get(hashedToken);
 
-      // if (!resetToken) {
-      //   return {
-      //     valid: false,
-      //     message: 'Invalid or expired reset token.',
-      //   };
-      // }
+      if (!stored || stored.used || stored.email !== normalizedEmail || stored.expiresAt <= new Date()) {
+        return {
+          valid: false,
+          message: 'Invalid or expired reset token.',
+        };
+      }
 
-      // Placeholder - in production, implement proper token verification
+      // Constant-time comparison of stored hash
+      const a = Buffer.from(stored.tokenHash, 'hex');
+      const b = Buffer.from(hashedToken, 'hex');
+      if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) {
+        return {
+          valid: false,
+          message: 'Invalid or expired reset token.',
+        };
+      }
+
+      // Verify user still exists and is active
+      const user = await prisma.user.findUnique({
+        where: { id: stored.userId },
+      });
+
+      if (!user || !user.isActive) {
+        return {
+          valid: false,
+          message: 'Invalid or expired reset token.',
+        };
+      }
+
       return {
         valid: true,
         userId: user.id,
         message: 'Token is valid.',
       };
     } catch (error) {
-      log.error('Error verifying reset token', error);
+      log.error('Error verifying reset token', error instanceof Error ? error : new Error(String(error)));
       return {
         valid: false,
         message: 'An error occurred while verifying the token.',
@@ -316,27 +318,20 @@ export class PasswordResetService {
         },
       });
 
-      // Mark token as used (in real implementation)
-      // await prisma.passwordResetToken.updateMany({
-      //   where: {
-      //     userId: tokenVerification.userId,
-      //     token: this.hashToken(token),
-      //   },
-      //   data: {
-      //     used: true,
-      //     usedAt: new Date(),
-      //   },
-      // });
+      // Mark token as used (single-use)
+      const usedRecord = resetTokenStore.get(this.hashToken(token));
+      if (usedRecord) {
+        usedRecord.used = true;
+      }
 
       // Audit log
-      auditLogger.log({
+      await logAuditEvent({
         action: 'password_reset_completed',
         resource: 'user',
         resourceId: tokenVerification.userId,
         userId: tokenVerification.userId,
-        metadata: {
-          email,
-        },
+        userEmail: email,
+        success: true,
       });
 
       log.info('Password reset completed', { userId: tokenVerification.userId, email });
@@ -346,7 +341,7 @@ export class PasswordResetService {
         message: 'Password has been reset successfully.',
       };
     } catch (error) {
-      log.error('Error resetting password', error);
+      log.error('Error resetting password', error instanceof Error ? error : new Error(String(error)));
       return {
         success: false,
         message: 'An error occurred while resetting the password.',

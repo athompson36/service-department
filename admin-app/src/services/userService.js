@@ -4,6 +4,9 @@
  * Note: This is a basic structure. Full implementation would require backend support.
  */
 
+import logger from './logger';
+
+const log = logger.withContext('UserService');
 const USERS_KEY = 'admin_users';
 const CURRENT_USER_KEY = 'admin_current_user';
 

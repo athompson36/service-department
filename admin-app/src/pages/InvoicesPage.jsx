@@ -36,6 +36,8 @@ function InvoicesPage({ apiKey }) {
   const [filters, setFilters] = useState({});
   const [selectedInvoices, setSelectedInvoices] = useState(new Set());
   const [bulkOperationLoading, setBulkOperationLoading] = useState(false);
+  const [voidingInvoice, setVoidingInvoice] = useState(null);
+  const [voidReason, setVoidReason] = useState('');
 
   useEffect(() => {
     apiService.setApiKey(apiKey);
@@ -121,21 +123,30 @@ function InvoicesPage({ apiKey }) {
     }
   };
 
-  const handleVoid = async (invoice) => {
-    const reason = window.prompt('Enter void reason:');
-    if (!reason) return;
+  const handleVoid = (invoice) => {
+    setVoidingInvoice(invoice);
+    setVoidReason('');
+  };
 
-    if (!window.confirm(`Void invoice ${invoice.invoiceNumber}? This action cannot be undone.`)) {
+  const handleConfirmVoid = async (e) => {
+    e.preventDefault();
+    if (!voidingInvoice || !voidReason.trim()) {
+      notificationService.showNotification('Please provide a reason to void the invoice', 'warning');
       return;
     }
 
+    setSaving(true);
     try {
-      await apiService.voidInvoice(invoice.id);
+      await apiService.voidInvoice(voidingInvoice.id, voidReason.trim());
       notificationService.showNotification('Invoice voided', 'info');
+      setVoidingInvoice(null);
+      setVoidReason('');
       loadData();
     } catch (error) {
       log.error('Error voiding invoice', error);
       handleApiError(error, 'Voiding invoice');
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -308,9 +319,9 @@ function InvoicesPage({ apiKey }) {
     },
   ];
 
-  // Get jobs that can generate invoices (completed or in progress)
-  const jobsForInvoice = jobs.filter(job => 
-    job.status === 'completed' || job.status === 'in-progress'
+  // Get jobs that can generate invoices (supports both Prisma schema statuses 'complete'/'working' and legacy labels)
+  const jobsForInvoice = jobs.filter(job =>
+    ['complete', 'completed', 'working', 'in-progress'].includes((job.status || '').toLowerCase())
   );
 
   if (loading) {
@@ -349,12 +360,14 @@ function InvoicesPage({ apiKey }) {
       </div>
 
       <AdvancedSearch
-        fields={searchFilters}
-        onSearch={({ searchTerm: term, filters: newFilters }) => {
-          setSearchTerm(term);
-          setFilters(newFilters);
+        filters={searchFilters}
+        onSearch={(term, newFilters) => {
+          setSearchTerm(term || '');
+          setFilters(newFilters || {});
         }}
         initialFilters={filters}
+        searchTestId="invoice-search-input"
+        placeholder="Search invoices by number, job, or customer..."
       />
 
       {selectedInvoices.size > 0 && (
@@ -525,10 +538,57 @@ function InvoicesPage({ apiKey }) {
           setShowDetailModal(false);
           setViewingInvoice(null);
         }}
-        title={`Invoice ${viewingInvoice?.invoiceNumber}`}
+        title={`Invoice ${viewingInvoice?.invoiceNumber || ''}`}
         size="large"
       >
         <InvoiceDetail invoice={viewingInvoice} />
+      </Modal>
+
+      <Modal
+        isOpen={Boolean(voidingInvoice)}
+        onClose={() => {
+          setVoidingInvoice(null);
+          setVoidReason('');
+        }}
+        title={`Void Invoice ${voidingInvoice?.invoiceNumber || ''}`}
+        size="small"
+      >
+        <form onSubmit={handleConfirmVoid} data-testid="void-invoice-form">
+          <div className="form-group">
+            <label htmlFor="void-reason-input">Void Reason *</label>
+            <textarea
+              id="void-reason-input"
+              name="voidReason"
+              data-testid="void-reason-input"
+              value={voidReason}
+              onChange={(e) => setVoidReason(e.target.value)}
+              placeholder="Enter reason for voiding this invoice..."
+              rows={3}
+              required
+            />
+          </div>
+          <div className="form-actions">
+            <button
+              type="button"
+              className="glass-button glass-button-secondary"
+              onClick={() => {
+                setVoidingInvoice(null);
+                setVoidReason('');
+              }}
+              disabled={saving}
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              className="glass-button glass-button-danger"
+              data-testid="confirm-void-button"
+              disabled={saving || !voidReason.trim()}
+            >
+              {saving ? 'Voiding...' : 'Void Invoice'}
+            </button>
+          </div>
+        </form>
       </Modal>
     </div>
   );

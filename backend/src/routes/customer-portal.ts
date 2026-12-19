@@ -19,8 +19,30 @@ import {
 const portalRouter = Router();
 const routeLogger = logger.withContext('CustomerPortalRoutes');
 
-// Apply optional authentication (customers may access via token or API key)
-portalRouter.use(optionalAuthenticateApiKey);
+// Require authentication on all customer portal routes
+portalRouter.use(authenticateApiKey);
+
+function assertCustomerPortalAccess(req: AuthenticatedRequest, res: Response, customerId: string, resource: string): boolean {
+  if (!req.user) {
+    res.status(401).json({
+      error: {
+        code: 'UNAUTHORIZED',
+        message: 'Authentication required to access customer portal',
+      },
+    });
+    return false;
+  }
+  if (req.user.role !== 'admin' && req.user.id !== customerId) {
+    res.status(403).json({
+      error: {
+        code: 'FORBIDDEN',
+        message: `You do not have permission to view this customer's ${resource}`,
+      },
+    });
+    return false;
+  }
+  return true;
+}
 
 /**
  * GET /api/customer-portal/:customerId/dashboard
@@ -33,19 +55,7 @@ portalRouter.get(
   handleRequest(async (req: AuthenticatedRequest, res: Response) => {
     const { customerId } = (req as any).params;
 
-    // Verify access: admin, or customer accessing their own data
-    if (req.user?.role !== 'admin' && req.user?.id !== customerId) {
-      // Check if this is a customer token (would need customer token validation)
-      // For now, allow if no user (public access with token)
-      if (req.user) {
-        return res.status(403).json({
-          error: {
-            code: 'FORBIDDEN',
-            message: 'You do not have permission to view this customer\'s dashboard',
-          },
-        });
-      }
-    }
+    if (!assertCustomerPortalAccess(req, res, customerId, 'dashboard')) return;
 
     const dashboard = await getCustomerDashboard(customerId);
 
@@ -77,17 +87,7 @@ portalRouter.get(
     const { customerId } = (req as any).params;
     const { status, startDate, endDate, limit } = (req as any).query;
 
-    // Verify access
-    if (req.user?.role !== 'admin' && req.user?.id !== customerId) {
-      if (req.user) {
-        return res.status(403).json({
-          error: {
-            code: 'FORBIDDEN',
-            message: 'You do not have permission to view this customer\'s jobs',
-          },
-        });
-      }
-    }
+    if (!assertCustomerPortalAccess(req, res, customerId, 'jobs')) return;
 
     const jobs = await getCustomerJobs(customerId, {
       status: status as string | undefined,
@@ -122,17 +122,7 @@ portalRouter.get(
     const { customerId } = (req as any).params;
     const { status, startDate, endDate, limit } = (req as any).query;
 
-    // Verify access
-    if (req.user?.role !== 'admin' && req.user?.id !== customerId) {
-      if (req.user) {
-        return res.status(403).json({
-          error: {
-            code: 'FORBIDDEN',
-            message: 'You do not have permission to view this customer\'s invoices',
-          },
-        });
-      }
-    }
+    if (!assertCustomerPortalAccess(req, res, customerId, 'invoices')) return;
 
     const invoices = await getCustomerInvoices(customerId, {
       status: status as string | undefined,
@@ -170,17 +160,7 @@ portalRouter.get(
     const { customerId } = (req as any).params;
     const { status, startDate, endDate, limit } = (req as any).query;
 
-    // Verify access
-    if (req.user?.role !== 'admin' && req.user?.id !== customerId) {
-      if (req.user) {
-        return res.status(403).json({
-          error: {
-            code: 'FORBIDDEN',
-            message: 'You do not have permission to view this customer\'s quotes',
-          },
-        });
-      }
-    }
+    if (!assertCustomerPortalAccess(req, res, customerId, 'quotes')) return;
 
     const quotes = await getCustomerQuotes(customerId, {
       status: status as string | undefined,
@@ -214,17 +194,7 @@ portalRouter.get(
     const { customerId } = (req as any).params;
     const { startDate, endDate, limit } = (req as any).query;
 
-    // Verify access
-    if (req.user?.role !== 'admin' && req.user?.id !== customerId) {
-      if (req.user) {
-        return res.status(403).json({
-          error: {
-            code: 'FORBIDDEN',
-            message: 'You do not have permission to view this customer\'s payment history',
-          },
-        });
-      }
-    }
+    if (!assertCustomerPortalAccess(req, res, customerId, 'payment history')) return;
 
     const payments = await getCustomerPaymentHistory(customerId, {
       startDate: startDate as Date | undefined,

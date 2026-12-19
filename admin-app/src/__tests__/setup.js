@@ -15,6 +15,11 @@ if (typeof window !== 'undefined') {
       invoke: jest.fn(),
     },
   };
+  window.electronAPI = {
+    getApiBaseUrl: jest.fn().mockResolvedValue('http://localhost:4000/api/v1'),
+    encryptString: jest.fn(async (text) => text),
+    decryptString: jest.fn(async (text) => text),
+  };
 }
 
 // Mock localStorage

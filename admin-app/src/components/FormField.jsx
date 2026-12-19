@@ -19,6 +19,7 @@ function FormField({
   validationRules = [],
   helpText,
   disabled = false,
+  options = [],
   ...props
 }) {
   const [touched, setTouched] = useState(false);
@@ -45,8 +46,13 @@ function FormField({
     }
   };
 
-  const displayError = error || (touched && localError);
-  const showError = touched && displayError;
+  const displayError = error || (touched ? localError : null);
+  const showError = Boolean(displayError);
+
+  const controlledProps =
+    value !== undefined
+      ? { value, onChange: onChange || (() => {}) }
+      : { onChange };
 
   return (
     <div className={`form-field ${showError ? 'has-error' : ''} ${disabled ? 'disabled' : ''}`}>
@@ -59,30 +65,48 @@ function FormField({
         <textarea
           id={name}
           name={name}
-          value={value || ''}
-          onChange={onChange}
+          {...controlledProps}
           onBlur={handleBlur}
           placeholder={placeholder}
           required={required}
           disabled={disabled}
           className={showError ? 'error' : ''}
-          aria-invalid={showError}
+          aria-invalid={showError ? 'true' : 'false'}
           aria-describedby={showError ? `${name}-error` : helpText ? `${name}-help` : undefined}
           {...props}
         />
+      ) : type === 'select' ? (
+        <select
+          id={name}
+          name={name}
+          {...controlledProps}
+          onBlur={handleBlur}
+          required={required}
+          disabled={disabled}
+          className={showError ? 'error' : ''}
+          aria-invalid={showError ? 'true' : 'false'}
+          aria-describedby={showError ? `${name}-error` : helpText ? `${name}-help` : undefined}
+          {...props}
+        >
+          {placeholder && <option value="">{placeholder}</option>}
+          {options.map((opt) => (
+            <option key={opt.value} value={opt.value}>
+              {opt.label}
+            </option>
+          ))}
+        </select>
       ) : (
         <input
           id={name}
           name={name}
           type={type}
-          value={value || ''}
-          onChange={onChange}
+          {...controlledProps}
           onBlur={handleBlur}
           placeholder={placeholder}
           required={required}
           disabled={disabled}
           className={showError ? 'error' : ''}
-          aria-invalid={showError}
+          aria-invalid={showError ? 'true' : 'false'}
           aria-describedby={showError ? `${name}-error` : helpText ? `${name}-help` : undefined}
           {...props}
         />

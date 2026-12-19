@@ -50,7 +50,7 @@ Many routes that exist in the codebase return 404 on the remote server:
 4. Routes are disabled or not deployed
 
 ### 3. Current API Key Permissions
-The API key `tsd_b2c00025b35348a0b62bb2b85521aecfa8a1c93c95a7106612244a18f79f5349`:
+The API key `tsd_<REDACTED_API_KEY>`:
 - ✅ Works for customers, jobs, billing profiles
 - ❌ Cannot access parts, quotes, invoices, compliance, suppliers, scheduling, payments (404s)
 

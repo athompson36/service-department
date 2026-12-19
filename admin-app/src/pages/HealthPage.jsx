@@ -78,23 +78,23 @@ function HealthPage({ apiKey }) {
       <div className="health-overview">
         <div className="overview-card">
           <h3>System Status</h3>
-          <div className={`status-indicator status-${health?.overall}`}>
-            {health?.overall || 'Unknown'}
+          <div className={`status-indicator status-${health?.overall || health?.status || 'unknown'}`}>
+            {health?.overall || health?.status || 'Unknown'}
           </div>
           <p>Uptime: {((health?.uptime || 0) / 3600000).toFixed(2)} hours</p>
         </div>
 
         <div className="overview-card">
           <h3>Database</h3>
-          <div className={`status-indicator status-${health?.database?.status}`}>
+          <div className={`status-indicator status-${health?.database?.status || 'unknown'}`}>
             {health?.database?.status || 'Unknown'}
           </div>
-          <p>Response: {health?.database?.responseTime?.toFixed(0)}ms</p>
-          <p>Connections: {health?.database?.connectionCount}</p>
+          <p>Response: {Number(health?.database?.responseTime || 0).toFixed(0)}ms</p>
+          <p>Connections: {health?.database?.connectionCount ?? health?.database?.activeConnections ?? 0}</p>
           {health?.database?.poolStats && (
             <>
-              <p>Pool: {health.database.poolStats.active}/{health.database.poolStats.total} active</p>
-              <p>Usage: {health.database.poolStats.usagePercentage.toFixed(1)}%</p>
+              <p>Pool: {health.database.poolStats.active ?? 0}/{health.database.poolStats.total ?? 0} active</p>
+              <p>Usage: {Number(health.database.poolStats.usagePercentage || 0).toFixed(1)}%</p>
             </>
           )}
         </div>
@@ -107,7 +107,7 @@ function HealthPage({ apiKey }) {
               style={{ width: `${health?.memory?.percentage || 0}%` }}
             ></div>
           </div>
-          <p>{health?.memory?.percentage?.toFixed(1)}% used</p>
+          <p>{Number(health?.memory?.percentage || 0).toFixed(1)}% used</p>
           <p>{((health?.memory?.used || 0) / 1024 / 1024).toFixed(0)}MB / {((health?.memory?.total || 0) / 1024 / 1024).toFixed(0)}MB</p>
         </div>
       </div>
@@ -118,31 +118,31 @@ function HealthPage({ apiKey }) {
         <div className="endpoints-grid">
           {endpoints.map((endpoint, index) => (
             <div 
-              key={index}
-              className={`endpoint-card status-${endpoint.status}`}
+              key={endpoint.id || `${endpoint.method}-${endpoint.path}-${index}`}
+              className={`endpoint-card status-${endpoint.status || 'unknown'}`}
               onClick={() => setSelectedEndpoint(endpoint)}
             >
               <div className="endpoint-header">
-                <span className={`method-badge method-${endpoint.method.toLowerCase()}`}>
-                  {endpoint.method}
+                <span className={`method-badge method-${(endpoint.method || 'get').toLowerCase()}`}>
+                  {endpoint.method || 'GET'}
                 </span>
-                <span className={`status-badge status-${endpoint.status}`}>
-                  {endpoint.status}
+                <span className={`status-badge status-${endpoint.status || 'unknown'}`}>
+                  {endpoint.status || 'unknown'}
                 </span>
               </div>
-              <div className="endpoint-path">{endpoint.path}</div>
+              <div className="endpoint-path">{endpoint.path || '/'}</div>
               <div className="endpoint-metrics">
                 <div className="metric">
                   <span className="metric-label">Requests</span>
-                  <span className="metric-value">{endpoint.requestCount.toLocaleString()}</span>
+                  <span className="metric-value">{Number(endpoint.requestCount ?? endpoint.requests ?? 0).toLocaleString()}</span>
                 </div>
                 <div className="metric">
                   <span className="metric-label">Response</span>
-                  <span className="metric-value">{endpoint.responseTime.toFixed(0)}ms</span>
+                  <span className="metric-value">{Number(endpoint.responseTime || 0).toFixed(0)}ms</span>
                 </div>
                 <div className="metric">
                   <span className="metric-label">Success</span>
-                  <span className="metric-value">{endpoint.successRate.toFixed(1)}%</span>
+                  <span className="metric-value">{Number(endpoint.successRate ?? (100 - (endpoint.errorRate || 0))).toFixed(1)}%</span>
                 </div>
               </div>
             </div>
@@ -153,26 +153,26 @@ function HealthPage({ apiKey }) {
       {/* Endpoint Detail Modal */}
       {selectedEndpoint && (
         <div className="modal-overlay" onClick={() => setSelectedEndpoint(null)}>
-          <div className="modal-content" onClick={(e) => e.stopPropagation()}>
+          <div className="modal-content" role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
             <div className="modal-header">
-              <h2>{selectedEndpoint.method} {selectedEndpoint.path}</h2>
-              <button onClick={() => setSelectedEndpoint(null)}>✕</button>
+              <h2>{selectedEndpoint.method || 'GET'} {selectedEndpoint.path || '/'}</h2>
+              <button type="button" aria-label="Close" onClick={() => setSelectedEndpoint(null)}>✕</button>
             </div>
             <div className="modal-body">
               <div className="detail-section">
                 <h3>Status</h3>
-                <p><strong>Status:</strong> <span className={`status-badge status-${selectedEndpoint.status}`}>{selectedEndpoint.status}</span></p>
-                <p><strong>Last Checked:</strong> {new Date(selectedEndpoint.lastChecked).toLocaleString()}</p>
+                <p><strong>Status:</strong> <span className={`status-badge status-${selectedEndpoint.status || 'unknown'}`}>{selectedEndpoint.status || 'unknown'}</span></p>
+                <p><strong>Last Checked:</strong> {selectedEndpoint.lastChecked ? new Date(selectedEndpoint.lastChecked).toLocaleString() : 'N/A'}</p>
                 {selectedEndpoint.lastError && (
                   <p><strong>Last Error:</strong> <span className="error-text">{selectedEndpoint.lastError}</span></p>
                 )}
               </div>
               <div className="detail-section">
                 <h3>Metrics</h3>
-                <p><strong>Total Requests:</strong> {selectedEndpoint.requestCount.toLocaleString()}</p>
-                <p><strong>Average Response Time:</strong> {selectedEndpoint.responseTime.toFixed(2)}ms</p>
-                <p><strong>Success Rate:</strong> {selectedEndpoint.successRate.toFixed(2)}%</p>
-                <p><strong>Error Rate:</strong> {selectedEndpoint.errorRate.toFixed(2)}%</p>
+                <p><strong>Total Requests:</strong> {Number(selectedEndpoint.requestCount ?? selectedEndpoint.requests ?? 0).toLocaleString()}</p>
+                <p><strong>Average Response Time:</strong> {Number(selectedEndpoint.responseTime || 0).toFixed(2)}ms</p>
+                <p><strong>Success Rate:</strong> {Number(selectedEndpoint.successRate ?? (100 - (selectedEndpoint.errorRate || 0))).toFixed(2)}%</p>
+                <p><strong>Error Rate:</strong> {Number(selectedEndpoint.errorRate || 0).toFixed(2)}%</p>
               </div>
             </div>
           </div>

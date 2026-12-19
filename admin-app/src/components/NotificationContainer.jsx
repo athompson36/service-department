@@ -1,6 +1,6 @@
 /**
  * Notification Container Component
- * Displays app-wide notifications
+ * Displays accessible app-wide toast notifications
  */
 
 import React, { useState, useEffect } from 'react';
@@ -14,6 +14,8 @@ function NotificationContainer() {
     const unsubscribe = notificationService.subscribe((notification) => {
       if (notification.type === 'dismiss') {
         setNotifications(prev => prev.filter(n => n.id !== notification.id));
+      } else if (notification.type === 'clear') {
+        setNotifications([]);
       } else {
         setNotifications(prev => [...prev, notification]);
       }
@@ -27,11 +29,20 @@ function NotificationContainer() {
   };
 
   return (
-    <div className="notification-container">
+    <div
+      className="notification-container"
+      role="region"
+      aria-label="Notifications"
+      aria-live="polite"
+      aria-atomic="false"
+      data-testid="notification-container"
+    >
       {notifications.map(notification => (
         <div
           key={notification.id}
+          role={notification.type === 'error' ? 'alert' : 'status'}
           className={`notification notification-${notification.type}`}
+          data-testid={`notification-${notification.type}`}
         >
           <div className="notification-content">
             {notification.title && (
@@ -40,7 +51,9 @@ function NotificationContainer() {
             <div className="notification-message">{notification.message}</div>
           </div>
           <button
+            type="button"
             className="notification-dismiss"
+            aria-label="Dismiss notification"
             onClick={() => handleDismiss(notification.id)}
           >
             ×
@@ -52,9 +65,3 @@ function NotificationContainer() {
 }
 
 export default NotificationContainer;
-
-
-
-
-
-

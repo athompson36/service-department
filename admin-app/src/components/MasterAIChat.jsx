@@ -297,7 +297,10 @@ function MasterAIChat({ apiKey }) {
         onMouseDown={handleButtonMouseDown}
       >
         <button
+          type="button"
           className="master-ai-button"
+          data-testid="master-ai-toggle"
+          aria-label="Open Master AI Assistant"
           onClick={() => setVisible(true)}
         >
           🤖
@@ -310,6 +313,10 @@ function MasterAIChat({ apiKey }) {
           <div
             ref={chatRef}
             className="master-ai-chat-window"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Master AI Assistant"
+            data-testid="master-ai-window"
             style={{
               left: `${chatPosition.x}px`,
               top: `${chatPosition.y}px`,
@@ -320,16 +327,22 @@ function MasterAIChat({ apiKey }) {
             {/* Chat Header */}
             <div className="chat-header">
               <div className="header-content">
-                <span className="header-icon">🤖</span>
+                <span className="header-icon" aria-hidden="true">🤖</span>
                 <span className="header-title">Master AI</span>
               </div>
-              <button className="close-button" onClick={() => setVisible(false)}>
+              <button
+                type="button"
+                className="close-button"
+                data-testid="master-ai-close"
+                aria-label="Close"
+                onClick={() => setVisible(false)}
+              >
                 ✕
               </button>
             </div>
 
             {/* Messages */}
-            <div className="messages-container">
+            <div className="messages-container" data-testid="master-ai-messages">
               {messages.map((message) => (
                 <div
                   key={message.id}
@@ -350,6 +363,8 @@ function MasterAIChat({ apiKey }) {
             <div className="input-container">
               <textarea
                 className="chat-input"
+                data-testid="master-ai-input"
+                aria-label="Ask Master AI"
                 value={inputText}
                 onChange={(e) => setInputText(e.target.value)}
                 placeholder="Ask me anything..."
@@ -363,7 +378,9 @@ function MasterAIChat({ apiKey }) {
                 disabled={sending}
               />
               <button
+                type="button"
                 className="send-button"
+                data-testid="master-ai-send"
                 onClick={sendMessage}
                 disabled={!inputText.trim() || sending}
               >

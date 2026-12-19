@@ -382,6 +382,6 @@ SENTRY_DSN=https://your-dsn@sentry.io/project-id
 ## Additional Resources
 
 - [Setup Guide](./SETUP_INSTALLATION.md)
-- [Deployment Guide](./DEPLOYMENT.md)
+- [Deployment Guide](./PRODUCTION_DEPLOYMENT.md)
 - [Troubleshooting Guide](./TROUBLESHOOTING.md)
 

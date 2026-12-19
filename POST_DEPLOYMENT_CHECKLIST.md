@@ -77,7 +77,7 @@ docker exec -it service-department-backend npx ts-node scripts/generate-api-key.
 
 **Or use test key:**
 ```
-tsd_b2c00025b35348a0b62bb2b85521aecfa8a1c93c95a7106612244a18f79f5349
+tsd_<REDACTED_API_KEY>
 ```
 
 ### Test Payments Endpoint

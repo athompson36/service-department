@@ -1,106 +1,264 @@
 /**
- * Light Theme Overrides
- * Applied when theme-light class is on root
+ * Light Theme Overrides (Loaded LAST by build-renderer.js)
+ * Ensures complete WCAG AA contrast across all pages, cards, modals, sidebar, and tables.
  */
 
 .theme-light {
-  /* Background gradients */
-  --bg-primary: rgba(255, 255, 255, 0.95);
-  --bg-secondary: rgba(248, 248, 250, 0.9);
-  --bg-tertiary: rgba(240, 240, 245, 0.85);
-  
-  /* Glass surfaces */
-  --glass-light: rgba(0, 0, 0, 0.05);
-  --glass-medium: rgba(0, 0, 0, 0.08);
-  --glass-dark: rgba(0, 0, 0, 0.02);
-  --glass-border: rgba(0, 0, 0, 0.15);
-  --glass-border-light: rgba(0, 0, 0, 0.08);
-  
-  /* Accent colors */
-  --accent-primary: rgba(0, 122, 255, 0.9);
-  --accent-primary-light: rgba(0, 122, 255, 0.15);
-  --accent-secondary: rgba(52, 199, 89, 0.9);
-  --accent-secondary-light: rgba(52, 199, 89, 0.15);
-  --accent-danger: rgba(255, 59, 48, 0.9);
-  --accent-danger-light: rgba(255, 59, 48, 0.15);
-  --accent-warning: rgba(255, 149, 0, 0.9);
-  --accent-warning-light: rgba(255, 149, 0, 0.15);
-  
-  /* Text colors */
-  --text-primary: rgba(0, 0, 0, 0.9);
-  --text-secondary: rgba(0, 0, 0, 0.6);
-  --text-tertiary: rgba(0, 0, 0, 0.4);
-  --text-inverse: rgba(255, 255, 255, 0.95);
-  
-  /* Shadows */
-  --shadow-light: rgba(0, 0, 0, 0.05);
-  --shadow-medium: rgba(0, 0, 0, 0.1);
-  --shadow-dark: rgba(0, 0, 0, 0.2);
-  --shadow-glow: rgba(0, 122, 255, 0.2);
-  --shadow-glow-secondary: rgba(52, 199, 89, 0.2);
+  --bg-primary: #f5f7fb;
+  --bg-secondary: #ffffff;
+  --bg-tertiary: #eef1f7;
+  --bg-hover: rgba(15, 23, 42, 0.06);
+  --input-bg: #ffffff;
+
+  --glass-light: rgba(255, 255, 255, 0.88);
+  --glass-medium: rgba(255, 255, 255, 0.96);
+  --glass-dark: rgba(15, 23, 42, 0.04);
+  --glass-border: rgba(15, 23, 42, 0.12);
+  --glass-border-light: rgba(15, 23, 42, 0.08);
+  --border-color: rgba(15, 23, 42, 0.12);
+
+  --primary-color: #0066cc;
+  --primary-color-dark: #004c99;
+  --secondary-color: #1f8f45;
+  --accent-color: #4f46e5;
+  --error-color: #d92d20;
+  --error-color-dark: #b42318;
+  --error-bg: rgba(217, 45, 32, 0.1);
+
+  --accent-primary: rgba(0, 102, 204, 0.95);
+  --accent-primary-light: rgba(0, 102, 204, 0.12);
+  --accent-secondary: rgba(31, 143, 69, 0.95);
+  --accent-secondary-light: rgba(31, 143, 69, 0.12);
+  --accent-danger: rgba(217, 45, 32, 0.95);
+  --accent-danger-light: rgba(217, 45, 32, 0.12);
+  --accent-warning: rgba(180, 83, 9, 0.95);
+  --accent-warning-light: rgba(245, 158, 11, 0.16);
+
+  --text-primary: #0f172a;
+  --text-secondary: #475569;
+  --text-tertiary: #64748b;
+  --text-inverse: #ffffff;
+
+  --shadow-light: rgba(15, 23, 42, 0.06);
+  --shadow-medium: rgba(15, 23, 42, 0.1);
+  --shadow-dark: rgba(15, 23, 42, 0.16);
+  --shadow-glow: rgba(0, 102, 204, 0.18);
+  --shadow-glow-secondary: rgba(31, 143, 69, 0.18);
 }
 
 .theme-light body {
-  background: linear-gradient(135deg, rgba(255, 255, 255, 0.95) 0%, rgba(248, 248, 250, 0.9) 100%);
-  color: rgba(0, 0, 0, 0.9);
+  background: linear-gradient(135deg, #f5f7fb 0%, #eaf0f8 100%);
+  color: #0f172a;
 }
 
 .theme-light .main-content {
-  background: rgba(248, 248, 250, 0.9);
+  background: rgba(245, 247, 251, 0.96);
+  color: #0f172a;
+}
+
+.theme-light .page-header h1,
+.theme-light h1,
+.theme-light h2,
+.theme-light h3,
+.theme-light h4 {
+  color: #0f172a;
+}
+
+.theme-light .page-header p,
+.theme-light .subtitle,
+.theme-light .text-secondary {
+  color: #475569;
 }
 
 .theme-light .sidebar {
-  background: rgba(255, 255, 255, 0.9);
-  border-right: 1px solid rgba(0, 0, 0, 0.1);
+  background: rgba(255, 255, 255, 0.96);
+  border-right: 1px solid rgba(15, 23, 42, 0.1);
+  box-shadow: 2px 0 16px rgba(15, 23, 42, 0.05);
 }
 
-.theme-light .glass-card {
-  background: rgba(255, 255, 255, 0.8);
-  border: 1px solid rgba(0, 0, 0, 0.1);
-  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.08);
+.theme-light .sidebar-header,
+.theme-light .sidebar-footer {
+  border-color: rgba(15, 23, 42, 0.08);
+}
+
+.theme-light .sidebar-brand-title {
+  color: #0f172a;
+}
+
+.theme-light .sidebar-section-label {
+  color: #64748b;
+}
+
+.theme-light .nav-item {
+  color: #334155;
+}
+
+.theme-light .nav-item:hover {
+  background: rgba(15, 23, 42, 0.05);
+  color: #0f172a;
+}
+
+.theme-light .nav-item.active {
+  background: rgba(0, 102, 204, 0.1);
+  color: #0066cc;
+  border-left-color: #0066cc;
+}
+
+.theme-light .logout-button,
+.theme-light .theme-quick-toggle {
+  background: #f1f5f9;
+  border-color: #cbd5e1;
+  color: #0f172a;
+}
+
+.theme-light .logout-button:hover,
+.theme-light .theme-quick-toggle:hover {
+  background: #e2e8f0;
+}
+
+.theme-light .glass-card,
+.theme-light .metric-card,
+.theme-light .trend-card,
+.theme-light .settings-section,
+.theme-light .customer-card,
+.theme-light .employee-card,
+.theme-light .agent-card,
+.theme-light .health-card,
+.theme-light .summary-card,
+.theme-light .login-container {
+  background: rgba(255, 255, 255, 0.92);
+  border: 1px solid rgba(15, 23, 42, 0.1);
+  color: #0f172a;
+  box-shadow: 0 4px 20px rgba(15, 23, 42, 0.06);
+}
+
+.theme-light .login-page {
+  background: linear-gradient(135deg, #f0f4fa 0%, #e2ebf5 100%);
+}
+
+.theme-light .modal-content,
+.theme-light .glass-modal {
+  background: #ffffff;
+  color: #0f172a;
+  border: 1px solid rgba(15, 23, 42, 0.12);
+}
+
+.theme-light .modal-header {
+  border-bottom-color: rgba(15, 23, 42, 0.1);
+}
+
+.theme-light .modal-close {
+  color: #475569;
+}
+
+.theme-light .modal-close:hover {
+  color: #0f172a;
+  background: rgba(15, 23, 42, 0.06);
+}
+
+.theme-light table,
+.theme-light .glass-table {
+  color: #0f172a;
+}
+
+.theme-light th {
+  background: #f1f5f9;
+  color: #334155;
+  border-bottom-color: #cbd5e1;
+}
+
+.theme-light td {
+  color: #0f172a;
+  border-bottom-color: #e2e8f0;
+}
+
+.theme-light tr:hover td {
+  background: rgba(0, 102, 204, 0.04);
 }
 
 .theme-light .glass-button {
-  background: rgba(0, 122, 255, 0.1);
-  border: 1px solid rgba(0, 122, 255, 0.3);
-  color: rgba(0, 122, 255, 0.9);
+  background: rgba(0, 102, 204, 0.1);
+  border: 1px solid rgba(0, 102, 204, 0.3);
+  color: #0052a3;
 }
 
-.theme-light .glass-button:hover {
-  background: rgba(0, 122, 255, 0.2);
-  border-color: rgba(0, 122, 255, 0.5);
+.theme-light .glass-button-primary {
+  background: #0066cc;
+  border-color: #0066cc;
+  color: #ffffff;
+}
+
+.theme-light .glass-button-primary:hover {
+  background: #0052a3;
+  color: #ffffff;
+}
+
+.theme-light .glass-button-secondary {
+  background: #f1f5f9;
+  border-color: #cbd5e1;
+  color: #1e293b;
+}
+
+.theme-light .glass-button-secondary:hover {
+  background: #e2e8f0;
+  color: #0f172a;
+}
+
+.theme-light .glass-button-danger {
+  background: rgba(217, 45, 32, 0.1);
+  border-color: rgba(217, 45, 32, 0.35);
+  color: #b42318;
 }
 
 .theme-light input,
 .theme-light select,
-.theme-light textarea {
-  background: rgba(255, 255, 255, 0.9);
-  border: 1px solid rgba(0, 0, 0, 0.15);
-  color: rgba(0, 0, 0, 0.9);
+.theme-light textarea,
+.theme-light .glass-input,
+.theme-light .search-input {
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  color: #0f172a;
+}
+
+.theme-light input::placeholder,
+.theme-light textarea::placeholder {
+  color: #64748b;
 }
 
 .theme-light input:focus,
 .theme-light select:focus,
 .theme-light textarea:focus {
-  border-color: rgba(0, 122, 255, 0.5);
-  background: rgba(255, 255, 255, 1);
+  border-color: #0066cc;
+  background: #ffffff;
+}
+
+.theme-light .tab-button {
+  color: #475569;
+  background: #eef2f7;
+  border-color: #cbd5e1;
+}
+
+.theme-light .tab-button.active {
+  background: #0066cc;
+  color: #ffffff;
+  border-color: #0066cc;
+}
+
+.theme-light .loading-screen,
+.theme-light .page-loading {
+  background: #f5f7fb;
+  color: #334155;
 }
 
 .theme-light ::-webkit-scrollbar-track {
-  background: rgba(240, 240, 245, 0.5);
+  background: #eef1f7;
 }
 
 .theme-light ::-webkit-scrollbar-thumb {
-  background: rgba(0, 0, 0, 0.2);
-  border: 1px solid rgba(0, 0, 0, 0.1);
+  background: rgba(15, 23, 42, 0.22);
+  border: 1px solid rgba(15, 23, 42, 0.08);
 }
 
 .theme-light ::-webkit-scrollbar-thumb:hover {
-  background: rgba(0, 0, 0, 0.3);
+  background: rgba(15, 23, 42, 0.36);
 }
-
-
-
-
-
-

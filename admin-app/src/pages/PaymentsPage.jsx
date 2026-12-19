@@ -225,8 +225,8 @@ function PaymentsPage({ apiKey }) {
           </div>
 
           <AdvancedSearch
-            onSearch={({ searchTerm: term }) => {
-              setSearchTerm(term);
+            onSearch={(term) => {
+              setSearchTerm(term || '');
             }}
             placeholder="Search by supplier, invoice, or job..."
           />
@@ -296,8 +296,8 @@ function PaymentsPage({ apiKey }) {
           </div>
 
           <AdvancedSearch
-            onSearch={({ searchTerm: term }) => {
-              setSearchTerm(term);
+            onSearch={(term) => {
+              setSearchTerm(term || '');
             }}
             placeholder="Search by invoice, customer, or job..."
           />

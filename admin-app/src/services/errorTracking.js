@@ -166,8 +166,8 @@ export function captureException(error, context = {}) {
  */
 export function captureMessage(message, level = 'info', context = {}) {
   if (!sentryInitialized || !Sentry) {
-    // Fallback to console if Sentry not available
-    log[level]('Message (Sentry not available):', message, context);
+    const logMethod = level === 'warning' ? 'warn' : (typeof log[level] === 'function' ? level : 'info');
+    log[logMethod]('Message (Sentry not available):', message, context);
     return;
   }
 

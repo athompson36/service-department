@@ -1,6 +1,10 @@
+import "dotenv/config";
+import fs from "fs";
+import path from "path";
 import express from "express";
 import cors from "cors";
-import dotenv from "dotenv";
+import { isBetaAccessEnabled, requireBetaAccess } from "./middleware/betaAccess";
+import { betaAccessRouter } from "./routes/beta-access";
 import { jobsRouter } from "./routes/jobs";
 import { customersRouter } from "./routes/customers";
 import { billingProfilesRouter } from "./routes/billing-profiles";
@@ -107,24 +111,33 @@ import { performanceMiddleware } from "./utils/performanceMonitor";
 import { validateConfigOrExit, getConfigSummary } from "./utils/configValidator";
 import { startApiKeyRotationJob } from "./services/apiKeyRotationService";
 
-dotenv.config();
-
-// Validate configuration on startup
+// Validate configuration and start background services outside test mode
 if (process.env.NODE_ENV !== 'test') {
   validateConfigOrExit();
+  // Initialize error tracking (Sentry) if configured
+  initializeErrorTracking();
+  // Initialize log rotation
+  initializeLogRotation();
+  // Initialize cache service (Redis or in-memory)
+  initializeCache(process.env.REDIS_URL);
+  // Start API key rotation background job
+  startApiKeyRotationJob();
 }
 
-// Initialize error tracking (Sentry) if configured
-initializeErrorTracking();
-// Initialize log rotation
-initializeLogRotation();
-// Initialize cache service (Redis or in-memory)
-initializeCache(process.env.REDIS_URL);
-// Start API key rotation background job
-startApiKeyRotationJob();
-
 const app = express();
-app.use(cors());
+app.set('trust proxy', 1);
+app.disable('x-powered-by');
+
+const allowedOrigins = (process.env.CORS_ORIGIN || '')
+  .split(',')
+  .map((o) => o.trim())
+  .filter(Boolean);
+app.use(
+  cors({
+    origin: allowedOrigins.length > 0 ? allowedOrigins : true,
+    credentials: true,
+  })
+);
 
 // Security middleware (before body parsing)
 app.use(xssProtection);
@@ -169,14 +182,42 @@ app.use(healthMonitoringMiddleware);
 app.use(mobileOptimization);
 app.use(optimizeResponse);
 
-// Health check endpoint (no auth required) - BEFORE rate limiting
-app.get("/", (_req: express.Request, res: express.Response) => {
+// Health check endpoints (no auth required)
+const adminWebDist = process.env.ADMIN_WEB_DIST
+  ? path.resolve(process.env.ADMIN_WEB_DIST)
+  : path.resolve(__dirname, "../../web");
+const hasAdminWebDist = fs.existsSync(path.join(adminWebDist, "index.html"));
+
+app.get("/health", (_req: express.Request, res: express.Response) => {
   res.json({
     status: "ok",
-    message: "Service Department backend is running.",
+    timestamp: new Date().toISOString(),
     version: "1.0.0",
+    betaAccessEnabled: isBetaAccessEnabled(),
   });
 });
+
+app.get("/robots.txt", (_req: express.Request, res: express.Response) => {
+  res.type("text/plain");
+  res.send("User-agent: *\nDisallow: /\n");
+});
+
+// FS-Tech Beta Access login/session/device-code routes (accessible before gate)
+app.use("/beta-access", betaAccessRouter);
+
+// Fail-closed FS-Tech Beta Access Gate (active when BETA_ACCESS_ENABLED=true)
+// Protects static SPA assets, /api-docs, /api/*, and /api/v1/* behind fs-tech.io Beta auth
+app.use(requireBetaAccess);
+
+if (!hasAdminWebDist) {
+  app.get("/", (_req: express.Request, res: express.Response) => {
+    res.json({
+      status: "ok",
+      message: "Service Department backend is running.",
+      version: "1.0.0",
+    });
+  });
+}
 
 // Rate limiting removed - no longer applied globally
 
@@ -277,12 +318,15 @@ v1Router.use("/employee-portal", employeePortalRouter);
 v1Router.use("/customer-portal", customerPortalRouter);
 v1Router.use("/webhooks", webhooksRouter);
 v1Router.use("/versioning", apiVersioningRouter);
+v1Router.use("/time-cards", timeCardsRouter);
+v1Router.use("/scheduling", schedulesRouter);
+v1Router.use("/google", googleRouter);
+v1Router.use("/metrics", metricsRouter);
+v1Router.use("/sms", smsRouter);
 if (graphqlRouter) {
   v1Router.use("/graphql", graphqlRouter);
 }
 v1Router.use("/", multiTenancyRouter);
-v1Router.use("/payroll", payrollRouter);
-v1Router.use("/employee-bank-accounts", employeeBankAccountsRouter);
 // /users is already mounted above, before optionalAuthenticateApiKey
 
 // Mount v1 router at /api/v1
@@ -333,6 +377,9 @@ app.use("/api/inventory", inventoryRouter);
 app.use("/api/employee-scheduling", employeeSchedulingRouter);
 app.use("/api/time-tracking", timeTrackingRouter);
 app.use("/api/time-cards", timeCardsRouter);
+app.use("/api/payroll", payrollRouter);
+app.use("/api/employee-bank-accounts", employeeBankAccountsRouter);
+app.use("/api/sms", smsRouter);
 app.use("/api/customer-search", customerSearchRouter);
 app.use("/api/payment-processing", paymentProcessingRouter);
 app.use("/api/employee-portal", employeePortalRouter);
@@ -374,6 +421,24 @@ if (process.env.NODE_ENV === 'development') {
 // Mount Google router BEFORE optional auth to allow /callback route
 app.use("/api/google", googleRouter);
 
+// Serve built Admin Web UI when bundled alongside the backend (e.g., fs-dev Docker container)
+// Protected by requireBetaAccess mounted above.
+if (hasAdminWebDist) {
+  app.use(express.static(adminWebDist, { index: "index.html" }));
+  app.get("*", (req: express.Request, res: express.Response, next: express.NextFunction) => {
+    if (
+      req.path.startsWith("/api/") ||
+      req.path === "/api" ||
+      req.path.startsWith("/api-docs") ||
+      req.path.startsWith("/beta-access")
+    ) {
+      next();
+      return;
+    }
+    res.sendFile(path.join(adminWebDist, "index.html"));
+  });
+}
+
 // Note: Rate limiting for specific endpoints should be applied in the route files
 // Global rate limiting is already applied above
 
@@ -397,34 +462,16 @@ export function getAppInstance(): express.Express {
 // Set app instance after creation
 appInstance = app;
 
+export { app };
+export default app;
+
 const port = process.env.PORT || 4000;
-app.listen(port, () => {
-  const { logger } = require('./utils/logger');
-  const appLogger = logger.withContext('Server');
-  
-  appLogger.info(`Service Department backend listening on port ${port}`);
-  appLogger.info(`API Documentation available at http://localhost:${port}/api-docs`);
-  
-  // Debug: Verify routes are actually registered (development only)
-  if (process.env.NODE_ENV === 'development') {
-    try {
-      appLogger.debug('Checking registered routes...');
-      const routes: string[] = [];
-      if (app._router && app._router.stack) {
-        app._router.stack.forEach((layer: any) => {
-          if (layer.route) {
-            routes.push(`${layer.route.stack[0].method.toUpperCase()} ${layer.route.path}`);
-          } else if (layer.name === 'router' && layer.regexp) {
-            const path = layer.regexp.toString().replace(/^\^\\\/?|\$\/i/g, '').replace(/\\\//g, '/');
-            routes.push(`Router mounted at: ${path}`);
-          }
-        });
-        appLogger.debug(`Total routes registered: ${routes.length}`);
-        const masterAIRoutes = routes.filter((r: string) => r.includes('master-ai'));
-        appLogger.debug(`Master AI routes found: ${masterAIRoutes.length}`);
-      }
-    } catch (error) {
-      appLogger.error('Could not enumerate routes', error as Error);
-    }
-  }
-});
+if (require.main === module) {
+  app.listen(port, () => {
+    const { logger } = require('./utils/logger');
+    const appLogger = logger.withContext('Server');
+    
+    appLogger.info(`Service Department backend listening on port ${port}`);
+    appLogger.info(`API Documentation available at http://localhost:${port}/api-docs`);
+  });
+}

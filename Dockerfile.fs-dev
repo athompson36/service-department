@@ -1,0 +1,64 @@
+# Multi-stage production/testing image for hosting Service Department on fs-dev
+# Bundles BOTH the Express/Prisma backend API and the built Admin Web SPA,
+# gated behind the FS-Tech Closed Beta Access System (fs-tech.io / fs-tech-website).
+
+FROM node:20.19-alpine AS web-builder
+WORKDIR /build/admin-app
+ENV ELECTRON_SKIP_BINARY_DOWNLOAD=1 \
+    PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 \
+    CI=true
+
+COPY admin-app/package.json admin-app/package-lock.json ./
+RUN npm ci --no-audit --no-fund
+
+COPY admin-app/build-renderer.js admin-app/process-shim.js ./
+COPY admin-app/public ./public
+COPY admin-app/src ./src
+RUN node build-renderer.js
+
+FROM node:20.19-alpine AS backend-builder
+WORKDIR /app/backend
+ENV PUPPETEER_SKIP_DOWNLOAD=true
+
+RUN apk add --no-cache openssl python3 make g++
+
+COPY backend/package.json backend/package-lock.json ./
+RUN npm ci --no-audit --no-fund
+
+COPY backend/prisma ./prisma
+RUN npx prisma generate
+
+FROM node:20.19-alpine AS runtime
+WORKDIR /app/backend
+
+RUN apk add --no-cache openssl postgresql16-client wget
+
+COPY --from=backend-builder /app/backend/node_modules ./node_modules
+COPY backend/package.json backend/tsconfig.json ./
+COPY backend/prisma ./prisma
+COPY backend/config ./config
+COPY backend/src ./src
+COPY --from=web-builder /build/admin-app/public /app/web
+COPY deploy/fs-dev/docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
+
+RUN chmod +x /usr/local/bin/docker-entrypoint.sh \
+    && mkdir -p /app/uploads /app/backups /app/backend/logs \
+    && chown -R node:node /app
+
+USER node
+
+ENV NODE_ENV=production \
+    PORT=4000 \
+    ADMIN_WEB_DIST=/app/web \
+    BETA_ACCESS_ENABLED=true \
+    BETA_ACCESS_API_URL=http://fs-tech-website:4100 \
+    BETA_ACCESS_PUBLIC_URL=https://fs-tech.io \
+    BETA_ACCESS_REQUIRE_ACTIVE_BETA=true \
+    BETA_ACCESS_DEFAULT_APP_ROLE=admin
+
+EXPOSE 4000
+
+HEALTHCHECK --interval=30s --timeout=5s --start-period=45s --retries=3 \
+  CMD wget -qO- http://127.0.0.1:4000/health >/dev/null 2>&1 || exit 1
+
+ENTRYPOINT ["/usr/local/bin/docker-entrypoint.sh"]

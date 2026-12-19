@@ -9,6 +9,7 @@ import prisma from '../lib/prisma';
 import crypto from 'crypto';
 import bcrypt from 'bcrypt';
 import jwt from 'jsonwebtoken';
+import { BetaAccessRequest, ensureBetaAppUser, isBetaAccessEnabled } from './betaAccess';
 
 export interface AuthenticatedRequest extends Request {
   apiKey?: {
@@ -173,7 +174,12 @@ function extractJWTToken(req: Request): string | null {
  */
 async function verifyJWTToken(token: string): Promise<{ userId: string; email: string; role: string; apiKeyId: string } | null> {
   try {
-    const JWT_SECRET = process.env.JWT_SECRET || 'change-me-in-production';
+    const JWT_SECRET =
+      process.env.JWT_SECRET ||
+      (process.env.NODE_ENV === 'test' ? 'test-jwt-secret-must-be-at-least-32-chars-long' : '');
+    if (!JWT_SECRET) {
+      return null;
+    }
     const decoded = jwt.verify(token, JWT_SECRET) as any;
     
     // Verify user still exists and is active
@@ -346,6 +352,31 @@ export async function authenticateApiKey(
     const apiKey = extractApiKey(req);
 
     if (!apiKey) {
+      // Bridge verified FS-Tech Beta Access session into Service Department RBAC when enabled
+      const betaReq = req as BetaAccessRequest;
+      if (isBetaAccessEnabled() && betaReq.betaUser) {
+        const appUser = betaReq.betaAppUser || (await ensureBetaAppUser(betaReq.betaUser));
+        betaReq.betaAppUser = appUser;
+        req.user = {
+          id: appUser.id,
+          email: appUser.email,
+          name: appUser.name,
+          role: appUser.role,
+        };
+        if (appUser.apiKeyId) {
+          req.apiKey = {
+            id: appUser.apiKeyId,
+            name: `FS-Tech Beta (${betaReq.betaUser.username || appUser.email})`,
+            userId: appUser.id,
+            permissions: { source: 'fs-tech-beta', role: appUser.role },
+            rateLimit: null,
+          };
+        }
+        clearFailedAttempts(clientIp);
+        next();
+        return;
+      }
+
       recordFailedAttempt(clientIp);
       res.status(401).json({
         error: {
@@ -594,7 +625,27 @@ export async function optionalAuthenticateApiKey(
     const apiKey = extractApiKey(req);
 
     if (!apiKey || !validateApiKeyFormat(apiKey)) {
-      // No valid API key provided, continue without authentication
+      const betaReq = req as BetaAccessRequest;
+      if (isBetaAccessEnabled() && betaReq.betaUser) {
+        const appUser = betaReq.betaAppUser || (await ensureBetaAppUser(betaReq.betaUser));
+        betaReq.betaAppUser = appUser;
+        req.user = {
+          id: appUser.id,
+          email: appUser.email,
+          name: appUser.name,
+          role: appUser.role,
+        };
+        if (appUser.apiKeyId) {
+          req.apiKey = {
+            id: appUser.apiKeyId,
+            name: `FS-Tech Beta (${betaReq.betaUser.username || appUser.email})`,
+            userId: appUser.id,
+            permissions: { source: 'fs-tech-beta', role: appUser.role },
+            rateLimit: null,
+          };
+        }
+      }
+      // Continue with bridged beta user (if any) or unauthenticated
       next();
       return;
     }

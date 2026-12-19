@@ -44,44 +44,6 @@ function DashboardPage({ apiKey }) {
   const [keyMetrics, setKeyMetrics] = useState(null);
   const [trends, setTrends] = useState({});
 
-  useEffect(() => {
-    apiService.setApiKey(apiKey);
-    loadDashboard();
-  }, [apiKey]);
-
-  useEffect(() => {
-    // Use realtime service for polling
-    const cleanup = realtimeService.startPolling(
-      'dashboard',
-      loadDashboardData,
-      {
-        interval: 30000,
-        immediate: false, // Already loaded in loadDashboard
-        onUpdate: (data) => {
-          // Data is already set in loadDashboardData
-        },
-        onError: (error) => {
-          handleApiError(error, 'Updating dashboard data');
-        },
-      }
-    );
-    return cleanup;
-  }, [loadDashboardData]);
-
-  const loadDashboard = async () => {
-    try {
-      setLoading(true);
-      const dashboardConfig = await dashboardService.getConfig();
-      setConfig(dashboardConfig);
-      setWidgets(dashboardConfig.widgets || []);
-      await loadDashboardData();
-    } catch (error) {
-      handleApiError(error, 'Loading dashboard');
-    } finally {
-      setLoading(false);
-    }
-  };
-
   const loadDashboardData = useCallback(async () => {
     try {
       const [healthData, metricsData, jobsData, customersData, agentsData, costSavingsData, analyticsData] = await Promise.all([
@@ -112,6 +74,44 @@ function DashboardPage({ apiKey }) {
       handleApiError(error, 'Loading dashboard data');
     }
   }, [selectedTimeframe]);
+
+  const loadDashboard = useCallback(async () => {
+    try {
+      setLoading(true);
+      const dashboardConfig = await dashboardService.getConfig();
+      setConfig(dashboardConfig);
+      setWidgets(dashboardConfig.widgets || []);
+      await loadDashboardData();
+    } catch (error) {
+      handleApiError(error, 'Loading dashboard');
+    } finally {
+      setLoading(false);
+    }
+  }, [loadDashboardData]);
+
+  useEffect(() => {
+    apiService.setApiKey(apiKey);
+    loadDashboard();
+  }, [apiKey, loadDashboard]);
+
+  useEffect(() => {
+    // Use realtime service for polling
+    const cleanup = realtimeService.startPolling(
+      'dashboard',
+      loadDashboardData,
+      {
+        interval: 30000,
+        immediate: false, // Already loaded in loadDashboard
+        onUpdate: () => {
+          // Data is already set in loadDashboardData
+        },
+        onError: (error) => {
+          handleApiError(error, 'Updating dashboard data');
+        },
+      }
+    );
+    return cleanup;
+  }, [loadDashboardData]);
 
   const getWidgetValue = (widget) => {
     const data = dataCache[widget.dataSource];
@@ -330,7 +330,7 @@ function DashboardPage({ apiKey }) {
     });
 
   return (
-    <div className="dashboard-page">
+    <div className="dashboard-page" data-testid="dashboard">
       <div className="page-header">
         <h1>Dashboard</h1>
         <div className="header-actions">
@@ -550,7 +550,7 @@ function DashboardPage({ apiKey }) {
                   if (Array.isArray(value)) {
                     // Array data - use directly
                     chartDataArray = value.slice(0, 10).map((e, index) => ({
-                      name: e.path?.substring(0, 20) + '...' || e.name || `Item ${index + 1}`,
+                      name: e.path ? `${e.path.substring(0, 20)}...` : (e.name || `Item ${index + 1}`),
                       value: e.responseTime || e.time || e.value || 0,
                       color: COLORS[index % COLORS.length],
                     }));
@@ -598,6 +598,7 @@ function DashboardPage({ apiKey }) {
               onEdit={handleEditWidget}
               onDelete={handleDeleteWidget}
               onMove={handleMoveWidget}
+              onResize={handleResizeWidget}
             >
               <div className="widget-value" style={{ color: widget.color }}>
                 {value}

@@ -1,11 +1,10 @@
 import { PrismaClient } from '@prisma/client';
-import { PrismaPg } from '@prisma/adapter-pg';
 import { Pool } from 'pg';
 import { encryptedFieldMiddleware } from '../utils/encryptedField';
 
 const connectionString = process.env.DATABASE_URL!;
 
-// Create a pg Pool for the adapter with connection settings
+// Create a pg Pool for pool metrics / direct diagnostics
 const pool = new Pool({
   connectionString,
   max: 20, // Maximum number of clients in the pool
@@ -18,10 +17,8 @@ pool.on('error', (err: Error) => {
   console.error('Unexpected error on idle database client', err);
 });
 
-const adapter = new PrismaPg(pool);
-
+// Use standard Prisma 6 native PostgreSQL engine directly (avoids @prisma/adapter-pg v7 incompatibility)
 const prisma = new PrismaClient({
-  adapter,
   log: process.env.NODE_ENV === 'development' ? ['query', 'error', 'warn'] : ['error'],
 });
 

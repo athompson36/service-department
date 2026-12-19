@@ -14,7 +14,7 @@ module.exports = {
   collectCoverageFrom: [
     'src/**/*.{js,jsx}',
     '!src/**/*.d.ts',
-    '!src/index.js',
+    '!src/index.jsx',
     '!src/App.jsx',
     '!src/**/__tests__/**',
     '!src/**/__mocks__/**',
@@ -35,6 +35,6 @@ module.exports = {
     '^.+\\.(js|jsx)$': 'babel-jest',
   },
   moduleFileExtensions: ['js', 'jsx', 'json'],
-  testPathIgnorePatterns: ['/node_modules/', '/dist/', '/build/'],
+  testPathIgnorePatterns: ['/node_modules/', '/dist/', '/build/', '/e2e/'],
 };
 

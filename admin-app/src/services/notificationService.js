@@ -65,6 +65,16 @@ export const notificationService = {
     });
   },
 
+  clear() {
+    notificationListeners.forEach(listener => {
+      listener({ type: 'clear' });
+    });
+  },
+
+  unsubscribe(listener) {
+    notificationListeners = notificationListeners.filter(l => l !== listener);
+  },
+
   /**
    * Subscribe to notifications
    * @param {Function} listener - Callback function that receives notification objects

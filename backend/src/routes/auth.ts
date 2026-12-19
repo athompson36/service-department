@@ -16,7 +16,16 @@ export const authRouter = Router();
 const routeLogger = logger.withContext('AuthRoute');
 
 // JWT configuration
-const JWT_SECRET = process.env.JWT_SECRET || 'change-me-in-production';
+function getJwtSecret(): string {
+  const secret = process.env.JWT_SECRET;
+  if (secret && secret.length >= 32) {
+    return secret;
+  }
+  if (process.env.NODE_ENV === 'test') {
+    return secret || 'test-jwt-secret-must-be-at-least-32-chars-long';
+  }
+  throw new Error('JWT_SECRET environment variable (min 32 chars) must be configured');
+}
 const JWT_EXPIRES_IN = process.env.JWT_EXPIRES_IN || '7d';
 const API_KEY_ROTATION_DAYS = 90; // Rotate API keys every 90 days
 
@@ -129,8 +138,8 @@ authRouter.post('/login', asyncHandler(async (req: Request, res: Response) => {
       role: user.role,
       apiKeyId: apiKeyRecord.id,
     },
-    JWT_SECRET,
-    { expiresIn: JWT_EXPIRES_IN }
+    getJwtSecret(),
+    { expiresIn: JWT_EXPIRES_IN as jwt.SignOptions['expiresIn'] }
   );
 
   routeLogger.info('User logged in successfully', { userId: user.id, email: user.email });
@@ -193,13 +202,13 @@ authRouter.post('/register', asyncHandler(async (req: Request, res: Response) =>
     },
   });
 
-  // Create user
+  // Public self-registration ALWAYS assigns the lowest-privilege 'staff' role
   const user = await prisma.user.create({
     data: {
       email: email.toLowerCase().trim(),
       name,
       phone: phone || null,
-      role: role || 'staff',
+      role: 'staff',
       passwordHash,
       apiKeyId: keyRecord.id,
       isActive: true,
@@ -229,8 +238,8 @@ authRouter.post('/register', asyncHandler(async (req: Request, res: Response) =>
       role: user.role,
       apiKeyId: keyRecord.id,
     },
-    JWT_SECRET,
-    { expiresIn: JWT_EXPIRES_IN }
+    getJwtSecret(),
+    { expiresIn: JWT_EXPIRES_IN as jwt.SignOptions['expiresIn'] }
   );
 
   res.status(201).json({
@@ -263,7 +272,7 @@ authRouter.post('/refresh', asyncHandler(async (req: Request, res: Response) => 
   const token = authHeader.substring(7);
   
   try {
-    const decoded = jwt.verify(token, JWT_SECRET) as any;
+    const decoded = jwt.verify(token, getJwtSecret()) as any;
     
     // Verify user still exists and is active
     const user = await prisma.user.findUnique({
@@ -290,8 +299,8 @@ authRouter.post('/refresh', asyncHandler(async (req: Request, res: Response) => 
         role: user.role,
         apiKeyId: user.apiKey.id,
       },
-      JWT_SECRET,
-      { expiresIn: JWT_EXPIRES_IN }
+      getJwtSecret(),
+      { expiresIn: JWT_EXPIRES_IN as jwt.SignOptions['expiresIn'] }
     );
 
     res.json({

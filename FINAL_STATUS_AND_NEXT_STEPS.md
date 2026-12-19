@@ -208,7 +208,7 @@ All backend changes have been successfully deployed and verified.
 
 **Prerequisites:**
 - Get API key from server
-- Use test key: `tsd_b2c00025b35348a0b62bb2b85521aecfa8a1c93c95a7106612244a18f79f5349`
+- Use test key: `tsd_<REDACTED_API_KEY>`
 
 **Test Commands:**
 ```bash

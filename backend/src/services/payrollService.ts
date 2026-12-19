@@ -117,7 +117,7 @@ export async function calculateTaxes(
     'CA': 0.013, 'NY': 0.0109, 'TX': 0, 'FL': 0, 'IL': 0.0495,
     'PA': 0.0307, 'OH': 0.0399, 'GA': 0.0575, 'NC': 0.0525, 'MI': 0.0425,
   };
-  const stateTaxRate = stateTaxRates[state] || 0.05; // Default 5%
+  const stateTaxRate = stateTaxRates[state] ?? 0.05; // Default 5% (preserves 0% for TX/FL)
   const stateTax = grossPay * stateTaxRate;
 
   // Local tax (simplified - typically 1-3%)
@@ -219,8 +219,18 @@ export async function calculatePayrollEntry(
   const overtimeRate = regularRate * overtimeMultiplier;
   const doubleTimeRate = regularRate * doubleTimeMultiplier;
 
-  // Calculate earnings
-  const regularEarnings = totalRegularHours * regularRate;
+  // Calculate earnings (handle both hourly and salaried employees)
+  const payPeriod = getPayPeriod(options.periodStart, options.periodEnd);
+  const salaryPeriodsPerYear: Record<string, number> = {
+    weekly: 52,
+    biweekly: 26,
+    semimonthly: 24,
+    monthly: 12,
+  };
+  let regularEarnings = totalRegularHours * regularRate;
+  if (user.payType === 'salary' && user.salary && regularEarnings === 0) {
+    regularEarnings = Number(user.salary) / (salaryPeriodsPerYear[payPeriod] || 26);
+  }
   const overtimeEarnings = totalOvertimeHours * overtimeRate;
   const doubleTimeEarnings = totalDoubleTimeHours * doubleTimeRate;
   const ptoEarnings = 0; // Would need PTO tracking
@@ -232,7 +242,6 @@ export async function calculatePayrollEntry(
                    ptoEarnings + sickEarnings + bonus + commission;
 
   // Calculate taxes
-  const payPeriod = getPayPeriod(options.periodStart, options.periodEnd);
   const taxes = await calculateTaxes(
     grossPay,
     user.state || 'CA',
@@ -412,10 +421,10 @@ export async function createPayrollRun(
           netPay: calculation.netPay,
           paymentMethod: bankAccount ? 'direct_deposit' : 'check',
           bankAccountId: bankAccount?.id,
-          ytdGross: (previousYtd?.ytdGross || 0) + calculation.grossPay,
-          ytdTaxes: (previousYtd?.ytdTaxes || 0) + calculation.taxes.totalTaxes,
-          ytdDeductions: (previousYtd?.ytdDeductions || 0) + calculation.deductions.reduce((sum, d) => sum + d.amount, 0),
-          ytdNet: (previousYtd?.ytdNet || 0) + calculation.netPay,
+          ytdGross: Number(previousYtd?.ytdGross ?? 0) + calculation.grossPay,
+          ytdTaxes: Number(previousYtd?.ytdTaxes ?? 0) + calculation.taxes.totalTaxes,
+          ytdDeductions: Number(previousYtd?.ytdDeductions ?? 0) + calculation.deductions.reduce((sum, d) => sum + d.amount, 0),
+          ytdNet: Number(previousYtd?.ytdNet ?? 0) + calculation.netPay,
         },
       });
 

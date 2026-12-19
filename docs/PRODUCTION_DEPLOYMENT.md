@@ -416,7 +416,7 @@ sudo certbot renew
 
 ## Related Documentation
 
-- [Deployment Script](./DEPLOYMENT.md)
+- [Deployment Guide](../DEPLOYMENT.md)
 - [Configuration Guide](./CONFIGURATION.md)
 - [Security Guide](./SECURITY.md)
 - [Database Management](./DATABASE_MANAGEMENT.md)

@@ -19,14 +19,22 @@ const validationRules: ValidationRule[] = [
   {
     name: 'DATABASE_URL',
     required: true,
-    validator: (value) => value.startsWith('postgresql://'),
+    validator: (value) => value.startsWith('postgresql://') || value.startsWith('postgres://'),
     message: 'DATABASE_URL must be a valid PostgreSQL connection string',
   },
   {
-    name: 'API_KEY_SECRET',
-    required: true,
+    name: 'JWT_SECRET',
+    required: process.env.NODE_ENV === 'production',
+    validator: (value) => value.length >= 32 && value !== 'change-me-in-production',
+    message: 'JWT_SECRET must be at least 32 characters and not a default placeholder',
+    warning: process.env.NODE_ENV !== 'production',
+  },
+  {
+    name: 'ENCRYPTION_KEY',
+    required: process.env.NODE_ENV === 'production',
     validator: (value) => value.length >= 32,
-    message: 'API_KEY_SECRET must be at least 32 characters long',
+    message: 'ENCRYPTION_KEY must be at least 32 characters long',
+    warning: process.env.NODE_ENV !== 'production',
   },
   {
     name: 'PORT',

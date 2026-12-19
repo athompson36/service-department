@@ -1,23 +1,35 @@
-node_modules
-.env
-.env.local
-*.log
+# Exclude dependencies, build caches, native Apple/mobile trees, backups, and secrets
+**/node_modules
+**/.git
 .DS_Store
-.git
-.gitignore
-README.md
-docs
-service-dep-docs
-.vscode
-.idea
+**/.DS_Store
 
+# Never include environment files, backups, keys, or secret notes in image context
+.env
+.env.*
+**/.env
+**/.env.*
+**/*.bak
+**/*.backup
+**/*.sql
+**/*.key
+**/*.pem
+**/API_KEY.txt
+**/openAI API keys.txt
+**/rod-vpn.txt
+backups/
+context-docs/
 
-
-
-
-
-
-
-
-
-
+# Exclude unrelated client platforms and test artifacts from Linux server build
+admin-app-MacOS/
+admin-app-iPadOS/
+mobile/
+mobile-app-iOS/
+admin-app/dist/
+admin-app/test-results/
+admin-app/playwright-report/
+backend/dist/
+backend/coverage/
+backend/uploads/
+backend/logs/
+docs/

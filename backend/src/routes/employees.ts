@@ -15,7 +15,8 @@ import { asyncHandler, NotFoundError, ValidationError, ConflictError, ForbiddenE
 export const employeesRouter = Router();
 const routeLogger = logger.withContext('EmployeesRoute');
 
-// All routes require authentication
+// All routes require authentication and staff/admin role
+employeesRouter.use(authenticateApiKey);
 employeesRouter.use(requireStaff);
 
 /**
@@ -109,10 +110,14 @@ employeesRouter.get('/', asyncHandler(async (req: AuthenticatedRequest, res: Res
     } catch (fallbackError: unknown) {
       // If even the basic query fails, log the error and throw
       const fallbackMessage = fallbackError instanceof Error ? fallbackError.message : String(fallbackError);
-      routeLogger.error('Both employee queries failed', { 
-        originalError: errorMessage,
-        fallbackError: fallbackMessage 
-      });
+      routeLogger.error(
+        'Both employee queries failed',
+        fallbackError instanceof Error ? fallbackError : new Error(fallbackMessage),
+        {
+          originalError: errorMessage,
+          fallbackError: fallbackMessage,
+        }
+      );
       throw fallbackError;
     }
   }

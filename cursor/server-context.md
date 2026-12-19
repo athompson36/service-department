@@ -84,11 +84,11 @@ ssh andrew@192.168.4.100 "docker exec service-department-backend npx ts-node scr
 
 ### Current Admin API Key
 **Generated**: 2025-12-20 (06:55 UTC)
-**Key**: `tsd_6e3dd1949e5ab3c1e2d06c31a8165aa2e58175ce07281542748438e1af9280af`
+**Key**: `tsd_<REDACTED_API_KEY>`
 **User**: Rod (rod@servicedepartment.com)
 **Role**: admin
 
-**Previous Key** (invalid - was incorrectly stored): `tsd_f8fd07be199dc32cbf59902baf1ec42f5dce8b8cd2f50d78fe2a71f9048fd82e`
+**Previous Key** (invalid - was incorrectly stored): `tsd_<REDACTED_API_KEY>`
 
 ⚠️ **IMPORTANT**: Save API keys immediately - they cannot be retrieved again once generated!
 

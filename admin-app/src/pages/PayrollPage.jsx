@@ -44,7 +44,8 @@ function PayrollPage({ apiKey }) {
       setLoading(true);
       setError(null);
       const data = await apiService.getPayrollRuns();
-      setPayrollRuns(Array.isArray(data) ? data : []);
+      const runs = Array.isArray(data) ? data : (data?.runs || data?.data || []);
+      setPayrollRuns(Array.isArray(runs) ? runs : []);
     } catch (err) {
       log.error('Error loading payroll runs', err);
       setError(err);
@@ -71,7 +72,8 @@ function PayrollPage({ apiKey }) {
     const twoWeeksAgo = new Date(today);
     twoWeeksAgo.setDate(today.getDate() - 14);
     const nextFriday = new Date(today);
-    nextFriday.setDate(today.getDate() + ((5 - today.getDay() + 7) % 7) || 7);
+    const daysUntilFriday = ((5 - today.getDay() + 7) % 7) || 7;
+    nextFriday.setDate(today.getDate() + daysUntilFriday);
 
     setFormData({
       periodStart: twoWeeksAgo.toISOString().split('T')[0],
@@ -183,15 +185,20 @@ function PayrollPage({ apiKey }) {
       </div>
 
       <div className="payroll-actions">
-        <button className="glass-button glass-button-primary" onClick={handleCreate}>
+        <button
+          className="glass-button glass-button-primary"
+          data-testid="create-payroll-run-button"
+          data-action="create"
+          onClick={handleCreate}
+        >
           ➕ Create Payroll Run
         </button>
       </div>
 
       {payrollRuns.length === 0 ? (
         <EmptyState
-          message="No payroll runs found"
-          description="Create your first payroll run to get started"
+          title="No payroll runs found"
+          message="Create your first payroll run to get started"
           actionLabel="Create Payroll Run"
           onAction={handleCreate}
         />
@@ -212,7 +219,7 @@ function PayrollPage({ apiKey }) {
             </thead>
             <tbody>
               {payrollRuns.map((run) => (
-                <tr key={run.id}>
+                <tr key={run.id} data-payroll-run-id={run.id} data-testid={`payroll-run-row-${run.id}`}>
                   <td>{run.runNumber}</td>
                   <td>
                     {new Date(run.periodStart).toLocaleDateString()} - {new Date(run.periodEnd).toLocaleDateString()}
@@ -267,8 +274,10 @@ function PayrollPage({ apiKey }) {
       >
         <div className="payroll-form">
           <div className="form-group">
-            <label>Period Start</label>
+            <label htmlFor="payroll-period-start">Period Start</label>
             <input
+              id="payroll-period-start"
+              name="periodStart"
               type="date"
               className="glass-input"
               value={formData.periodStart}
@@ -276,8 +285,10 @@ function PayrollPage({ apiKey }) {
             />
           </div>
           <div className="form-group">
-            <label>Period End</label>
+            <label htmlFor="payroll-period-end">Period End</label>
             <input
+              id="payroll-period-end"
+              name="periodEnd"
               type="date"
               className="glass-input"
               value={formData.periodEnd}
@@ -285,8 +296,10 @@ function PayrollPage({ apiKey }) {
             />
           </div>
           <div className="form-group">
-            <label>Pay Date</label>
+            <label htmlFor="payroll-pay-date">Pay Date</label>
             <input
+              id="payroll-pay-date"
+              name="payDate"
               type="date"
               className="glass-input"
               value={formData.payDate}
@@ -295,14 +308,18 @@ function PayrollPage({ apiKey }) {
           </div>
           <div className="form-actions">
             <button
+              type="button"
               className="glass-button glass-button-secondary"
+              data-testid="preview-payroll-button"
               onClick={handlePreview}
               disabled={calculating}
             >
               {calculating ? 'Calculating...' : 'Preview Calculation'}
             </button>
             <button
+              type="button"
               className="glass-button glass-button-primary"
+              data-testid="save-payroll-run-button"
               onClick={handleSave}
               disabled={saving}
             >

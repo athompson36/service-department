@@ -22,7 +22,7 @@ import logger from './logger';
 const log = logger.withContext('APIService');
 
 // Default API base URL
-const DEFAULT_API_BASE_URL = 'http://192.168.4.100:4000/api/v1';
+const DEFAULT_API_BASE_URL = 'http://localhost:4000/api/v1';
 
 let API_BASE_URL = DEFAULT_API_BASE_URL;
 let isInitialized = false;
@@ -31,9 +31,15 @@ let configServiceModule = null; // Will be set by App.jsx after modules load
 
 // Create axios instance with interceptors for retry logic
 // Initialize with default URL, will be updated during initialization
+const isBrowserHttpOrigin =
+  typeof window !== 'undefined' &&
+  !window.electronAPI &&
+  /^https?:$/i.test(window.location?.protocol || '');
+
 const apiClient = axios.create({
   baseURL: DEFAULT_API_BASE_URL,
   timeout: 30000, // Increased timeout for retries
+  withCredentials: isBrowserHttpOrigin,
   headers: {
     'Content-Type': 'application/json',
   },
@@ -586,8 +592,8 @@ function createApiService() {
     return response.data.data;
   },
 
-  async voidInvoice(id) {
-    const response = await apiClient.post(`/invoices/${id}/void`);
+  async voidInvoice(id, reason) {
+    const response = await apiClient.post(`/invoices/${id}/void`, reason ? { reason } : {});
     return response.data.data;
   },
 
@@ -726,6 +732,7 @@ function createApiService() {
       
       const response = await fetch(`${baseURL}/api/master-ai/chat/stream`, {
         method: 'POST',
+        credentials: 'include',
         headers: {
           'Content-Type': 'application/json',
           'Authorization': `Bearer ${apiKey}`,
@@ -785,6 +792,7 @@ function createApiService() {
       
       const response = await fetch(`${baseURL}/api/master-ai/execute-command/stream`, {
         method: 'POST',
+        credentials: 'include',
         headers: {
           'Content-Type': 'application/json',
           'Authorization': `Bearer ${apiKey}`,
@@ -1314,84 +1322,86 @@ function createApiService() {
   // Payroll Management
   getPayrollRuns: async (params = {}) => {
     const queryParams = new URLSearchParams(params).toString();
-    const response = await apiClient.get(`/api/v1/payroll/runs${queryParams ? `?${queryParams}` : ''}`);
-    return response.data.data || response.data;
+    const response = await apiClient.get(`/payroll/runs${queryParams ? `?${queryParams}` : ''}`);
+    const payload = response.data?.data ?? response.data;
+    return Array.isArray(payload) ? payload : (payload?.runs || []);
   },
 
   getPayrollRun: async (id) => {
-    const response = await apiClient.get(`/api/v1/payroll/runs/${id}`);
-    return response.data.data || response.data;
+    const response = await apiClient.get(`/payroll/runs/${id}`);
+    return response.data?.data || response.data;
   },
 
   createPayrollRun: async (data) => {
-    const response = await apiClient.post('/api/v1/payroll/runs', data);
-    return response.data.data || response.data;
+    const response = await apiClient.post('/payroll/runs', data);
+    return response.data?.data || response.data;
   },
 
   approvePayrollRun: async (id) => {
-    const response = await apiClient.post(`/api/v1/payroll/runs/${id}/approve`);
-    return response.data.data || response.data;
+    const response = await apiClient.post(`/payroll/runs/${id}/approve`);
+    return response.data?.data || response.data;
   },
 
   processPayrollRun: async (id) => {
-    const response = await apiClient.post(`/api/v1/payroll/runs/${id}/process`);
-    return response.data.data || response.data;
+    const response = await apiClient.post(`/payroll/runs/${id}/process`);
+    return response.data?.data || response.data;
   },
 
   getPayrollEntry: async (id) => {
-    const response = await apiClient.get(`/api/v1/payroll/entries/${id}`);
-    return response.data.data || response.data;
+    const response = await apiClient.get(`/payroll/entries/${id}`);
+    return response.data?.data || response.data;
   },
 
   getEmployeePayrollHistory: async (userId, params = {}) => {
     const queryParams = new URLSearchParams(params).toString();
-    const response = await apiClient.get(`/api/v1/payroll/employees/${userId}/history${queryParams ? `?${queryParams}` : ''}`);
-    return response.data.data || response.data;
+    const response = await apiClient.get(`/payroll/employees/${userId}/history${queryParams ? `?${queryParams}` : ''}`);
+    const payload = response.data?.data ?? response.data;
+    return Array.isArray(payload) ? payload : (payload?.entries || []);
   },
 
   calculatePayroll: async (data) => {
-    const response = await apiClient.post('/api/v1/payroll/calculate', data);
-    return response.data.data || response.data;
+    const response = await apiClient.post('/payroll/calculate', data);
+    return response.data?.data || response.data;
   },
 
   // Employee Bank Accounts
   getEmployeeBankAccounts: async (params = {}) => {
     const queryParams = new URLSearchParams(params).toString();
-    const response = await apiClient.get(`/api/v1/employee-bank-accounts${queryParams ? `?${queryParams}` : ''}`);
-    return response.data.data || response.data;
+    const response = await apiClient.get(`/employee-bank-accounts${queryParams ? `?${queryParams}` : ''}`);
+    return response.data?.data || response.data;
   },
 
   getEmployeeBankAccount: async (id) => {
-    const response = await apiClient.get(`/api/v1/employee-bank-accounts/${id}`);
-    return response.data.data || response.data;
+    const response = await apiClient.get(`/employee-bank-accounts/${id}`);
+    return response.data?.data || response.data;
   },
 
   createEmployeeBankAccount: async (data) => {
-    const response = await apiClient.post('/api/v1/employee-bank-accounts', data);
-    return response.data.data || response.data;
+    const response = await apiClient.post('/employee-bank-accounts', data);
+    return response.data?.data || response.data;
   },
 
   updateEmployeeBankAccount: async (id, data) => {
-    const response = await apiClient.put(`/api/v1/employee-bank-accounts/${id}`, data);
-    return response.data.data || response.data;
+    const response = await apiClient.put(`/employee-bank-accounts/${id}`, data);
+    return response.data?.data || response.data;
   },
 
   deleteEmployeeBankAccount: async (id) => {
-    const response = await apiClient.delete(`/api/v1/employee-bank-accounts/${id}`);
+    const response = await apiClient.delete(`/employee-bank-accounts/${id}`);
     return response.data;
   },
 
   // Payroll Summary Endpoints
   getPayrollSummary: async (startDate, endDate) => {
     const params = new URLSearchParams({ startDate, endDate }).toString();
-    const response = await apiClient.get(`/api/v1/bookkeeping/payroll-summary?${params}`);
-    return response.data.data || response.data;
+    const response = await apiClient.get(`/bookkeeping/payroll-summary?${params}`);
+    return response.data?.data || response.data;
   },
 
   getPayrollTaxSummary: async (startDate, endDate) => {
     const params = new URLSearchParams({ startDate, endDate }).toString();
-    const response = await apiClient.get(`/api/v1/tax/payroll-tax-summary?${params}`);
-    return response.data.data || response.data;
+    const response = await apiClient.get(`/tax/payroll-tax-summary?${params}`);
+    return response.data?.data || response.data;
   },
   };
 }

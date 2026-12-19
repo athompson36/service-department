@@ -172,11 +172,12 @@ function EmailsPage({ apiKey }) {
       </div>
 
       <AdvancedSearch
-        fields={[]}
-        onSearch={({ searchTerm: term }) => {
-          setSearchTerm(term);
+        filters={[]}
+        onSearch={(term) => {
+          setSearchTerm(term || '');
         }}
         initialFilters={{}}
+        placeholder="Search emails by recipient, subject, or content..."
       />
 
       <div className="emails-table-container glass-card">

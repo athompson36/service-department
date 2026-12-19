@@ -29,7 +29,7 @@ You need to get OAuth credentials from Google Cloud Console. The email/password 
    - Click "Create"
 6. **Copy the credentials**:
    - Client ID (looks like: `123456789-abcdefg.apps.googleusercontent.com`)
-   - Client Secret (looks like: `GOCSPX-abcdefghijklmnop`)
+   - Client Secret (looks like: `<REDACTED_GOOGLE_CLIENT_SECRET>`)
 
 ## Step 2: Run Setup Script
 

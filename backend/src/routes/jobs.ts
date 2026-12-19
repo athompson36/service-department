@@ -245,6 +245,49 @@ jobsRouter.post("/", asyncHandler(async (req: Request, res: Response) => {
 }));
 
 /**
+ * PATCH /api/jobs/:id/status
+ * Update a job's status with transition validation
+ */
+jobsRouter.patch("/:id/status", asyncHandler(async (req: Request, res: Response) => {
+  const { id } = req.params;
+  const { status } = req.body;
+
+  if (!validateId(id)) {
+    throw new ValidationError('Invalid job ID format');
+  }
+  if (!status || typeof status !== 'string') {
+    throw new ValidationError('Status is required');
+  }
+
+  const existing = await prisma.job.findUnique({ where: { id } });
+  if (!existing) {
+    throw new NotFoundError('Job', id);
+  }
+
+  if (!isValidStatusTransition(existing.status, status)) {
+    const validNext = getValidNextStatuses(existing.status);
+    throw new ValidationError(
+      `Cannot transition from "${existing.status}" to "${status}". Valid next statuses: ${validNext.join(", ")}`,
+      { validNextStatuses: validNext }
+    );
+  }
+
+  const updated = await prisma.job.update({
+    where: { id },
+    data: { status },
+    include: {
+      customer: {
+        select: { id: true, name: true, phone: true },
+      },
+      billingProfile: true,
+    },
+  });
+
+  routeLogger.info(`Updated job status: ${id} -> ${status}`);
+  res.json({ data: updated });
+}));
+
+/**
  * PUT /api/jobs/:id
  * Update a job
  */

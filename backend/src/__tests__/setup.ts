@@ -10,6 +10,8 @@ process.env.DATABASE_URL = process.env.TEST_DATABASE_URL || 'postgresql://test:t
 process.env.PORT = '4001';
 process.env.LOG_LEVEL = 'ERROR'; // Suppress logs during tests
 process.env.ENABLE_FILE_LOGGING = 'false';
+process.env.JWT_SECRET = process.env.JWT_SECRET || 'test-jwt-secret-must-be-at-least-32-chars-long';
+process.env.ENCRYPTION_KEY = process.env.ENCRYPTION_KEY || 'test-encryption-key-must-be-at-least-32-chars';
 
 // Mock Sentry to prevent errors during tests
 jest.mock('../utils/errorTracking', () => ({

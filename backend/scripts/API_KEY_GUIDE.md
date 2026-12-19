@@ -4,13 +4,13 @@
 
 The API key found in the setup script is:
 ```
-tsd_b2c00025b35348a0b62bb2b85521aecfa8a1c93c95a7106612244a18f79f5349
+tsd_<REDACTED_API_KEY>
 ```
 
 ### Use it for E2E tests:
 
 ```bash
-export TEST_API_KEY="tsd_b2c00025b35348a0b62bb2b85521aecfa8a1c93c95a7106612244a18f79f5349"
+export TEST_API_KEY="tsd_<REDACTED_API_KEY>"
 cd backend
 npx ts-node scripts/e2e-test.ts --api-url=http://192.168.4.100:4000
 ```

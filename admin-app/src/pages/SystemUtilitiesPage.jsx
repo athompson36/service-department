@@ -228,7 +228,7 @@ function SystemUtilitiesPage({ apiKey }) {
         loadDatabaseStatus();
       }, 1000);
     } catch (error) {
-      handleApiError(error, `Clearing table ${tableName}`);
+      let errorMessage = `Failed to clear table ${tableName}`;
       if (error.response?.data) {
         if (error.response.data.error) {
           errorMessage = error.response.data.error.message || error.response.data.error.code || errorMessage;
@@ -238,11 +238,9 @@ function SystemUtilitiesPage({ apiKey }) {
       } else if (error.message) {
         errorMessage = error.message;
       }
-      
-      notificationService.showNotification(
-        `❌ ${errorMessage}`,
-        'error'
-      );
+
+      handleApiError(error, `Clearing table ${tableName}`);
+      log.error(errorMessage, error);
     } finally {
       setActionLoading(prev => ({ ...prev, [loadingKey]: false }));
       setClearTarget(null);
@@ -441,6 +439,28 @@ function SystemUtilitiesPage({ apiKey }) {
       .replace(/([A-Z])/g, ' $1')
       .replace(/^./, str => str.toUpperCase())
       .trim();
+  };
+
+  const getServiceStatusColor = (status, healthy) => {
+    if (healthy === true || status === 'running' || status === 'healthy') {
+      return '#34C759';
+    }
+    if (status === 'degraded' || status === 'warning') {
+      return '#FF9500';
+    }
+    if (healthy === false || status === 'stopped' || status === 'error' || status === 'down') {
+      return '#FF3B30';
+    }
+    return '#8E8E93';
+  };
+
+  const getServiceStatusText = (status, healthy) => {
+    if (status) {
+      return status.charAt(0).toUpperCase() + status.slice(1);
+    }
+    if (healthy === true) return 'Healthy';
+    if (healthy === false) return 'Unhealthy';
+    return 'Unknown';
   };
 
   if (loading) {

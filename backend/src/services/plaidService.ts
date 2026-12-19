@@ -194,7 +194,7 @@ export async function fetchTransactions(
       access_token: accessToken,
       start_date: start.toISOString().split('T')[0],
       end_date: end.toISOString().split('T')[0],
-      // account_ids: bankAccount.plaidAccountId ? [bankAccount.plaidAccountId] : undefined, // Optional filter
+      options: bankAccount.plaidAccountId ? { account_ids: [bankAccount.plaidAccountId] } : undefined,
     });
 
     return response.data.transactions || [];
@@ -227,7 +227,8 @@ export async function syncAccountTransactions(accountId: string): Promise<{
 
   for (const transaction of transactions) {
     const amount = Math.abs(transaction.amount);
-    const type = transaction.amount > 0 ? 'credit' : 'debit';
+    // In Plaid, positive amounts represent money leaving the account (debit) and negative amounts represent deposits (credit)
+    const type = transaction.amount > 0 ? 'debit' : 'credit';
 
     // Check if transaction already exists
     const existing = await prisma.bankTransaction.findUnique({

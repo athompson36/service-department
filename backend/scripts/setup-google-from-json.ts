@@ -31,7 +31,7 @@ interface GoogleCredentials {
 
 async function main() {
   // Try to find the JSON file
-  const jsonFileName = 'client_secret_300572115166-qgoubkrecrlmgd38c84a9alcmqnip139.apps.googleusercontent.com.json';
+  const jsonFileName = process.env.GOOGLE_CLIENT_SECRET_JSON || 'client_secret.json';
   const possiblePaths = [
     path.join(__dirname, '..', jsonFileName),
     path.join(__dirname, '..', '..', jsonFileName),

@@ -34,6 +34,8 @@ function QuotesPage({ apiKey }) {
   const [filters, setFilters] = useState({});
   const [selectedQuotes, setSelectedQuotes] = useState(new Set());
   const [bulkOperationLoading, setBulkOperationLoading] = useState(false);
+  const [rejectingQuote, setRejectingQuote] = useState(null);
+  const [rejectReason, setRejectReason] = useState('');
 
   useEffect(() => {
     apiService.setApiKey(apiKey);
@@ -104,17 +106,30 @@ function QuotesPage({ apiKey }) {
     }
   };
 
-  const handleReject = async (quote) => {
-    const reason = window.prompt('Enter rejection reason:');
-    if (!reason) return;
+  const handleReject = (quote) => {
+    setRejectingQuote(quote);
+    setRejectReason('');
+  };
 
+  const handleConfirmReject = async (e) => {
+    e.preventDefault();
+    if (!rejectingQuote || !rejectReason.trim()) {
+      notificationService.showNotification('Please provide a rejection reason', 'warning');
+      return;
+    }
+
+    setSaving(true);
     try {
-      await apiService.rejectQuote(quote.id, reason);
+      await apiService.rejectQuote(rejectingQuote.id, rejectReason.trim());
       notificationService.showNotification('Quote rejected', 'info');
+      setRejectingQuote(null);
+      setRejectReason('');
       loadData();
     } catch (error) {
       log.error('Error rejecting quote', error);
       handleApiError(error, 'Rejecting quote');
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -287,12 +302,14 @@ function QuotesPage({ apiKey }) {
       </div>
 
       <AdvancedSearch
-        fields={searchFilters}
-        onSearch={({ searchTerm: term, filters: newFilters }) => {
-          setSearchTerm(term);
-          setFilters(newFilters);
+        filters={searchFilters}
+        onSearch={(term, newFilters) => {
+          setSearchTerm(term || '');
+          setFilters(newFilters || {});
         }}
         initialFilters={filters}
+        searchTestId="quote-search-input"
+        placeholder="Search quotes by number, job, or customer..."
       />
 
       {selectedQuotes.size > 0 && (
@@ -425,10 +442,57 @@ function QuotesPage({ apiKey }) {
           setShowDetailModal(false);
           setViewingQuote(null);
         }}
-        title={`Quote ${viewingQuote?.quoteNumber}`}
+        title={`Quote ${viewingQuote?.quoteNumber || ''}`}
         size="large"
       >
         <QuoteDetail quote={viewingQuote} />
+      </Modal>
+
+      <Modal
+        isOpen={Boolean(rejectingQuote)}
+        onClose={() => {
+          setRejectingQuote(null);
+          setRejectReason('');
+        }}
+        title={`Reject Quote ${rejectingQuote?.quoteNumber || ''}`}
+        size="small"
+      >
+        <form onSubmit={handleConfirmReject} data-testid="reject-quote-form">
+          <div className="form-group">
+            <label htmlFor="reject-reason-input">Rejection Reason *</label>
+            <textarea
+              id="reject-reason-input"
+              name="rejectReason"
+              data-testid="reject-reason-input"
+              value={rejectReason}
+              onChange={(e) => setRejectReason(e.target.value)}
+              placeholder="Enter reason for rejecting this quote..."
+              rows={3}
+              required
+            />
+          </div>
+          <div className="form-actions">
+            <button
+              type="button"
+              className="glass-button glass-button-secondary"
+              onClick={() => {
+                setRejectingQuote(null);
+                setRejectReason('');
+              }}
+              disabled={saving}
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              className="glass-button glass-button-danger"
+              data-testid="confirm-reject-button"
+              disabled={saving || !rejectReason.trim()}
+            >
+              {saving ? 'Rejecting...' : 'Reject Quote'}
+            </button>
+          </div>
+        </form>
       </Modal>
     </div>
   );

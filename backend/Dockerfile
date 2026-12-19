@@ -1,46 +1,42 @@
-# Development Dockerfile for Service Department Backend
+# Service Department Backend Dockerfile (Hardened, Non-Root)
 
-FROM node:20-alpine
+FROM node:20.19-alpine
 
-# Install Prisma CLI globally for migrations
-RUN npm install -g prisma
-
-# Install Puppeteer dependencies for PDF generation
+# Install Puppeteer Chromium dependencies for PDF generation
 RUN apk add --no-cache \
     chromium \
     nss \
     freetype \
     harfbuzz \
     ca-certificates \
-    ttf-freefont
+    ttf-freefont \
+    curl
 
-# Set Puppeteer to use system Chromium
 ENV PUPPETEER_SKIP_CHROMIUM_DOWNLOAD=true
 ENV PUPPETEER_EXECUTABLE_PATH=/usr/bin/chromium-browser
 
-# Set working directory
 WORKDIR /app
 
-# Copy package files
+# Install reproducible dependencies via package-lock.json
 COPY package*.json ./
+RUN npm ci --no-audit --no-fund
 
-# Install dependencies
-RUN npm install
-
-# Copy Prisma schema
+# Copy Prisma schema and generate pinned Prisma Client (matches package.json)
 COPY prisma ./prisma
-COPY prisma.config.ts ./
+RUN DATABASE_URL=postgresql://dummy:dummy@localhost:5432/dummy npx prisma generate
 
-# Generate Prisma Client (with dummy DATABASE_URL for build)
-# The actual DATABASE_URL will be set at runtime
-RUN DATABASE_URL=postgresql://dummy:dummy@localhost:5432/dummy npx prisma generate || echo "Prisma generate will run at runtime"
+# Copy application source
+COPY tsconfig.json ./
+COPY src ./src
+COPY config ./config
 
-# Copy application code
-COPY . .
+RUN mkdir -p /app/uploads /app/logs && chown -R node:node /app
 
-# Expose port
+USER node
+
 EXPOSE 4000
 
-# Default command (can be overridden in docker-compose)
-CMD ["npm", "run", "dev"]
+HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
+  CMD curl -fsS http://127.0.0.1:4000/health || exit 1
 
+CMD ["npm", "run", "dev"]

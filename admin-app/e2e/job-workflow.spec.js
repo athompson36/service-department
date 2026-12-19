@@ -1,122 +1,89 @@
 /**
  * E2E Test: Job Management Workflow
- * Tests the complete job management flow
+ * Verifies listing, search, job creation, labor-rate editing, scheduling, and deletion.
  */
 
 const { test, expect } = require('@playwright/test');
+const { setupMockApi, loginAsAdmin } = require('./fixtures/mockApi');
 
 test.describe('Job Management Workflow', () => {
-  let apiKey;
-  let customerId;
-  let jobId;
-
-  test.beforeAll(async ({ request }) => {
-    apiKey = process.env.TEST_API_KEY || 'test-api-key';
-    
-    // Create a test customer
-    // Note: In real implementation, use API to create test data
-  });
-
   test.beforeEach(async ({ page }) => {
-    await page.goto('/');
-    // Login logic here
+    await setupMockApi(page);
+    await loginAsAdmin(page);
+    await page.click('[data-testid="nav-jobs"]');
+    await expect(page.locator('#main-content h1')).toContainText('Jobs');
   });
 
-  test('should create a new job', async ({ page }) => {
-    // Navigate to jobs page
-    await page.click('[data-testid="nav-jobs"]');
-    await page.waitForURL('**/jobs');
+  test('lists existing jobs and filters cleanly via AdvancedSearch', async ({ page }) => {
+    await expect(page.locator('tbody tr')).toHaveCount(2);
 
-    // Click create job button
+    const searchInput = page.locator('[data-testid="job-search-input"]');
+    await searchInput.fill('JOB-2026-001');
+    await expect(page.locator('tbody tr')).toHaveCount(1);
+    await expect(page.locator('tbody')).toContainText('Acme Industrial Electric');
+
+    await searchInput.fill('');
+    await expect(page.locator('tbody tr')).toHaveCount(2);
+  });
+
+  test('creates a new job with site address and labor rate', async ({ page }) => {
     await page.click('[data-testid="create-job-button"]');
+    const modal = page.locator('[role="dialog"]');
+    await expect(modal).toBeVisible();
 
-    // Select customer (or create new)
-    await page.click('[data-testid="customer-select"]');
-    await page.click('[data-testid="customer-option"]').first();
+    await modal.locator('select[name="customerId"]').selectOption('cust-1');
+    await modal.locator('input[name="jobSiteAddressLine1"]').fill('789 Service Blvd');
+    await modal.locator('input[name="city"]').fill('Austin');
+    await modal.locator('input[name="state"]').fill('TX');
+    await modal.locator('input[name="postalCode"]').fill('78704');
+    await modal.locator('input[name="laborRate"]').fill('135.00');
+    await modal.locator('textarea[name="notes"]').fill('E2E switchgear inspection');
 
-    // Fill job details
-    await page.fill('[data-testid="job-address-input"]', '456 Job St');
-    await page.fill('[data-testid="job-city-input"]', 'Job City');
-    await page.fill('[data-testid="job-state-input"]', 'CA');
-    await page.fill('[data-testid="job-postal-code-input"]', '54321');
-    await page.fill('[data-testid="job-notes-input"]', 'E2E test job');
+    await modal.locator('button[type="submit"]').click();
 
-    // Save job
-    await page.click('[data-testid="save-job-button"]');
-
-    // Verify job appears in list
-    await expect(page.locator('[data-testid*="job-card"]')).toBeVisible();
-
-    // Get job ID
-    const jobCard = page.locator('[data-testid*="job-card"]').first();
-    jobId = await jobCard.getAttribute('data-job-id');
+    await expect(modal).toHaveCount(0);
+    await expect(page.locator('tbody tr')).toHaveCount(3);
   });
 
-  test('should update job status', async ({ page }) => {
-    // Navigate to jobs page
-    await page.click('[data-testid="nav-jobs"]');
-    await page.waitForURL('**/jobs');
+  test('edits an existing job labor rate and closes modal with Escape', async ({ page }) => {
+    const firstRow = page.locator('tbody tr').first();
+    await firstRow.locator('button[title="Edit"]').click();
 
-    // Click on first job
-    await page.click('[data-testid*="job-card"]').first();
+    const modal = page.locator('[role="dialog"]');
+    await expect(modal).toBeVisible();
 
-    // Update status
-    await page.selectOption('[data-testid="job-status-select"]', 'scheduled');
+    await modal.locator('input[name="laborRate"]').fill('145.00');
+    await modal.locator('button[type="submit"]').click();
 
-    // Verify status update
-    await expect(page.locator('text=Scheduled')).toBeVisible();
+    await expect(modal).toHaveCount(0);
+    await expect(page.locator('[data-testid="notification-success"]')).toContainText(/Job updated/i);
+
+    // Open again and verify Escape closes the accessible dialog
+    await firstRow.locator('button[title="Edit"]').click();
+    await expect(modal).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(modal).toHaveCount(0);
   });
 
-  test('should schedule a job', async ({ page }) => {
-    // Navigate to jobs page
-    await page.click('[data-testid="nav-jobs"]');
-    await page.waitForURL('**/jobs');
+  test('schedules a job through the schedule modal', async ({ page }) => {
+    const firstRow = page.locator('tbody tr').first();
+    await firstRow.locator('button[title="Schedule"]').click();
 
-    // Click on first job
-    await page.click('[data-testid*="job-card"]').first();
+    const modal = page.locator('[role="dialog"]');
+    await expect(modal).toBeVisible();
 
-    // Click schedule button
-    await page.click('[data-testid="schedule-job-button"]');
+    await modal.locator('input[name="scheduledFor"]').fill('2026-12-28T09:00');
+    await modal.locator('button[type="submit"]').click();
 
-    // Select date/time
-    await page.fill('[data-testid="schedule-date-input"]', '2024-12-20');
-    await page.fill('[data-testid="schedule-time-input"]', '10:00');
-
-    // Save schedule
-    await page.click('[data-testid="save-schedule-button"]');
-
-    // Verify schedule
-    await expect(page.locator('[data-testid="job-scheduled-date"]')).toBeVisible();
+    await expect(modal).toHaveCount(0);
+    await expect(page.locator('[data-testid="notification-success"]')).toContainText(/scheduled/i);
   });
 
-  test('should generate quote from job', async ({ page }) => {
-    // Navigate to jobs page
-    await page.click('[data-testid="nav-jobs"]');
-    await page.waitForURL('**/jobs');
+  test('deletes a job after confirmation', async ({ page }) => {
+    page.once('dialog', (dialog) => dialog.accept());
 
-    // Click on first job
-    await page.click('[data-testid*="job-card"]').first();
-
-    // Click generate quote button
-    await page.click('[data-testid="generate-quote-button"]');
-
-    // Verify quote creation
-    await expect(page.locator('[data-testid="quote-generated"]')).toBeVisible();
-  });
-
-  test.afterEach(async ({ page, request }) => {
-    // Cleanup test data
-    if (jobId) {
-      try {
-        await request.delete(`/api/v1/jobs/${jobId}`, {
-          headers: {
-            'Authorization': `Bearer ${apiKey}`,
-          },
-        });
-      } catch (error) {
-        // Ignore cleanup errors
-      }
-    }
+    await expect(page.locator('tbody tr')).toHaveCount(2);
+    await page.locator('tbody tr').last().locator('button[title="Delete"]').click();
+    await expect(page.locator('tbody tr')).toHaveCount(1);
   });
 });
-

@@ -148,6 +148,18 @@ export async function getTrendAnalysis(metric, timeframe = '30d', intervals = 7)
     const dateStr = (date) => date.toISOString().split('T')[0];
     const intervalMs = (endDate.getTime() - startDate.getTime()) / intervals;
     
+    // Fetch list datasets once outside the interval loop (avoids N redundant API calls)
+    let cachedList = null;
+    try {
+      if (metric === 'jobs') cachedList = await apiService.getJobs();
+      else if (metric === 'customers') cachedList = await apiService.getCustomers();
+      else if (metric === 'invoices') cachedList = await apiService.getInvoices();
+    } catch (error) {
+      log.warn(`Error prefetching trend dataset for ${metric}`, error);
+      cachedList = [];
+    }
+    const listArray = Array.isArray(cachedList) ? cachedList : (cachedList?.data || []);
+
     const trends = [];
     
     for (let i = 0; i < intervals; i++) {
@@ -155,7 +167,7 @@ export async function getTrendAnalysis(metric, timeframe = '30d', intervals = 7)
       const intervalEnd = new Date(startDate.getTime() + ((i + 1) * intervalMs));
       
       let value = 0;
-      let label = '';
+      let label = intervalStart.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
 
       try {
         switch (metric) {
@@ -165,7 +177,6 @@ export async function getTrendAnalysis(metric, timeframe = '30d', intervals = 7)
               endDate: dateStr(intervalEnd),
             });
             value = revenueReport?.totalRevenue || 0;
-            label = intervalStart.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
             break;
           }
             
@@ -175,46 +186,35 @@ export async function getTrendAnalysis(metric, timeframe = '30d', intervals = 7)
               endDate: dateStr(intervalEnd),
             });
             value = expenseReport?.totalExpenses || 0;
-            label = intervalStart.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
             break;
           }
             
           case 'jobs': {
-            const jobs = await apiService.getJobs();
-            const jobsInInterval = jobs?.filter(j => {
+            value = listArray.filter(j => {
               const jobDate = new Date(j.createdAt || j.scheduledFor);
               return jobDate >= intervalStart && jobDate < intervalEnd;
-            }) || [];
-            value = jobsInInterval.length;
-            label = intervalStart.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+            }).length;
             break;
           }
             
           case 'customers': {
-            const customers = await apiService.getCustomers();
-            const customersInInterval = customers?.filter(c => {
+            value = listArray.filter(c => {
               const customerDate = new Date(c.createdAt);
               return customerDate >= intervalStart && customerDate < intervalEnd;
-            }) || [];
-            value = customersInInterval.length;
-            label = intervalStart.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+            }).length;
             break;
           }
             
           case 'invoices': {
-            const invoices = await apiService.getInvoices();
-            const invoicesInInterval = invoices?.filter(inv => {
+            value = listArray.filter(inv => {
               const invoiceDate = new Date(inv.createdAt);
               return invoiceDate >= intervalStart && invoiceDate < intervalEnd;
-            }) || [];
-            value = invoicesInInterval.length;
-            label = intervalStart.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+            }).length;
             break;
           }
             
           default:
             value = 0;
-            label = intervalStart.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
         }
       } catch (error) {
         log.warn(`Error fetching trend data for ${metric}`, error);

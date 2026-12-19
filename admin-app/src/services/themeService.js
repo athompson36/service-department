@@ -1,6 +1,6 @@
 /**
  * Theme Service
- * Manages theme switching and preferences
+ * Manages dark, light, and system-auto theme switching
  */
 
 import logger from './logger';
@@ -10,13 +10,12 @@ const THEME_KEY = 'admin_theme';
 const THEMES = {
   dark: 'dark',
   light: 'light',
-  auto: 'auto', // Follow system preference
+  auto: 'auto',
 };
 
+let mediaListenerRegistered = false;
+
 export const themeService = {
-  /**
-   * Get current theme
-   */
   getTheme() {
     try {
       return localStorage.getItem(THEME_KEY) || THEMES.dark;
@@ -25,9 +24,6 @@ export const themeService = {
     }
   },
 
-  /**
-   * Set theme
-   */
   setTheme(theme) {
     try {
       if (Object.values(THEMES).includes(theme)) {
@@ -41,52 +37,66 @@ export const themeService = {
     return false;
   },
 
-  /**
-   * Apply theme to document
-   */
+  toggleTheme() {
+    const current = this.getTheme();
+    const resolved =
+      current === THEMES.auto && typeof window !== 'undefined' && window.matchMedia
+        ? (window.matchMedia('(prefers-color-scheme: dark)').matches ? THEMES.dark : THEMES.light)
+        : current;
+    const next = resolved === THEMES.light ? THEMES.dark : THEMES.light;
+    this.setTheme(next);
+    return next;
+  },
+
   applyTheme(theme) {
+    if (typeof document === 'undefined') return;
     const root = document.documentElement;
-    
-    if (theme === THEMES.auto) {
-      // Check system preference
-      const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
-      theme = prefersDark ? THEMES.dark : THEMES.light;
+    let effectiveTheme = theme;
+
+    if (effectiveTheme === THEMES.auto) {
+      const prefersDark =
+        typeof window !== 'undefined' && window.matchMedia
+          ? window.matchMedia('(prefers-color-scheme: dark)').matches
+          : true;
+      effectiveTheme = prefersDark ? THEMES.dark : THEMES.light;
     }
 
-    if (theme === THEMES.light) {
+    if (effectiveTheme === THEMES.light) {
       root.classList.add('theme-light');
       root.classList.remove('theme-dark');
+      root.setAttribute('data-theme', 'light');
     } else {
       root.classList.add('theme-dark');
       root.classList.remove('theme-light');
+      root.setAttribute('data-theme', 'dark');
     }
   },
 
-  /**
-   * Initialize theme on load
-   */
   init() {
     const theme = this.getTheme();
     this.applyTheme(theme);
-    
-    // Listen for system theme changes
-    if (theme === THEMES.auto) {
-      window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', (e) => {
-        this.applyTheme(THEMES.auto);
-      });
+
+    if (
+      !mediaListenerRegistered &&
+      typeof window !== 'undefined' &&
+      window.matchMedia
+    ) {
+      const mql = window.matchMedia('(prefers-color-scheme: dark)');
+      const onChange = () => {
+        if (this.getTheme() === THEMES.auto) {
+          this.applyTheme(THEMES.auto);
+        }
+      };
+      if (mql.addEventListener) {
+        mql.addEventListener('change', onChange);
+      } else if (mql.addListener) {
+        mql.addListener(onChange);
+      }
+      mediaListenerRegistered = true;
     }
   },
 
-  /**
-   * Get available themes
-   */
   getThemes() {
     return THEMES;
   },
 };
-
-
-
-
-
-

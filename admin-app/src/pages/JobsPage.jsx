@@ -302,7 +302,12 @@ function JobsPage({ apiKey }) {
       <div className="page-header">
         <h1>Jobs</h1>
         <div className="header-actions">
-          <button onClick={handleAdd} className="glass-button glass-button-primary">
+          <button
+            onClick={handleAdd}
+            className="glass-button glass-button-primary"
+            data-testid="create-job-button"
+            data-action="create"
+          >
             + Add Job
           </button>
           <div className="export-buttons">
@@ -320,12 +325,14 @@ function JobsPage({ apiKey }) {
       </div>
 
       <AdvancedSearch
-        fields={searchFilters}
-        onSearch={({ searchTerm: term, filters: newFilters }) => {
-          setSearchTerm(term);
-          setFilters(newFilters);
+        filters={searchFilters}
+        onSearch={(term, newFilters) => {
+          setSearchTerm(term || '');
+          setFilters(newFilters || {});
         }}
         initialFilters={filters}
+        searchTestId="job-search-input"
+        placeholder="Search jobs by number or customer..."
       />
 
       {selectedJobs.size > 0 && (

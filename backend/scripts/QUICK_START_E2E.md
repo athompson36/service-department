@@ -28,7 +28,7 @@ Wait ~20 seconds for the server to start.
 
 The API key is hardcoded in `scripts/setup-rod-api-key.ts`:
 ```
-tsd_b2c00025b35348a0b62bb2b85521aecfa8a1c93c95a7106612244a18f79f5349
+tsd_<REDACTED_API_KEY>
 ```
 
 Or run the setup script to verify/create it:
@@ -47,7 +47,7 @@ cd /Users/andrew/Documents/FS-Tech/service-departmen/backend
 ### Option 2: Manual run
 ```bash
 cd /Users/andrew/Documents/FS-Tech/service-departmen/backend
-export TEST_API_KEY="tsd_b2c00025b35348a0b62bb2b85521aecfa8a1c93c95a7106612244a18f79f5349"
+export TEST_API_KEY="tsd_<REDACTED_API_KEY>"
 npx ts-node scripts/e2e-test.ts --api-url=http://192.168.4.100:4000
 ```
 

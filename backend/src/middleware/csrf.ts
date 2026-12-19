@@ -84,14 +84,18 @@ export function csrfProtection(
     return next();
   }
 
-  // Skip CSRF for JWT authenticated requests (stateless)
+  // Skip CSRF for JWT / FS-Tech Beta token authenticated requests (stateless headers)
   const authHeader = req.headers.authorization;
-  if (authHeader && authHeader.startsWith('Bearer ')) {
+  if ((authHeader && authHeader.startsWith('Bearer ')) || req.headers['x-fstech-token']) {
     return next();
   }
 
-  // Skip CSRF for public auth endpoints (login, register) - they create new sessions
-  if (req.path.startsWith('/api/v1/auth/') || req.path.startsWith('/api/auth/')) {
+  // Skip CSRF for public auth & FS-Tech Beta Access login/logout endpoints
+  if (
+    req.path.startsWith('/api/v1/auth/') ||
+    req.path.startsWith('/api/auth/') ||
+    req.path.startsWith('/beta-access/')
+  ) {
     return next();
   }
 

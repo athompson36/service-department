@@ -6,7 +6,7 @@
 import axios from 'axios';
 
 const API_V1_URL = 'http://localhost:4000/api/v1';
-const ROD_API_KEY = 'tsd_b2c00025b35348a0b62bb2b85521aecfa8a1c93c95a7106612244a18f79f5349';
+const ROD_API_KEY = 'tsd_<REDACTED_API_KEY>';
 
 async function testAuth() {
   console.log('🔍 Simple Authentication Test\n');

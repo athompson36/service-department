@@ -83,14 +83,22 @@ function getNestedValue(obj: any, path: string): any {
   return path.split('.').reduce((current, prop) => current?.[prop], obj);
 }
 
-/**
- * Escape CSV value
- */
-function escapeCSV(value: string): string {
-  if (value.includes(',') || value.includes('"') || value.includes('\n')) {
-    return `"${value.replace(/"/g, '""')}"`;
+function neutralizeSpreadsheetFormula(value: string): string {
+  if (/^[=+\-@\t\r]/.test(value)) {
+    return `'${value}`;
   }
   return value;
+}
+
+/**
+ * Escape CSV value (with spreadsheet formula injection neutralization)
+ */
+function escapeCSV(value: string): string {
+  const safe = neutralizeSpreadsheetFormula(value);
+  if (safe.includes(',') || safe.includes('"') || safe.includes('\n')) {
+    return `"${safe.replace(/"/g, '""')}"`;
+  }
+  return safe;
 }
 
 /**
@@ -122,7 +130,7 @@ export async function exportToExcel(
     for (const row of data) {
       const values = excelHeaders.map(header => {
         const value = getNestedValue(row, header);
-        return value !== null && value !== undefined ? String(value) : '';
+        return value !== null && value !== undefined ? neutralizeSpreadsheetFormula(String(value)) : '';
       });
       worksheet.addRow(values);
     }

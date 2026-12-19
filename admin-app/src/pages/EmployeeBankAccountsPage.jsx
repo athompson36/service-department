@@ -171,15 +171,20 @@ function EmployeeBankAccountsPage({ apiKey }) {
           onChange={(e) => setSearchTerm(e.target.value)}
           style={{ maxWidth: '300px' }}
         />
-        <button className="glass-button glass-button-primary" onClick={handleAdd}>
+        <button
+          className="glass-button glass-button-primary"
+          data-testid="add-bank-account-button"
+          data-action="create"
+          onClick={handleAdd}
+        >
           ➕ Add Bank Account
         </button>
       </div>
 
       {filteredAccounts.length === 0 ? (
         <EmptyState
-          message="No bank accounts found"
-          description="Add bank accounts to enable direct deposit for employees"
+          title="No bank accounts found"
+          message="Add bank accounts to enable direct deposit for employees"
           actionLabel="Add Bank Account"
           onAction={handleAdd}
         />
@@ -244,8 +249,10 @@ function EmployeeBankAccountsPage({ apiKey }) {
       >
         <div className="bank-account-form">
           <div className="form-group">
-            <label>Employee *</label>
+            <label htmlFor="bank-userId">Employee *</label>
             <select
+              id="bank-userId"
+              name="userId"
               className="glass-input"
               value={formData.userId}
               onChange={(e) => setFormData({ ...formData, userId: e.target.value })}
@@ -260,8 +267,10 @@ function EmployeeBankAccountsPage({ apiKey }) {
             </select>
           </div>
           <div className="form-group">
-            <label>Account Type *</label>
+            <label htmlFor="bank-accountType">Account Type *</label>
             <select
+              id="bank-accountType"
+              name="accountType"
               className="glass-input"
               value={formData.accountType}
               onChange={(e) => setFormData({ ...formData, accountType: e.target.value })}
@@ -271,8 +280,10 @@ function EmployeeBankAccountsPage({ apiKey }) {
             </select>
           </div>
           <div className="form-group">
-            <label>Routing Number *</label>
+            <label htmlFor="bank-routingNumber">Routing Number *</label>
             <input
+              id="bank-routingNumber"
+              name="routingNumber"
               type="text"
               className="glass-input"
               value={formData.routingNumber}
@@ -282,8 +293,10 @@ function EmployeeBankAccountsPage({ apiKey }) {
             />
           </div>
           <div className="form-group">
-            <label>Account Number *</label>
+            <label htmlFor="bank-accountNumber">Account Number *</label>
             <input
+              id="bank-accountNumber"
+              name="accountNumber"
               type="text"
               className="glass-input"
               value={formData.accountNumber}
@@ -292,8 +305,10 @@ function EmployeeBankAccountsPage({ apiKey }) {
             />
           </div>
           <div className="form-group">
-            <label>Account Holder Name *</label>
+            <label htmlFor="bank-accountName">Account Holder Name *</label>
             <input
+              id="bank-accountName"
+              name="accountName"
               type="text"
               className="glass-input"
               value={formData.accountName}
@@ -302,8 +317,10 @@ function EmployeeBankAccountsPage({ apiKey }) {
             />
           </div>
           <div className="form-group">
-            <label>Bank Name</label>
+            <label htmlFor="bank-bankName">Bank Name</label>
             <input
+              id="bank-bankName"
+              name="bankName"
               type="text"
               className="glass-input"
               value={formData.bankName}
@@ -314,6 +331,7 @@ function EmployeeBankAccountsPage({ apiKey }) {
           <div className="form-group">
             <label>
               <input
+                name="isPrimary"
                 type="checkbox"
                 checked={formData.isPrimary}
                 onChange={(e) => setFormData({ ...formData, isPrimary: e.target.checked })}
@@ -323,6 +341,7 @@ function EmployeeBankAccountsPage({ apiKey }) {
           </div>
           <div className="form-actions">
             <button
+              type="button"
               className="glass-button glass-button-secondary"
               onClick={() => {
                 setShowModal(false);
@@ -332,7 +351,9 @@ function EmployeeBankAccountsPage({ apiKey }) {
               Cancel
             </button>
             <button
+              type="button"
               className="glass-button glass-button-primary"
+              data-testid="save-bank-account-button"
               onClick={handleSave}
               disabled={saving}
             >

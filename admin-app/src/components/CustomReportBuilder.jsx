@@ -145,7 +145,8 @@ function CustomReportBuilder({ visible, onClose, onReportGenerated }) {
       }
     } catch (error) {
       log.error('Error validating report', error);
-      setError(handleApiError(error, 'Validating report'));
+      const handled = handleApiError(error, 'Validating report');
+      setError(typeof handled === 'string' ? handled : (handled?.error || error?.message || 'Validation failed'));
     } finally {
       setValidating(false);
     }
@@ -186,7 +187,8 @@ function CustomReportBuilder({ visible, onClose, onReportGenerated }) {
       onClose();
     } catch (error) {
       log.error('Error generating custom report', error);
-      setError(handleApiError(error, 'Generating custom report'));
+      const handled = handleApiError(error, 'Generating custom report');
+      setError(typeof handled === 'string' ? handled : (handled?.error || error?.message || 'Report generation failed'));
     } finally {
       setLoading(false);
     }

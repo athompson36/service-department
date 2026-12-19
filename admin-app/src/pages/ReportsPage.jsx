@@ -86,8 +86,8 @@ function ReportsPage({ apiKey }) {
       notificationService.showNotification('Report generated successfully', 'success');
     } catch (err) {
       log.error('Error generating report', err);
-      setError(handleApiError(err, 'Generating report'));
-      notificationService.showNotification('Failed to generate report', 'error');
+      const handled = handleApiError(err, 'Generating report');
+      setError(typeof handled === 'string' ? handled : (handled?.error || err?.message || 'Failed to generate report'));
     } finally {
       setLoading(false);
     }
@@ -129,13 +129,21 @@ function ReportsPage({ apiKey }) {
         <div className="reports-tabs">
           <button
             className={`tab-button ${activeTab === 'financial' ? 'active' : ''}`}
-            onClick={() => setActiveTab('financial')}
+            onClick={() => {
+              setActiveTab('financial');
+              setReportType('revenue');
+              setReportData(null);
+            }}
           >
             Financial Reports
           </button>
           <button
             className={`tab-button ${activeTab === 'operational' ? 'active' : ''}`}
-            onClick={() => setActiveTab('operational')}
+            onClick={() => {
+              setActiveTab('operational');
+              setReportType('jobs');
+              setReportData(null);
+            }}
           >
             Operational Reports
           </button>
@@ -156,27 +164,33 @@ function ReportsPage({ apiKey }) {
                 <label>Report Type</label>
                 <select
                   className="glass-input"
+                  aria-label="Report Type"
                   value={reportType}
                   onChange={(e) => {
                     setReportType(e.target.value);
                     setReportData(null);
                   }}
                 >
-                  <optgroup label="Financial Reports">
-                    <option value="revenue">Revenue Report</option>
-                    <option value="expenses">Expense Report</option>
-                    <option value="profit-loss">Profit & Loss Report</option>
-                    <option value="cash-flow">Cash Flow Report</option>
-                    <option value="tax">Tax Report</option>
-                  </optgroup>
-                  <optgroup label="Operational Reports">
-                    <option value="jobs">Job Completion Report</option>
-                    <option value="materials">Material Usage Report</option>
-                    <option value="schedule">Schedule Report</option>
-                  </optgroup>
-                  <optgroup label="Customer Reports">
-                    <option value="customers">Customer Report</option>
-                  </optgroup>
+                  {activeTab === 'financial' ? (
+                    <optgroup label="Financial Reports">
+                      <option value="revenue">Revenue Report</option>
+                      <option value="expenses">Expense Report</option>
+                      <option value="profit-loss">Profit &amp; Loss Report</option>
+                      <option value="cash-flow">Cash Flow Report</option>
+                      <option value="tax">Tax Report</option>
+                    </optgroup>
+                  ) : (
+                    <>
+                      <optgroup label="Operational Reports">
+                        <option value="jobs">Job Completion Report</option>
+                        <option value="materials">Material Usage Report</option>
+                        <option value="schedule">Schedule Report</option>
+                      </optgroup>
+                      <optgroup label="Customer Reports">
+                        <option value="customers">Customer Report</option>
+                      </optgroup>
+                    </>
+                  )}
                 </select>
               </div>
               <div className="form-group">

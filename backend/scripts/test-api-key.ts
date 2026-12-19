@@ -22,7 +22,7 @@ const adapter = new PrismaPg(pool);
 const prisma = new PrismaClient({ adapter });
 
 async function testApiKey() {
-  const testKey = 'tsd_b76d7567405f0872cac67854e8abe78b8223040e3ab01a6888529b198ba7fe1e';
+  const testKey = 'tsd_<REDACTED_API_KEY>';
   
   try {
     console.log('Testing API key:', testKey.substring(0, 30) + '...');

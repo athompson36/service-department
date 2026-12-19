@@ -90,7 +90,12 @@ function sanitizeObject(obj: any): any {
 
   const sanitized: any = {};
   for (const key in obj) {
-    if (Object.prototype.hasOwnProperty.call(obj, key)) {
+    if (
+      Object.prototype.hasOwnProperty.call(obj, key) &&
+      key !== '__proto__' &&
+      key !== 'constructor' &&
+      key !== 'prototype'
+    ) {
       sanitized[key] = sanitizeObject(obj[key]);
     }
   }
@@ -107,12 +112,15 @@ export function xssProtection(req: Request, res: Response, next: NextFunction): 
   res.setHeader('X-Frame-Options', 'DENY');
   res.setHeader('X-XSS-Protection', '1; mode=block');
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  if (process.env.NODE_ENV === 'production') {
+    res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+  }
   
   // Content Security Policy (can be customized per route)
   if (!res.getHeader('Content-Security-Policy')) {
     res.setHeader(
       'Content-Security-Policy',
-      "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self' data:;"
+      "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https: blob:; font-src 'self' data:; connect-src 'self' https: ws: wss:;"
     );
   }
   
@@ -153,7 +161,10 @@ export function validateFileUpload(file: any): { valid: boolean; error?: string 
   }
 
   // Check for dangerous file extensions
-  const dangerousExtensions = ['.exe', '.bat', '.cmd', '.sh', '.ps1', '.vbs', '.js', '.jar'];
+  const dangerousExtensions = [
+    '.exe', '.bat', '.cmd', '.sh', '.ps1', '.vbs', '.js', '.jar',
+    '.html', '.htm', '.svg', '.php', '.phtml', '.jsp', '.aspx',
+  ];
   const fileExt = file.originalname.toLowerCase().substring(file.originalname.lastIndexOf('.'));
   if (dangerousExtensions.includes(fileExt)) {
     return { valid: false, error: `File type ${fileExt} is not allowed` };
@@ -176,7 +187,10 @@ export function validateFileUpload(file: any): { valid: boolean; error?: string 
   }
 
   // Check for null bytes in filename
-  if (file.originalname.includes('\0') || file.filename.includes('\0')) {
+  if (
+    (typeof file.originalname === 'string' && file.originalname.includes('\0')) ||
+    (typeof file.filename === 'string' && file.filename.includes('\0'))
+  ) {
     return { valid: false, error: 'Invalid characters in filename' };
   }
 

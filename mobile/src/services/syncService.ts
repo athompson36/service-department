@@ -158,13 +158,14 @@ export const syncService = {
   async backgroundSync(): Promise<void> {
     try {
       // Check if online
-      const { isServerAvailable } = await import('./connectionService');
-      if (!(await isServerAvailable())) {
+      const { checkServerStatus } = await import('./connectionService');
+      const status = await checkServerStatus();
+      if (!status?.isOnline) {
         return;
       }
 
       // Sync pending changes first
-      await this.syncPendingChanges();
+      await this.syncAll();
 
       // Then sync from server
       await this.syncFromServer();

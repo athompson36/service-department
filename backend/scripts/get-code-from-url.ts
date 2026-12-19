@@ -16,8 +16,8 @@ import {
 // Load environment variables
 dotenv.config({ path: path.join(__dirname, '../.env') });
 
-const clientId = '300572115166-qgoubkrecrlmgd38c84a9alcmqnip139.apps.googleusercontent.com';
-const clientSecret = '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';
+const clientId = '<REDACTED_GOOGLE_CLIENT_ID>.apps.googleusercontent.com';
+const clientSecret = '<REDACTED_GOOGLE_CLIENT_SECRET>';
 const redirectUri = 'http://localhost:4000/api/google/callback';
 
 async function main() {

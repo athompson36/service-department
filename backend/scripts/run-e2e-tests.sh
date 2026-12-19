@@ -34,7 +34,7 @@ echo -e "${GREEN}✅ Server is running${NC}"
 echo ""
 
 # Get API key from setup-rod-api-key.ts
-API_KEY="tsd_b2c00025b35348a0b62bb2b85521aecfa8a1c93c95a7106612244a18f79f5349"
+API_KEY="tsd_<REDACTED_API_KEY>"
 
 if [ -z "$API_KEY" ]; then
     echo -e "${YELLOW}⚠️  No API key found. Some tests may fail.${NC}"

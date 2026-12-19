@@ -1,0 +1,79 @@
+name: service-department
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: service-department-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-service_dept}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: ${POSTGRES_DB:-service_department}
+    ports:
+      # Loopback-only host binding for local diagnostics/backups (avoids Supabase :54322)
+      - "127.0.0.1:${POSTGRES_HOST_PORT:-5435}:5432"
+    volumes:
+      - service_department_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-service_dept} -d ${POSTGRES_DB:-service_department}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+    networks:
+      - service_department_net
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile.fs-dev
+    container_name: service-department-app
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      # Direct LAN / Tailscale Serve binding on fs-dev (still protected by FS-Tech Beta Access Gate)
+      - "0.0.0.0:${SERVICE_DEPT_PORT:-4010}:4000"
+    environment:
+      NODE_ENV: production
+      PORT: 4000
+      ADMIN_WEB_DIST: /app/web
+      DATABASE_URL: postgresql://${POSTGRES_USER:-service_dept}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-service_department}?schema=public
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET (min 32 chars) in .env}
+      ENCRYPTION_KEY: ${ENCRYPTION_KEY:?Set ENCRYPTION_KEY (min 32 chars) in .env}
+      SEED_ON_BOOT: ${SEED_ON_BOOT:-true}
+      FRONTEND_URL: ${FRONTEND_URL:-https://service-department.fs-tech.io}
+      CORS_ORIGIN: ${CORS_ORIGIN:-https://service-department.fs-tech.io,https://fs-tech.io,https://fs-dev.tail824ab1.ts.net:8449,http://192.168.4.100:4010,http://192.168.4.101:4010,http://localhost:4010}
+      # FS-Tech Closed Beta Access System integration (internal Docker bridge to fs-tech-website)
+      BETA_ACCESS_ENABLED: ${BETA_ACCESS_ENABLED:-true}
+      BETA_ACCESS_API_URL: ${BETA_ACCESS_API_URL:-http://fs-tech-website:4100}
+      BETA_ACCESS_PUBLIC_URL: ${BETA_ACCESS_PUBLIC_URL:-https://fs-tech.io}
+      BETA_ACCESS_COOKIE_NAME: ${BETA_ACCESS_COOKIE_NAME:-sd_fstech_session}
+      BETA_ACCESS_REQUIRE_ACTIVE_BETA: ${BETA_ACCESS_REQUIRE_ACTIVE_BETA:-true}
+      BETA_ACCESS_DEFAULT_APP_ROLE: ${BETA_ACCESS_DEFAULT_APP_ROLE:-admin}
+      # Optional integrations (configure in .env on fs-dev if testing AI/Email/Plaid)
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      EMAIL_FROM: ${EMAIL_FROM:-Service Department <noreply@fs-tech.io>}
+    volumes:
+      - service_department_uploads:/app/uploads
+      - service_department_backups:/app/backups
+    networks:
+      - service_department_net
+      - fstech_website_net
+
+volumes:
+  service_department_pgdata:
+    name: service_department_pgdata
+  service_department_uploads:
+    name: service_department_uploads
+  service_department_backups:
+    name: service_department_backups
+
+networks:
+  service_department_net:
+    name: service_department_net
+    driver: bridge
+  fstech_website_net:
+    name: fs_tech_website_net
+    external: true

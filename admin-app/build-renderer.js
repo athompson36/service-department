@@ -1,6 +1,6 @@
 /**
  * ESBuild bundler for Electron renderer process
- * Bundles React app and extracts CSS for production
+ * Bundles React app and extracts deterministically ordered CSS
  */
 
 const esbuild = require('esbuild');
@@ -11,18 +11,26 @@ const entryPoint = path.join(__dirname, 'src', 'index.jsx');
 const outfile = path.join(__dirname, 'public', 'app.bundle.js');
 const cssOutfile = path.join(__dirname, 'public', 'app.bundle.css');
 
-// Ensure public directory exists
 if (!fs.existsSync(path.join(__dirname, 'public'))) {
   fs.mkdirSync(path.join(__dirname, 'public'), { recursive: true });
 }
 
-// Collect all CSS files from src directory
+function getCssSortWeight(relativePath) {
+  const normalized = relativePath.replace(/\\/g, '/');
+  if (normalized === 'theme/glassTheme.css') return 0;
+  if (normalized === 'App.css') return 1;
+  if (normalized.startsWith('components/')) return 2;
+  if (normalized.startsWith('pages/')) return 3;
+  if (normalized === 'theme/lightTheme.css') return 99; // Always last so light-theme overrides win
+  return 50;
+}
+
 function collectCSS() {
   const cssFiles = [];
   const srcDir = path.join(__dirname, 'src');
-  
+
   function walkDir(dir) {
-    const files = fs.readdirSync(dir);
+    const files = fs.readdirSync(dir).sort();
     for (const file of files) {
       const fullPath = path.join(dir, file);
       const stat = fs.statSync(fullPath);
@@ -33,18 +41,25 @@ function collectCSS() {
       }
     }
   }
-  
+
   if (fs.existsSync(srcDir)) {
     walkDir(srcDir);
   }
-  
+
+  cssFiles.sort((a, b) => {
+    const relA = path.relative(srcDir, a);
+    const relB = path.relative(srcDir, b);
+    const diff = getCssSortWeight(relA) - getCssSortWeight(relB);
+    return diff !== 0 ? diff : relA.localeCompare(relB);
+  });
+
   const cssContents = [];
   for (const cssFile of cssFiles) {
     const content = fs.readFileSync(cssFile, 'utf8');
     const relativePath = path.relative(srcDir, cssFile);
     cssContents.push(`/* ${relativePath} */\n${content}`);
   }
-  
+
   if (cssContents.length > 0) {
     const combinedCSS = cssContents.join('\n\n');
     fs.writeFileSync(cssOutfile, combinedCSS);
@@ -58,7 +73,6 @@ function collectCSS() {
   }
 }
 
-// Build JavaScript bundle (CSS will be handled separately)
 const isProduction = process.env.NODE_ENV === 'production' || !process.argv.includes('--dev');
 
 esbuild.build({
@@ -69,23 +83,22 @@ esbuild.build({
   target: 'es2020',
   format: 'iife',
   minify: isProduction,
-  sourcemap: isProduction ? false : 'inline', // Source maps in dev, none in production
-  treeShaking: true, // Enable tree shaking
+  sourcemap: isProduction ? false : 'inline',
+  treeShaking: true,
   loader: {
     '.js': 'jsx',
     '.jsx': 'jsx',
-    '.css': 'empty', // CSS files excluded from JS bundle
+    '.css': 'empty',
   },
   define: {
     'process.env.NODE_ENV': isProduction ? '"production"' : '"development"',
-    'import.meta.env': '{}', // Define as empty object for Electron compatibility
+    'import.meta.env': '{}',
   },
-  inject: [path.join(__dirname, 'process-shim.js')], // Inject process polyfill
-  legalComments: 'none', // Remove comments in production
-  drop: isProduction ? ['console'] : [], // Remove console in production
-  // Help ESBuild handle circular dependencies
-  keepNames: true, // Keep function names for better debugging
-  preserveSymlinks: false, // Resolve symlinks
+  inject: [path.join(__dirname, 'process-shim.js')],
+  legalComments: 'none',
+  drop: isProduction ? ['console'] : [],
+  keepNames: true,
+  preserveSymlinks: false,
 }).then(() => {
   collectCSS();
   console.log('✅ Renderer bundle built successfully');
@@ -94,4 +107,3 @@ esbuild.build({
   console.error('❌ Build failed:', error);
   process.exit(1);
 });
-

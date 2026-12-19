@@ -1,40 +1,26 @@
 /**
  * Customer Form Component
- * Reusable form for creating and editing customer records
- * 
- * @component
- * @param {Object} [customer] - Existing customer object to edit (if provided, form is in edit mode)
- * @param {Function} onSave - Callback when form is submitted with valid data
- * @param {Function} onCancel - Callback when cancel button is clicked
- * @param {boolean} [loading=false] - Whether form is in loading state (disables submit)
- * @returns {React.ReactElement} Customer form component
- * 
- * @example
- * <CustomerForm
- *   customer={selectedCustomer}
- *   onSave={(data) => handleSave(data)}
- *   onCancel={() => setShowForm(false)}
- *   loading={saving}
- * />
+ * Accessible form for creating and editing customer records
  */
 
 import React, { useState, useEffect } from 'react';
 import { validateRequired, validateEmail, validatePhone, validateForm } from '../utils/validation';
 import './CustomerForm.css';
 
-function CustomerForm({ customer, onSave, onCancel, loading = false }) {
-  const [formData, setFormData] = useState({
-    name: '',
-    phone: '',
-    primaryEmail: '',
-    addressLine1: '',
-    addressLine2: '',
-    city: '',
-    state: '',
-    zipCode: '',
-    notes: '',
-  });
+const EMPTY_FORM = {
+  name: '',
+  phone: '',
+  primaryEmail: '',
+  addressLine1: '',
+  addressLine2: '',
+  city: '',
+  state: '',
+  zipCode: '',
+  notes: '',
+};
 
+function CustomerForm({ customer, onSave, onCancel, loading = false }) {
+  const [formData, setFormData] = useState(EMPTY_FORM);
   const [errors, setErrors] = useState({});
 
   useEffect(() => {
@@ -50,7 +36,10 @@ function CustomerForm({ customer, onSave, onCancel, loading = false }) {
         zipCode: customer.zipCode || '',
         notes: customer.notes || '',
       });
+    } else {
+      setFormData(EMPTY_FORM);
     }
+    setErrors({});
   }, [customer]);
 
   const handleChange = (e) => {
@@ -65,13 +54,13 @@ function CustomerForm({ customer, onSave, onCancel, loading = false }) {
     const schema = {
       name: [(v) => validateRequired(v, 'Name')],
       primaryEmail: [
-        (v) => !v || validateEmail(v).valid ? { valid: true } : validateEmail(v),
+        (v) => (!v || validateEmail(v).valid ? { valid: true } : validateEmail(v)),
       ],
       phone: [
-        (v) => !v || validatePhone(v).valid ? { valid: true } : validatePhone(v),
+        (v) => (!v || validatePhone(v).valid ? { valid: true } : validatePhone(v)),
       ],
     };
-    
+
     const result = validateForm(formData, schema);
     setErrors(result.errors);
     return result.valid;
@@ -85,51 +74,61 @@ function CustomerForm({ customer, onSave, onCancel, loading = false }) {
   };
 
   return (
-    <form onSubmit={handleSubmit} className="customer-form">
+    <form onSubmit={handleSubmit} className="customer-form" data-testid="customer-form">
       <div className="form-row">
         <div className="form-group">
-          <label>Name *</label>
+          <label htmlFor="customer-name">Name *</label>
           <input
+            id="customer-name"
             type="text"
             name="name"
+            data-testid="customer-name-input"
             value={formData.name}
             onChange={handleChange}
             className={errors.name ? 'error' : ''}
             required
           />
-          {errors.name && <span className="error-message">{errors.name}</span>}
+          {errors.name && <span className="field-error" role="alert">{errors.name}</span>}
         </div>
       </div>
 
       <div className="form-row">
         <div className="form-group">
-          <label>Email</label>
+          <label htmlFor="customer-email">Email</label>
           <input
+            id="customer-email"
             type="email"
             name="primaryEmail"
+            data-testid="customer-email-input"
             value={formData.primaryEmail}
             onChange={handleChange}
             className={errors.primaryEmail ? 'error' : ''}
           />
-          {errors.primaryEmail && <span className="error-message">{errors.primaryEmail}</span>}
+          {errors.primaryEmail && <span className="field-error" role="alert">{errors.primaryEmail}</span>}
         </div>
         <div className="form-group">
-          <label>Phone</label>
+          <label htmlFor="customer-phone">Phone</label>
           <input
+            id="customer-phone"
             type="tel"
             name="phone"
+            data-testid="customer-phone-input"
             value={formData.phone}
             onChange={handleChange}
+            className={errors.phone ? 'error' : ''}
           />
+          {errors.phone && <span className="field-error" role="alert">{errors.phone}</span>}
         </div>
       </div>
 
       <div className="form-row">
         <div className="form-group">
-          <label>Address Line 1</label>
+          <label htmlFor="customer-address1">Address Line 1</label>
           <input
+            id="customer-address1"
             type="text"
             name="addressLine1"
+            data-testid="customer-address-input"
             value={formData.addressLine1}
             onChange={handleChange}
           />
@@ -138,8 +137,9 @@ function CustomerForm({ customer, onSave, onCancel, loading = false }) {
 
       <div className="form-row">
         <div className="form-group">
-          <label>Address Line 2</label>
+          <label htmlFor="customer-address2">Address Line 2</label>
           <input
+            id="customer-address2"
             type="text"
             name="addressLine2"
             value={formData.addressLine2}
@@ -150,19 +150,23 @@ function CustomerForm({ customer, onSave, onCancel, loading = false }) {
 
       <div className="form-row">
         <div className="form-group">
-          <label>City</label>
+          <label htmlFor="customer-city">City</label>
           <input
+            id="customer-city"
             type="text"
             name="city"
+            data-testid="customer-city-input"
             value={formData.city}
             onChange={handleChange}
           />
         </div>
         <div className="form-group">
-          <label>State</label>
+          <label htmlFor="customer-state">State</label>
           <input
+            id="customer-state"
             type="text"
             name="state"
+            data-testid="customer-state-input"
             value={formData.state}
             onChange={handleChange}
             maxLength={2}
@@ -170,10 +174,12 @@ function CustomerForm({ customer, onSave, onCancel, loading = false }) {
           />
         </div>
         <div className="form-group">
-          <label>Zip Code</label>
+          <label htmlFor="customer-zip">Zip Code</label>
           <input
+            id="customer-zip"
             type="text"
             name="zipCode"
+            data-testid="customer-postal-code-input"
             value={formData.zipCode}
             onChange={handleChange}
             maxLength={10}
@@ -183,8 +189,9 @@ function CustomerForm({ customer, onSave, onCancel, loading = false }) {
 
       <div className="form-row">
         <div className="form-group">
-          <label>Notes</label>
+          <label htmlFor="customer-notes">Notes</label>
           <textarea
+            id="customer-notes"
             name="notes"
             value={formData.notes}
             onChange={handleChange}
@@ -194,10 +201,20 @@ function CustomerForm({ customer, onSave, onCancel, loading = false }) {
       </div>
 
       <div className="form-actions">
-        <button type="button" onClick={onCancel} className="glass-button glass-button-secondary" disabled={loading}>
+        <button
+          type="button"
+          onClick={onCancel}
+          className="glass-button glass-button-secondary"
+          disabled={loading}
+        >
           Cancel
         </button>
-        <button type="submit" className="glass-button glass-button-primary" disabled={loading}>
+        <button
+          type="submit"
+          data-testid="save-customer-button"
+          className="glass-button glass-button-primary"
+          disabled={loading}
+        >
           {loading ? 'Saving...' : customer ? 'Update Customer' : 'Create Customer'}
         </button>
       </div>
@@ -206,9 +223,3 @@ function CustomerForm({ customer, onSave, onCancel, loading = false }) {
 }
 
 export default CustomerForm;
-
-
-
-
-
-

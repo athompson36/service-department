@@ -6,12 +6,24 @@
 import { Router } from 'express';
 import prisma from '../lib/prisma';
 import { logger } from '../utils/logger';
-import { asyncHandler, ValidationError, NotFoundError } from '../utils/errors';
+import { asyncHandler, ValidationError, NotFoundError, ForbiddenError } from '../utils/errors';
 import { authenticateApiKey } from '../middleware/auth';
 import { encryptionService } from '../services/encryptionService';
 
 const router = Router();
 const routeLogger = logger.withContext('EmployeeBankAccountRoute');
+
+function maskEncryptedAccountNumber(encryptedOrPlain: string | null | undefined): string | null {
+  if (!encryptedOrPlain) return null;
+  try {
+    const plain = encryptionService.isEncrypted(encryptedOrPlain)
+      ? encryptionService.decrypt(encryptedOrPlain)
+      : encryptedOrPlain;
+    return `****${plain.slice(-4)}`;
+  } catch {
+    return '****';
+  }
+}
 
 /**
  * GET /api/employee-bank-accounts
@@ -23,12 +35,17 @@ router.get(
   asyncHandler(async (req: any, res: any) => {
     const { userId } = req.query;
     const currentUserId = (req as any).user?.id;
+    const isAdmin = (req as any).user?.role === 'admin';
 
     const where: any = {};
-    if (userId) {
-      where.userId = userId;
-    } else if (currentUserId) {
-      // Non-admin users can only see their own accounts
+    if (isAdmin) {
+      if (userId) {
+        where.userId = String(userId);
+      }
+    } else {
+      if (userId && String(userId) !== currentUserId) {
+        throw new ForbiddenError('You can only view your own bank accounts');
+      }
       where.userId = currentUserId;
     }
 
@@ -49,10 +66,10 @@ router.get(
       ],
     });
 
-    // Decrypt and mask account numbers (show only last 4)
+    // Decrypt and mask account numbers (show only last 4 digits of actual number)
     const maskedAccounts = accounts.map((account: any) => ({
       ...account,
-      accountNumber: account.accountNumber ? `****${account.accountNumber.slice(-4)}` : null,
+      accountNumber: maskEncryptedAccountNumber(account.accountNumber),
       routingNumber: account.routingNumber ? '****' : null,
     }));
 
@@ -88,16 +105,16 @@ router.get(
       throw new NotFoundError(`Bank account ${id} not found`);
     }
 
-    // Check permissions
-    if (account.userId !== currentUserId) {
-      // Would check if user is admin here
-      throw new ValidationError('Unauthorized');
+    // Check permissions: owner or admin
+    const isAdmin = (req as any).user?.role === 'admin';
+    if (!isAdmin && account.userId !== currentUserId) {
+      throw new ForbiddenError('You do not have permission to view this bank account');
     }
 
     // Mask account number
     const maskedAccount = {
       ...account,
-      accountNumber: account.accountNumber ? `****${account.accountNumber.slice(-4)}` : null,
+      accountNumber: maskEncryptedAccountNumber(account.accountNumber),
       routingNumber: account.routingNumber ? '****' : null,
     };
 
@@ -124,7 +141,12 @@ router.post(
     } = req.body;
 
     const currentUserId = (req as any).user?.id;
-    const targetUserId = userId || currentUserId;
+    const isAdmin = (req as any).user?.role === 'admin';
+    const targetUserId = isAdmin ? (userId || currentUserId) : currentUserId;
+
+    if (!isAdmin && userId && userId !== currentUserId) {
+      throw new ForbiddenError('You can only create bank accounts for yourself');
+    }
 
     if (!targetUserId) {
       throw new ValidationError('userId is required');
@@ -220,6 +242,12 @@ router.put(
       throw new NotFoundError(`Bank account ${id} not found`);
     }
 
+    const currentUserId = (req as any).user?.id;
+    const isAdmin = (req as any).user?.role === 'admin';
+    if (!isAdmin && account.userId !== currentUserId) {
+      throw new ForbiddenError('You do not have permission to update this bank account');
+    }
+
     const updateData: any = {};
     if (accountType) updateData.accountType = accountType;
     if (accountName) updateData.accountName = accountName;
@@ -273,8 +301,10 @@ router.put(
     // Mask in response
     const maskedAccount = {
       ...updated,
-      accountNumber: accountNumber ? `****${accountNumber.slice(-4)}` : `****${(updated.accountNumber || '').slice(-4)}`,
-      routingNumber: routingNumber ? '****' : '****',
+      accountNumber: accountNumber
+        ? `****${accountNumber.slice(-4)}`
+        : maskEncryptedAccountNumber(updated.accountNumber),
+      routingNumber: '****',
     };
 
     res.json(maskedAccount);
@@ -297,6 +327,12 @@ router.delete(
 
     if (!account) {
       throw new NotFoundError(`Bank account ${id} not found`);
+    }
+
+    const currentUserId = (req as any).user?.id;
+    const isAdmin = (req as any).user?.role === 'admin';
+    if (!isAdmin && account.userId !== currentUserId) {
+      throw new ForbiddenError('You do not have permission to delete this bank account');
     }
 
     // Check if account is used in any payroll entries

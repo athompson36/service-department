@@ -165,11 +165,12 @@ function SchedulingPage({ apiKey }) {
       </div>
 
       <AdvancedSearch
-        fields={[]}
-        onSearch={({ searchTerm: term }) => {
-          setSearchTerm(term);
+        filters={[]}
+        onSearch={(term) => {
+          setSearchTerm(term || '');
         }}
         initialFilters={{}}
+        placeholder="Search scheduled jobs..."
       />
 
       <div className="schedule-table-container glass-card">

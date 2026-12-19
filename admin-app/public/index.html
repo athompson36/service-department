@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self' data:; connect-src 'self' http://192.168.4.100:4000 http://localhost:4000 https:;">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https: blob:; font-src 'self' data:; object-src 'none'; base-uri 'self'; connect-src 'self' http://localhost:* http://127.0.0.1:* http://192.168.4.100:4000 https: ws: wss:;">
   <title>Service Department Admin</title>
   <style>
     * {
@@ -15,8 +15,8 @@
       width: 100%;
       height: 100%;
       font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
-      background: #0a0a0a;
-      color: #e0e0e0;
+      background: #0a0a14;
+      color: #e8e8f0;
       overflow: hidden;
     }
     #root {
@@ -26,25 +26,9 @@
     }
   </style>
   <link rel="stylesheet" href="./app.bundle.css">
-  <script>
-    // Polyfill process for browser/Electron renderer context
-    if (typeof process === 'undefined') {
-      window.process = {
-        env: {
-          NODE_ENV: 'production',
-          VITE_SENTRY_DSN: undefined,
-          VITE_APP_VERSION: '1.0.0'
-        }
-      };
-    }
-  </script>
 </head>
 <body>
   <div id="root"></div>
   <script src="./app.bundle.js"></script>
 </body>
 </html>
-
-
-
-

@@ -25,7 +25,7 @@ const pool = new Pool({ connectionString });
 const adapter = new PrismaPg(pool);
 const prisma = new PrismaClient({ adapter });
 
-const ROD_API_KEY = 'tsd_b2c00025b35348a0b62bb2b85521aecfa8a1c93c95a7106612244a18f79f5349';
+const ROD_API_KEY = 'tsd_<REDACTED_API_KEY>';
 const ROD_EMAIL = 'rod@servicedepartment.com';
 
 async function test(name: string, fn: () => Promise<void>): Promise<void> {

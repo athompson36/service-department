@@ -21,6 +21,20 @@ configRouter.use(requireAdmin);
 // In-memory config store (in production, use database or Redis)
 const configStore = new Map<string, any>();
 
+// Explicit allowlist of non-sensitive environment keys readable via API
+const SAFE_ENV_KEYS = new Set([
+  'APP_NAME',
+  'APP_VERSION',
+  'NODE_ENV',
+  'TZ',
+  'MAX_FILE_SIZE',
+  'MAX_REQUEST_SIZE',
+  'RATE_LIMIT_WINDOW',
+  'RATE_LIMIT_MAX',
+  'UPLOADS_DIR',
+  'DATABASE_POOL_SIZE',
+]);
+
 /**
  * GET /api/system-config
  * Get all system configuration
@@ -74,17 +88,20 @@ configRouter.get('/:key', asyncHandler(async (req, res: Response) => {
 
   routeLogger.debug('Getting configuration value', { key });
 
-  // Check environment variables first
-  const envValue = process.env[key.toUpperCase()];
-  if (envValue) {
-    return res.json({
-      success: true,
-      data: {
-        key,
-        value: envValue,
-        source: 'environment',
-      },
-    });
+  // Only allow reading explicitly allowlisted non-sensitive environment variables
+  const upperKey = key.toUpperCase();
+  if (SAFE_ENV_KEYS.has(upperKey)) {
+    const envValue = process.env[upperKey];
+    if (envValue !== undefined) {
+      return res.json({
+        success: true,
+        data: {
+          key,
+          value: envValue,
+          source: 'environment',
+        },
+      });
+    }
   }
 
   // Check custom config store
