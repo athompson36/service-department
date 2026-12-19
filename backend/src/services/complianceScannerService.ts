@@ -90,11 +90,10 @@ export async function analyzeComplianceStatus(): Promise<{
   expiringSoon: number;
   expired: number;
   recommendations: string[];
+  aiEnhanced?: boolean;
 }> {
   try {
-    const complianceItems = await prisma.complianceItem.findMany({
-      where: { isActive: true },
-    });
+    const complianceItems = await prisma.complianceItem.findMany();
 
     const now = new Date();
     const thirtyDaysFromNow = new Date();
@@ -121,7 +120,21 @@ export async function analyzeComplianceStatus(): Promise<{
       }
     }
 
-    const prompt = `Analyze compliance status for an electrical contracting business:
+    const baselineRecommendations: string[] = [];
+    if (expired > 0) {
+      baselineRecommendations.push(`Renew ${expired} expired compliance item(s) immediately to avoid lapses.`);
+    }
+    if (expiringSoon > 0) {
+      baselineRecommendations.push(`Schedule renewal for ${expiringSoon} compliance item(s) expiring within 30 days.`);
+    }
+    if (complianceItems.length === 0) {
+      baselineRecommendations.push('Add core contractor licenses, general liability insurance, workers compensation, and vehicle registrations to begin automated tracking.');
+    } else if (expired === 0 && expiringSoon === 0) {
+      baselineRecommendations.push('All tracked compliance items are current. Review renewal reminders quarterly.');
+    }
+
+    try {
+      const prompt = `Analyze compliance status for an electrical contracting business:
 
 Total Compliance Items: ${complianceItems.length}
 Compliant: ${compliant}
@@ -133,21 +146,34 @@ Provide recommendations for maintaining compliance, addressing issues, and preve
 
 Return a JSON object with recommendations array.`;
 
-    const result = await executeAgentTask({
-      agentId: 'compliance-scanner',
-      messages: [{ role: 'user', content: prompt }],
-      responseFormat: 'json_object',
-    });
+      const result = await executeAgentTask({
+        agentId: 'compliance-scanner',
+        messages: [{ role: 'user', content: prompt }],
+        responseFormat: 'json_object',
+      });
 
-    const parsed = JSON.parse(result);
+      const parsed = JSON.parse(result);
 
-    return {
-      compliant,
-      nonCompliant,
-      expiringSoon,
-      expired,
-      recommendations: parsed.recommendations || [],
-    };
+      return {
+        compliant,
+        nonCompliant,
+        expiringSoon,
+        expired,
+        recommendations: Array.isArray(parsed.recommendations) && parsed.recommendations.length > 0
+          ? parsed.recommendations
+          : baselineRecommendations,
+        aiEnhanced: true,
+      };
+    } catch (_aiError) {
+      return {
+        compliant,
+        nonCompliant,
+        expiringSoon,
+        expired,
+        recommendations: baselineRecommendations,
+        aiEnhanced: false,
+      };
+    }
   } catch (error: any) {
     console.error('Error analyzing compliance status:', error);
     throw error;
@@ -162,13 +188,20 @@ export async function identifyMissingComplianceRequirements(
   state: string = 'CA'
 ): Promise<string[]> {
   try {
-    const existingItems = await prisma.complianceItem.findMany({
-      where: { isActive: true },
-    });
+    const existingItems = await prisma.complianceItem.findMany();
+    const existingTypes = existingItems.map((item: any) => String(item.type || '').toLowerCase());
 
-    const existingTypes = existingItems.map((item: any) => item.type);
+    const baselineRequired = [
+      `State Electrical Contractor License (${state})`,
+      'General Liability Insurance Certificate',
+      'Workers Compensation Insurance Policy',
+      'Contractor Surety Bond',
+      'Commercial Fleet / Vehicle Registrations',
+      'OSHA Safety & Continuing Education Certifications',
+    ];
 
-    const prompt = `Identify required compliance items for a ${businessType} operating in ${state}:
+    try {
+      const prompt = `Identify required compliance items for a ${businessType} operating in ${state}:
 
 Existing compliance items:
 ${existingTypes.join(', ') || 'None'}
@@ -177,17 +210,22 @@ List all required licenses, permits, certifications, registrations, insurance, a
 
 Return a JSON object with a "required" array of compliance item types that should be present.`;
 
-    const result = await executeAgentTask({
-      agentId: 'compliance-scanner',
-      messages: [{ role: 'user', content: prompt }],
-      responseFormat: 'json_object',
-    });
+      const result = await executeAgentTask({
+        agentId: 'compliance-scanner',
+        messages: [{ role: 'user', content: prompt }],
+        responseFormat: 'json_object',
+      });
 
-    const parsed = JSON.parse(result);
-    const required = parsed.required || [];
+      const parsed = JSON.parse(result);
+      const required = Array.isArray(parsed.required) ? parsed.required : baselineRequired;
 
-    // Filter out items that already exist
-    return required.filter((item: string) => !existingTypes.includes(item));
+      // Filter out items that already exist
+      return required.filter((item: string) => !existingTypes.includes(String(item).toLowerCase()));
+    } catch (_aiError) {
+      return baselineRequired.filter(
+        (item) => !existingTypes.some((existing) => existing && item.toLowerCase().includes(existing))
+      );
+    }
   } catch (error: any) {
     console.error('Error identifying missing compliance requirements:', error);
     throw error;

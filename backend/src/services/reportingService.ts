@@ -180,25 +180,29 @@ export async function generateRevenueReport(filters: ReportFilters = {}): Promis
     if (endDate) where.createdAt.lte = endDate;
   }
   if (customerId) {
-    where.customerId = customerId;
+    where.job = { customerId };
   }
 
   const invoices = await prisma.invoice.findMany({
     where,
-    include: { customer: true },
+    include: {
+      job: {
+        include: { customer: true },
+      },
+    },
   });
 
-  const totalRevenue = invoices.reduce((sum: any, inv: any) => sum + parseFloat(inv.total.toString()), 0);
+  const totalRevenue = invoices.reduce((sum: number, inv: any) => sum + parseFloat((inv.total ?? 0).toString()), 0);
   const paidInvoices = invoices.filter((inv: any) => inv.status === 'paid');
   const unpaidInvoices = invoices.filter((inv: any) => inv.status !== 'paid');
-  const paidRevenue = paidInvoices.reduce((sum: any, inv: any) => sum + parseFloat(inv.total.toString()), 0);
 
   // Revenue by customer
   const revenueByCustomerMap = new Map<string, { customerName: string; revenue: number; invoiceCount: number }>();
   invoices.forEach((inv: any) => {
-    const key = inv.customerId;
-    const existing = revenueByCustomerMap.get(key) || { customerName: inv.customer.name, revenue: 0, invoiceCount: 0 };
-    existing.revenue += parseFloat(inv.total.toString());
+    const key = inv.job?.customerId || 'unassigned';
+    const customerName = inv.job?.customer?.name || 'Unknown Customer';
+    const existing = revenueByCustomerMap.get(key) || { customerName, revenue: 0, invoiceCount: 0 };
+    existing.revenue += parseFloat((inv.total ?? 0).toString());
     existing.invoiceCount++;
     revenueByCustomerMap.set(key, existing);
   });
@@ -253,7 +257,7 @@ export async function generateRevenueReport(filters: ReportFilters = {}): Promis
  * Generate expense report
  */
 export async function generateExpenseReport(filters: ReportFilters = {}): Promise<ExpenseReport> {
-  const { startDate, endDate, category } = filters;
+  const { startDate, endDate } = filters;
 
   const where: any = {};
   if (startDate || endDate) {
@@ -261,16 +265,13 @@ export async function generateExpenseReport(filters: ReportFilters = {}): Promis
     if (startDate) where.createdAt.gte = startDate;
     if (endDate) where.createdAt.lte = endDate;
   }
-  if (category) {
-    where.category = category;
-  }
 
   const supplierInvoices = await prisma.supplierInvoice.findMany({
     where,
     include: { supplier: true },
   });
 
-  const totalExpenses = supplierInvoices.reduce((sum: any, inv: any) => sum + parseFloat(inv.totalCost.toString()), 0);
+  const totalExpenses = supplierInvoices.reduce((sum: number, inv: any) => sum + parseFloat((inv.amount ?? 0).toString()), 0);
   const paidExpenses = supplierInvoices.filter((inv: any) => inv.status === 'paid');
   const unpaidExpenses = supplierInvoices.filter((inv: any) => inv.status !== 'paid');
 
@@ -278,8 +279,8 @@ export async function generateExpenseReport(filters: ReportFilters = {}): Promis
   const expensesBySupplierMap = new Map<string, { supplierName: string; expenses: number; invoiceCount: number }>();
   supplierInvoices.forEach((inv: any) => {
     const key = inv.supplierId;
-    const existing = expensesBySupplierMap.get(key) || { supplierName: inv.supplier.name, expenses: 0, invoiceCount: 0 };
-    existing.expenses += parseFloat(inv.totalCost.toString());
+    const existing = expensesBySupplierMap.get(key) || { supplierName: inv.supplier?.name || 'Unknown Supplier', expenses: 0, invoiceCount: 0 };
+    existing.expenses += parseFloat((inv.amount ?? 0).toString());
     existing.invoiceCount++;
     expensesBySupplierMap.set(key, existing);
   });
@@ -294,7 +295,7 @@ export async function generateExpenseReport(filters: ReportFilters = {}): Promis
   supplierInvoices.forEach((inv: any) => {
     const month = inv.createdAt.toISOString().substring(0, 7);
     const existing = expensesByMonthMap.get(month) || { expenses: 0, invoiceCount: 0 };
-    existing.expenses += parseFloat(inv.totalCost.toString());
+    existing.expenses += parseFloat((inv.amount ?? 0).toString());
     existing.invoiceCount++;
     expensesByMonthMap.set(month, existing);
   });
@@ -306,9 +307,9 @@ export async function generateExpenseReport(filters: ReportFilters = {}): Promis
   // Expenses by category
   const expensesByCategoryMap = new Map<string, { expenses: number; count: number }>();
   supplierInvoices.forEach((inv: any) => {
-    const cat = inv.category || 'Uncategorized';
+    const cat = inv.supplier?.name || 'Materials & Supplies';
     const existing = expensesByCategoryMap.get(cat) || { expenses: 0, count: 0 };
-    existing.expenses += parseFloat(inv.totalCost.toString());
+    existing.expenses += parseFloat((inv.amount ?? 0).toString());
     existing.count++;
     expensesByCategoryMap.set(cat, existing);
   });
@@ -404,28 +405,35 @@ export async function generateJobCompletionReport(filters: ReportFilters = {}): 
     if (endDate) where.createdAt.lte = endDate;
   }
   if (employeeId) {
-    where.assignedToId = employeeId;
+    where.assignments = { some: { userId: employeeId } };
   }
 
   const jobs = await prisma.job.findMany({
     where,
-    include: { assignedTo: true },
+    include: {
+      assignments: {
+        include: { user: true },
+      },
+    },
   });
 
-  const completedJobs = jobs.filter((j: any) => j.status === 'completed');
-  const inProgressJobs = jobs.filter((j: any) => j.status === 'in_progress');
-  const pendingJobs = jobs.filter((j: any) => j.status === 'pending');
+  const isComplete = (status: string) => ['complete', 'completed', 'invoiced', 'paid'].includes(status);
+  const isInProgress = (status: string) => ['working', 'in_progress', 'scheduled'].includes(status);
+  const isPending = (status: string) => ['lead', 'estimating', 'pending'].includes(status);
+
+  const completedJobs = jobs.filter((j: any) => isComplete(j.status));
+  const inProgressJobs = jobs.filter((j: any) => isInProgress(j.status));
+  const pendingJobs = jobs.filter((j: any) => isPending(j.status));
   const cancelledJobs = jobs.filter((j: any) => j.status === 'cancelled');
 
-  // Calculate average completion time
-  const completedWithDates = completedJobs.filter((j: any) => j.completedAt && j.createdAt);
-  const completionTimes = completedWithDates.map((j: any) => {
+  // Calculate average completion time (createdAt -> updatedAt for completed jobs)
+  const completionTimes = completedJobs.map((j: any) => {
     const start = j.createdAt.getTime();
-    const end = j.completedAt!.getTime();
-    return (end - start) / (1000 * 60 * 60 * 24); // days
+    const end = (j.updatedAt || j.createdAt).getTime();
+    return Math.max(0, (end - start) / (1000 * 60 * 60 * 24));
   });
   const averageCompletionTime = completionTimes.length > 0
-    ? completionTimes.reduce((a: any, b: any) => a + b, 0) / completionTimes.length
+    ? completionTimes.reduce((a: number, b: number) => a + b, 0) / completionTimes.length
     : 0;
 
   // Jobs by status
@@ -443,21 +451,21 @@ export async function generateJobCompletionReport(filters: ReportFilters = {}): 
   // Jobs by employee
   const jobsByEmployeeMap = new Map<string, { employeeName: string; jobCount: number; completedCount: number }>();
   jobs.forEach((j: any) => {
-    if (j.assignedToId) {
-      const key = j.assignedToId;
+    for (const assignment of j.assignments || []) {
+      const key = assignment.userId;
       const existing = jobsByEmployeeMap.get(key) || {
-        employeeName: j.assignedTo?.name || 'Unknown',
+        employeeName: assignment.user?.name || 'Unknown',
         jobCount: 0,
         completedCount: 0,
       };
       existing.jobCount++;
-      if (j.status === 'completed') existing.completedCount++;
+      if (isComplete(j.status)) existing.completedCount++;
       jobsByEmployeeMap.set(key, existing);
     }
   });
 
-  const jobsByEmployee = Array.from(jobsByEmployeeMap.entries()).map(([employeeId, data]: [string, any]) => ({
-    employeeId,
+  const jobsByEmployee = Array.from(jobsByEmployeeMap.entries()).map(([empId, data]: [string, any]) => ({
+    employeeId: empId,
     ...data,
   }));
 
@@ -467,7 +475,7 @@ export async function generateJobCompletionReport(filters: ReportFilters = {}): 
     const month = j.createdAt.toISOString().substring(0, 7);
     const existing = jobsByMonthMap.get(month) || { total: 0, completed: 0 };
     existing.total++;
-    if (j.status === 'completed') existing.completed++;
+    if (isComplete(j.status)) existing.completed++;
     jobsByMonthMap.set(month, existing);
   });
 
@@ -497,7 +505,7 @@ export async function generateEmployeePerformanceReport(
 ): Promise<EmployeePerformanceReport> {
   const { startDate, endDate } = filters;
 
-  const employee = await prisma.employee.findUnique({
+  const employee = await prisma.user.findUnique({
     where: { id: employeeId },
   });
 
@@ -505,7 +513,7 @@ export async function generateEmployeePerformanceReport(
     throw new Error('Employee not found');
   }
 
-  const where: any = { assignedToId: employeeId };
+  const where: any = { assignments: { some: { userId: employeeId } } };
   if (startDate || endDate) {
     where.createdAt = {};
     if (startDate) where.createdAt.gte = startDate;
@@ -517,15 +525,15 @@ export async function generateEmployeePerformanceReport(
     include: { invoices: true },
   });
 
-  const completedJobs = jobs.filter((j: any) => j.status === 'completed');
-  const inProgressJobs = jobs.filter((j: any) => j.status === 'in_progress');
+  const completedJobs = jobs.filter((j: any) => ['complete', 'completed', 'invoiced', 'paid'].includes(j.status));
+  const inProgressJobs = jobs.filter((j: any) => ['working', 'in_progress'].includes(j.status));
 
-  // Calculate total hours (would need time cards)
+  // Calculate total hours from time cards
   const timeCards = await prisma.timeCard.findMany({
     where: {
-      employeeId,
+      userId: employeeId,
       ...(startDate || endDate ? {
-        date: {
+        clockInAt: {
           ...(startDate ? { gte: startDate } : {}),
           ...(endDate ? { lte: endDate } : {}),
         },
@@ -533,17 +541,16 @@ export async function generateEmployeePerformanceReport(
     },
   });
 
-  const totalHoursWorked = timeCards.reduce((sum: any, tc: any) => sum + (tc.hoursWorked || 0), 0);
+  const totalHoursWorked = timeCards.reduce((sum: number, tc: any) => sum + ((tc.totalMinutes || 0) / 60), 0);
 
   // Calculate average completion time
-  const completedWithDates = completedJobs.filter((j: any) => j.completedAt && j.createdAt);
-  const completionTimes = completedWithDates.map((j: any) => {
+  const completionTimes = completedJobs.map((j: any) => {
     const start = j.createdAt.getTime();
-    const end = j.completedAt!.getTime();
-    return (end - start) / (1000 * 60 * 60 * 24); // days
+    const end = (j.updatedAt || j.createdAt).getTime();
+    return Math.max(0, (end - start) / (1000 * 60 * 60 * 24));
   });
   const averageJobCompletionTime = completionTimes.length > 0
-    ? completionTimes.reduce((a: any, b: any) => a + b, 0) / completionTimes.length
+    ? completionTimes.reduce((a: number, b: number) => a + b, 0) / completionTimes.length
     : 0;
 
   // Calculate revenue generated
@@ -676,28 +683,25 @@ export async function generateCashFlowReport(filters: ReportFilters = {}): Promi
 
   reportLogger.info('Generating cash flow report', { startDate, endDate });
 
-  // Get all payments (cash inflows)
-  const payments = await prisma.payment.findMany({
+  // Get paid invoices (cash inflows)
+  const paidInvoices = await prisma.invoice.findMany({
     where: {
-      paymentDate: {
+      status: 'paid',
+      createdAt: {
         gte: startDate || new Date(0),
         lte: endDate || new Date(),
       },
     },
     include: {
-      invoice: {
+      job: {
         include: {
-          job: {
-            include: {
-              customer: true,
-            },
-          },
+          customer: true,
         },
       },
     },
   });
 
-  // Get all supplier invoices (cash outflows)
+  // Get paid supplier invoices (cash outflows)
   const supplierInvoices = await prisma.supplierInvoice.findMany({
     where: {
       createdAt: {
@@ -711,10 +715,11 @@ export async function generateCashFlowReport(filters: ReportFilters = {}): Promi
     },
   });
 
-  // Calculate opening balance (sum of all payments before start date)
-  const openingPayments = await prisma.payment.findMany({
+  // Calculate opening balance (paid invoices - paid supplier invoices before startDate)
+  const openingInvoices = await prisma.invoice.findMany({
     where: {
-      paymentDate: {
+      status: 'paid',
+      createdAt: {
         lt: startDate || new Date(0),
       },
     },
@@ -727,17 +732,17 @@ export async function generateCashFlowReport(filters: ReportFilters = {}): Promi
       status: 'paid',
     },
   });
-  const openingBalance = 
-    openingPayments.reduce((sum: any, p: any) => sum + parseFloat(p.amount.toString()), 0) -
-    openingExpenses.reduce((sum: any, e: any) => sum + parseFloat(e.totalCost.toString()), 0);
+  const openingBalance =
+    openingInvoices.reduce((sum: number, inv: any) => sum + parseFloat((inv.total ?? 0).toString()), 0) -
+    openingExpenses.reduce((sum: number, e: any) => sum + parseFloat((e.amount ?? 0).toString()), 0);
 
   // Cash inflows
-  const totalInflows = payments.reduce((sum: any, p: any) => sum + parseFloat(p.amount.toString()), 0);
+  const totalInflows = paidInvoices.reduce((sum: number, inv: any) => sum + parseFloat((inv.total ?? 0).toString()), 0);
   const inflowsBySourceMap = new Map<string, { amount: number; count: number }>();
-  payments.forEach((p: any) => {
-    const source = p.paymentMethod || 'Unknown';
+  paidInvoices.forEach((inv: any) => {
+    const source = inv.job?.customer?.name || 'Customer Invoices';
     const existing = inflowsBySourceMap.get(source) || { amount: 0, count: 0 };
-    existing.amount += parseFloat(p.amount.toString());
+    existing.amount += parseFloat((inv.total ?? 0).toString());
     existing.count++;
     inflowsBySourceMap.set(source, existing);
   });
@@ -748,10 +753,10 @@ export async function generateCashFlowReport(filters: ReportFilters = {}): Promi
 
   // Inflows by month
   const inflowsByMonthMap = new Map<string, { amount: number; count: number }>();
-  payments.forEach((p: any) => {
-    const month = p.paymentDate.toISOString().substring(0, 7);
+  paidInvoices.forEach((inv: any) => {
+    const month = (inv.paidAt || inv.createdAt).toISOString().substring(0, 7);
     const existing = inflowsByMonthMap.get(month) || { amount: 0, count: 0 };
-    existing.amount += parseFloat(p.amount.toString());
+    existing.amount += parseFloat((inv.total ?? 0).toString());
     existing.count++;
     inflowsByMonthMap.set(month, existing);
   });
@@ -760,12 +765,12 @@ export async function generateCashFlowReport(filters: ReportFilters = {}): Promi
     .sort((a: any, b: any) => a.month.localeCompare(b.month));
 
   // Cash outflows
-  const totalOutflows = supplierInvoices.reduce((sum: any, inv: any) => sum + parseFloat(inv.totalCost.toString()), 0);
+  const totalOutflows = supplierInvoices.reduce((sum: number, inv: any) => sum + parseFloat((inv.amount ?? 0).toString()), 0);
   const outflowsByCategoryMap = new Map<string, { amount: number; count: number }>();
   supplierInvoices.forEach((inv: any) => {
-    const category = inv.category || 'Uncategorized';
+    const category = inv.supplier?.name || 'Supplier Bills';
     const existing = outflowsByCategoryMap.get(category) || { amount: 0, count: 0 };
-    existing.amount += parseFloat(inv.totalCost.toString());
+    existing.amount += parseFloat((inv.amount ?? 0).toString());
     existing.count++;
     outflowsByCategoryMap.set(category, existing);
   });
@@ -779,7 +784,7 @@ export async function generateCashFlowReport(filters: ReportFilters = {}): Promi
   supplierInvoices.forEach((inv: any) => {
     const month = inv.createdAt.toISOString().substring(0, 7);
     const existing = outflowsByMonthMap.get(month) || { amount: 0, count: 0 };
-    existing.amount += parseFloat(inv.totalCost.toString());
+    existing.amount += parseFloat((inv.amount ?? 0).toString());
     existing.count++;
     outflowsByMonthMap.set(month, existing);
   });
@@ -866,8 +871,8 @@ export async function generateTaxReport(filters: ReportFilters = {}): Promise<Ta
     },
   });
 
-  const totalRevenue = invoices.reduce((sum: any, inv: any) => sum + parseFloat(inv.totalAmount.toString()), 0);
-  const totalExpenses = supplierInvoices.reduce((sum: any, inv: any) => sum + parseFloat(inv.totalCost.toString()), 0);
+  const totalRevenue = invoices.reduce((sum: number, inv: any) => sum + parseFloat((inv.total ?? 0).toString()), 0);
+  const totalExpenses = supplierInvoices.reduce((sum: number, inv: any) => sum + parseFloat((inv.amount ?? 0).toString()), 0);
   const taxableIncome = totalRevenue - totalExpenses;
 
   // Simple tax estimation (adjust based on your tax rate)
@@ -880,7 +885,7 @@ export async function generateTaxReport(filters: ReportFilters = {}): Promise<Ta
     // Categorize revenue (all revenue is typically taxable)
     const category = 'Service Revenue';
     const existing = revenueByTaxCategoryMap.get(category) || { revenue: 0, taxable: true };
-    existing.revenue += parseFloat(inv.totalAmount.toString());
+    existing.revenue += parseFloat((inv.total ?? 0).toString());
     revenueByTaxCategoryMap.set(category, existing);
   });
   const revenueByTaxCategory = Array.from(revenueByTaxCategoryMap.entries()).map(([category, data]) => ({
@@ -891,9 +896,9 @@ export async function generateTaxReport(filters: ReportFilters = {}): Promise<Ta
   // Expenses by tax category
   const expensesByTaxCategoryMap = new Map<string, { expenses: number; deductible: boolean }>();
   supplierInvoices.forEach((inv: any) => {
-    const category = inv.category || 'Uncategorized';
+    const category = 'Materials & Supplies';
     const existing = expensesByTaxCategoryMap.get(category) || { expenses: 0, deductible: true };
-    existing.expenses += parseFloat(inv.totalCost.toString());
+    existing.expenses += parseFloat((inv.amount ?? 0).toString());
     expensesByTaxCategoryMap.set(category, existing);
   });
   const expensesByTaxCategory = Array.from(expensesByTaxCategoryMap.entries()).map(([category, data]) => ({
@@ -990,9 +995,9 @@ export async function generateCustomerReport(filters: ReportFilters = {}): Promi
   }>();
 
   allCustomers.forEach((customer: any) => {
-    const totalRevenue = customer.jobs.reduce((sum: any, job: any) => {
-      return sum + job.invoices.reduce((invSum: any, inv: any) => {
-        return invSum + parseFloat(inv.totalAmount.toString());
+    const totalRevenue = customer.jobs.reduce((sum: number, job: any) => {
+      return sum + job.invoices.reduce((invSum: number, inv: any) => {
+        return invSum + parseFloat((inv.total ?? 0).toString());
       }, 0);
     }, 0);
 
@@ -1072,7 +1077,7 @@ export async function generateScheduleReport(filters: ReportFilters = {}): Promi
       ...(employeeId ? {
         assignments: {
           some: {
-            employeeId,
+            userId: employeeId,
           },
         },
       } : {}),
@@ -1080,7 +1085,7 @@ export async function generateScheduleReport(filters: ReportFilters = {}): Promi
     include: {
       assignments: {
         include: {
-          employee: true,
+          user: true,
         },
       },
     },
@@ -1130,11 +1135,11 @@ export async function generateScheduleReport(filters: ReportFilters = {}): Promi
 
   jobs.forEach((job: any) => {
     job.assignments.forEach((assignment: any) => {
-      if (!assignment.employee) return;
-      const key = assignment.employeeId;
+      if (!assignment.user) return;
+      const key = assignment.userId;
       const existing = jobsByEmployeeMap.get(key) || {
-        employeeId: assignment.employeeId,
-        employeeName: assignment.employee.name,
+        employeeId: assignment.userId,
+        employeeName: assignment.user.name,
         scheduledCount: 0,
         completedCount: 0,
         totalDuration: 0,

@@ -120,7 +120,7 @@ export function xssProtection(req: Request, res: Response, next: NextFunction): 
   if (!res.getHeader('Content-Security-Policy')) {
     res.setHeader(
       'Content-Security-Policy',
-      "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https: blob:; font-src 'self' data:; connect-src 'self' https: ws: wss:;"
+      "default-src 'self'; script-src 'self' 'unsafe-inline' https://static.cloudflareinsights.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: https: blob:; font-src 'self' data:; connect-src 'self' https: https://cloudflareinsights.com ws: wss:;"
     );
   }
   

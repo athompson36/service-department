@@ -95,54 +95,43 @@ export async function reconcileTransactions(
   startDate: Date,
   endDate: Date
 ): Promise<{ matched: number; unmatched: number; discrepancies: any[] }> {
-  // Get all invoices and payments in the period
   const invoices = await prisma.invoice.findMany({
     where: {
       createdAt: { gte: startDate, lte: endDate },
     },
-    include: { payments: true },
   });
 
-  const payments = await prisma.payment.findMany({
-    where: {
-      createdAt: { gte: startDate, lte: endDate },
-    },
-  });
-
-  // Match transactions
   let matched = 0;
-  const unmatched: any[] = [];
+  let unmatched = 0;
   const discrepancies: any[] = [];
 
-  // This would integrate with bank statements or accounting system
-  // For now, we'll match invoices to payments
   for (const invoice of invoices) {
-    const totalPaid = invoice.payments.reduce((sum: any, p: any) => sum + parseFloat(p.amount.toString()), 0);
-    const invoiceTotal = parseFloat(invoice.total.toString());
-
-    if (Math.abs(totalPaid - invoiceTotal) > 0.01) {
+    const invoiceTotal = parseFloat((invoice.total ?? 0).toString());
+    if (invoice.status === 'paid') {
+      matched++;
+    } else if (invoice.status !== 'void') {
+      unmatched++;
       discrepancies.push({
-        type: 'invoice_payment_mismatch',
+        type: 'unpaid_invoice',
         invoiceId: invoice.id,
         invoiceNumber: invoice.invoiceNumber,
+        status: invoice.status,
         expected: invoiceTotal,
-        actual: totalPaid,
-        difference: invoiceTotal - totalPaid,
+        actual: 0,
+        difference: invoiceTotal,
       });
-    } else {
-      matched++;
     }
   }
 
   return {
     matched,
-    unmatched: unmatched.length,
+    unmatched,
     discrepancies,
   };
 }
 
 /**
- * Generate financial report using AI
+ * Generate financial report using AI (with deterministic DB fallback when AI is unconfigured)
  */
 export async function generateFinancialReport(
   startDate: Date,
@@ -150,45 +139,71 @@ export async function generateFinancialReport(
   reportType: 'profit-loss' | 'balance-sheet' | 'cash-flow' | 'expense-summary'
 ): Promise<any> {
   try {
-    // Get financial data
     const invoices = await prisma.invoice.findMany({
       where: {
         createdAt: { gte: startDate, lte: endDate },
-        status: { in: ['paid', 'partial'] },
+        status: { in: ['paid', 'partial', 'sent'] },
       },
-      include: { customer: true },
+      include: {
+        job: {
+          include: { customer: true },
+        },
+      },
     });
 
     const supplierInvoices = await prisma.supplierInvoice.findMany({
       where: {
         createdAt: { gte: startDate, lte: endDate },
-        status: { in: ['paid', 'partial'] },
+        status: { in: ['paid', 'scheduled', 'unpaid'] },
       },
       include: { supplier: true },
     });
 
-    const income = invoices.reduce((sum: any, inv: any) => sum + parseFloat(inv.total.toString()), 0);
-    const expenses = supplierInvoices.reduce((sum: any, inv: any) => sum + parseFloat(inv.totalCost.toString()), 0);
+    const income = invoices.reduce((sum: number, inv: any) => sum + parseFloat((inv.total ?? 0).toString()), 0);
+    const expenses = supplierInvoices.reduce((sum: number, inv: any) => sum + parseFloat((inv.amount ?? 0).toString()), 0);
+    const netProfit = income - expenses;
 
-    const prompt = `Generate a ${reportType} report for an electrical contracting business:
+    const baselineReport = {
+      reportType,
+      period: {
+        start: startDate.toISOString().split('T')[0],
+        end: endDate.toISOString().split('T')[0],
+      },
+      totalIncome: income,
+      totalExpenses: expenses,
+      netProfit,
+      profitMargin: income > 0 ? Number(((netProfit / income) * 100).toFixed(2)) : 0,
+      invoiceCount: invoices.length,
+      supplierInvoiceCount: supplierInvoices.length,
+      aiEnhanced: false,
+      insights: [
+        `Recorded $${income.toFixed(2)} across ${invoices.length} invoice(s) and $${expenses.toFixed(2)} across ${supplierInvoices.length} supplier invoice(s).`,
+      ],
+    };
+
+    try {
+      const prompt = `Generate a ${reportType} report for an electrical contracting business:
 
 Period: ${startDate.toISOString().split('T')[0]} to ${endDate.toISOString().split('T')[0]}
 Total Income: $${income.toFixed(2)}
 Total Expenses: $${expenses.toFixed(2)}
-Net Profit: $${(income - expenses).toFixed(2)}
+Net Profit: $${netProfit.toFixed(2)}
 
 Number of Invoices: ${invoices.length}
 Number of Supplier Invoices: ${supplierInvoices.length}
 
 Return a comprehensive ${reportType} report in JSON format with detailed breakdowns, categories, and insights.`;
 
-    const result = await executeAgentTask({
-      agentId: 'bookkeeping',
-      messages: [{ role: 'user', content: prompt }],
-      responseFormat: 'json_object',
-    });
+      const result = await executeAgentTask({
+        agentId: 'bookkeeping',
+        messages: [{ role: 'user', content: prompt }],
+        responseFormat: 'json_object',
+      });
 
-    return JSON.parse(result);
+      return { ...baselineReport, ...JSON.parse(result), aiEnhanced: true };
+    } catch (_aiError) {
+      return baselineReport;
+    }
   } catch (error: any) {
     console.error('Error generating financial report:', error);
     throw error;
@@ -196,7 +211,7 @@ Return a comprehensive ${reportType} report in JSON format with detailed breakdo
 }
 
 /**
- * Analyze financial trends
+ * Analyze financial trends (with deterministic DB fallback when AI is unconfigured)
  */
 export async function analyzeFinancialTrends(months: number = 12): Promise<any> {
   try {
@@ -207,21 +222,62 @@ export async function analyzeFinancialTrends(months: number = 12): Promise<any> 
     const invoices = await prisma.invoice.findMany({
       where: {
         createdAt: { gte: startDate, lte: endDate },
-        status: { in: ['paid', 'partial'] },
+        status: { not: 'void' },
       },
     });
 
     const supplierInvoices = await prisma.supplierInvoice.findMany({
       where: {
         createdAt: { gte: startDate, lte: endDate },
-        status: { in: ['paid', 'partial'] },
       },
     });
 
-    const prompt = `Analyze financial trends for an electrical contracting business over the last ${months} months:
+    const totalIncome = invoices.reduce((sum: number, inv: any) => sum + parseFloat((inv.total ?? 0).toString()), 0);
+    const totalExpenses = supplierInvoices.reduce((sum: number, inv: any) => sum + parseFloat((inv.amount ?? 0).toString()), 0);
+    const netProfit = totalIncome - totalExpenses;
 
-Total Income: $${invoices.reduce((sum: any, inv: any) => sum + parseFloat(inv.total.toString()), 0).toFixed(2)}
-Total Expenses: $${supplierInvoices.reduce((sum: any, inv: any) => sum + parseFloat(inv.totalCost.toString()), 0).toFixed(2)}
+    // Build deterministic monthly series
+    const monthlyMap = new Map<string, { month: string; income: number; expenses: number; net: number }>();
+    for (const inv of invoices) {
+      const m = inv.createdAt.toISOString().slice(0, 7);
+      const entry = monthlyMap.get(m) || { month: m, income: 0, expenses: 0, net: 0 };
+      entry.income += parseFloat((inv.total ?? 0).toString());
+      entry.net = entry.income - entry.expenses;
+      monthlyMap.set(m, entry);
+    }
+    for (const sInv of supplierInvoices) {
+      const m = sInv.createdAt.toISOString().slice(0, 7);
+      const entry = monthlyMap.get(m) || { month: m, income: 0, expenses: 0, net: 0 };
+      entry.expenses += parseFloat((sInv.amount ?? 0).toString());
+      entry.net = entry.income - entry.expenses;
+      monthlyMap.set(m, entry);
+    }
+    const monthlyTrends = Array.from(monthlyMap.values()).sort((a, b) => a.month.localeCompare(b.month));
+
+    const baselineTrends = {
+      months,
+      totalIncome,
+      totalExpenses,
+      netProfit,
+      transactionCount: invoices.length + supplierInvoices.length,
+      monthlyTrends,
+      revenueTrends: monthlyTrends.map((m) => ({ month: m.month, amount: m.income })),
+      expensePatterns: monthlyTrends.map((m) => ({ month: m.month, amount: m.expenses })),
+      profitability: {
+        netProfit,
+        margin: totalIncome > 0 ? Number(((netProfit / totalIncome) * 100).toFixed(2)) : 0,
+      },
+      insights: [
+        `Analyzed ${invoices.length} invoice(s) ($${totalIncome.toFixed(2)}) and ${supplierInvoices.length} supplier bill(s) ($${totalExpenses.toFixed(2)}) over the last ${months} months.`,
+      ],
+      aiEnhanced: false,
+    };
+
+    try {
+      const prompt = `Analyze financial trends for an electrical contracting business over the last ${months} months:
+
+Total Income: $${totalIncome.toFixed(2)}
+Total Expenses: $${totalExpenses.toFixed(2)}
 Number of Transactions: ${invoices.length + supplierInvoices.length}
 
 Provide insights on:
@@ -233,13 +289,16 @@ Provide insights on:
 
 Return a JSON object with detailed analysis.`;
 
-    const result = await executeAgentTask({
-      agentId: 'bookkeeping',
-      messages: [{ role: 'user', content: prompt }],
-      responseFormat: 'json_object',
-    });
+      const result = await executeAgentTask({
+        agentId: 'bookkeeping',
+        messages: [{ role: 'user', content: prompt }],
+        responseFormat: 'json_object',
+      });
 
-    return JSON.parse(result);
+      return { ...baselineTrends, ...JSON.parse(result), aiEnhanced: true };
+    } catch (_aiError) {
+      return baselineTrends;
+    }
   } catch (error: any) {
     console.error('Error analyzing financial trends:', error);
     throw error;
